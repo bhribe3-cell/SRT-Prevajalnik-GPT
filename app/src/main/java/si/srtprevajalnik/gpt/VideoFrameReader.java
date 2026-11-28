@@ -46,6 +46,10 @@ final class VideoFrameReader implements AutoCloseable {
             throw new IOException("Filma ni mogoče odpreti ali njegova oblika ni podprta.", e);
         }
     }
+    void requireAudio() throws IOException {
+        if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == null)
+            throw new IOException("Film nima zvočne sledi, ki bi jo telefon lahko prebral.");
+    }
     VideoFrameRecognizer.Frame frame(long timeMs) throws IOException {
         if (closed || timeMs < 0 || timeMs >= durationMs) throw new IOException("Neveljaven čas sličice.");
         try {

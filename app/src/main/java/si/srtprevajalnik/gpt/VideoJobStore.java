@@ -10,7 +10,7 @@ import java.util.*;
 final class VideoJobStore {
     static final class Job {
         String uri, name, target, status = "Čaka", error = "";
-        String fingerprint = "";
+        String fingerprint = "", sourceLink = "";
         long durationMs, sizeBytes, done, total;
         int speechVersion = 1;
         Job(String uri, String name, String target, long durationMs, long sizeBytes) {
@@ -20,7 +20,8 @@ final class VideoJobStore {
     }
     private final File directory;
     VideoJobStore(Context context) { this(context, false); }
-    VideoJobStore(Context context, boolean speech) { directory = new File(context.getFilesDir(), speech ? "video_speech" : "video_ocr"); directory.mkdirs(); }
+    VideoJobStore(Context context, boolean speech) { this(context, speech ? MovieMode.SPEECH : MovieMode.IMAGE); }
+    VideoJobStore(Context context, MovieMode mode) { directory = new File(context.getFilesDir(), mode.directory); directory.mkdirs(); }
     File framesFile() { return new File(directory, "frames.json"); }
     File translationsFile() { return new File(directory, "translations.json"); }
     File speechFile() { return new File(directory, "speech.json"); }
@@ -32,6 +33,7 @@ final class VideoJobStore {
         JSONObject json = new JSONObject(JobStore.read(new AtomicFile(index()).openRead()));
         Job job = new Job(json.getString("uri"), json.getString("name"), json.getString("target"), json.getLong("duration"), json.getLong("size"));
         job.status = json.getString("status"); job.error = json.optString("error", "");
+        job.sourceLink = json.optString("sourceLink", "");
         job.fingerprint = json.optString("fingerprint", "");
         job.done = json.optLong("done"); job.total = json.optLong("total"); job.speechVersion = json.optInt("speechVersion", 1);
         if (job.speechVersion != 1 && job.speechVersion != 2) throw new IllegalArgumentException("Nepodprta različica prepisa.");
@@ -39,7 +41,7 @@ final class VideoJobStore {
     }
     void save(Job job) throws Exception {
         JobStore.write(index(), new JSONObject().put("uri", job.uri).put("name", job.name).put("target", job.target)
-            .put("duration", job.durationMs).put("size", job.sizeBytes).put("fingerprint", job.fingerprint).put("status", job.status)
+            .put("sourceLink", job.sourceLink).put("duration", job.durationMs).put("size", job.sizeBytes).put("fingerprint", job.fingerprint).put("status", job.status)
             .put("error", job.error).put("speechVersion", job.speechVersion).put("done", job.done).put("total", job.total).toString());
     }
     List<VideoTimeline.Sample> loadFrames() throws Exception {
