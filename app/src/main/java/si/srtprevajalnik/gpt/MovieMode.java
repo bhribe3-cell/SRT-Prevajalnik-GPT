@@ -1,0 +1,19 @@
+package si.srtprevajalnik.gpt;
+
+import android.content.Intent;
+import android.os.Bundle;
+
+enum MovieMode {
+    IMAGE("video_ocr"), SPEECH("video_speech"), YOUTUBE("video_youtube");
+
+    final String directory;
+    MovieMode(String directory) { this.directory = directory; }
+
+    static MovieMode from(Bundle extras) {
+        if (extras == null) return IMAGE;
+        if (extras.containsKey("movieMode")) return valueOf(extras.getString("movieMode"));
+        return extras.getBoolean("speech") ? SPEECH : IMAGE;
+    }
+    Intent put(Intent intent) { return intent.putExtra("movieMode", name()); }
+    boolean usesAudio() { return this != IMAGE; }
+}

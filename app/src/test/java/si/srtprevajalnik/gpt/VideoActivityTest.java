@@ -47,6 +47,23 @@ public class VideoActivityTest {
         assertNotNull(findText(root, "Podnapisi v sliki filma"));
         assertEquals(TargetLanguage.CROATIAN, findSpinner(root).getSelectedItem());
     }
+    @Test public void youtubeTabSurvivesRotationAndKeepsLocalSpeechJobSeparate() throws Exception {
+        VideoJobStore local = new VideoJobStore(activity, MovieMode.SPEECH);
+        local.save(new VideoJobStore.Job("content://film", "local.mkv", "sl", 10000, 20_000_000_000L));
+        findText(activity.getWindow().getDecorView(), "YouTube").performClick();
+        View root = activity.getWindow().getDecorView();
+        assertTrue(containsText(root, "Čakam na povezavo"));
+        VideoJobStore youtube = new VideoJobStore(activity, MovieMode.YOUTUBE);
+        VideoJobStore.Job job = new VideoJobStore.Job("", "YouTube-test.mp4", "sl", 0, -1);
+        job.sourceLink = "https://youtu.be/Aabc_456-90"; job.speechVersion = 2;
+        youtube.save(job);
+        controller.recreate(); activity = controller.get(); root = activity.getWindow().getDecorView();
+        assertNotNull(findText(root, "Prenesi in prevedi"));
+        assertTrue(containsText(root, job.sourceLink));
+        assertTrue(findText(root, "Začni / nadaljuj").isEnabled());
+        assertFalse(findText(root, "Shrani preneseni film MP4").isEnabled());
+        assertEquals("local.mkv", local.load().name);
+    }
     @Test public void selectingVideoUsesPersistableAndroidDocumentPicker() {
         View root = activity.getWindow().getDecorView();
         findText(root, "Izberi film (do 20 GB)").performClick();
@@ -63,12 +80,12 @@ public class VideoActivityTest {
     @Test public void explainsWhySpeechButtonsAreDisabledWhileImageTabIsRunning() throws Exception {
         VideoJobStore store = new VideoJobStore(RuntimeEnvironment.getApplication(), true);
         store.save(new VideoJobStore.Job("content://movie", "film.mkv", "sl", 10000, 100));
-        VideoProcessingService.ACTIVE_SPEECH = false; VideoProcessingService.RUNNING.set(true);
+        VideoProcessingService.activeMode = MovieMode.IMAGE; VideoProcessingService.RUNNING.set(true);
         try {
             findText(activity.getWindow().getDecorView(), "Govor").performClick();
             View root = activity.getWindow().getDecorView();
             assertTrue(containsText(root, "Drug zavihek trenutno obdeluje film"));
             assertFalse(findText(root, "Začni / nadaljuj").isEnabled());
-        } finally { VideoProcessingService.RUNNING.set(false); VideoProcessingService.ACTIVE_SPEECH = null; }
+        } finally { VideoProcessingService.RUNNING.set(false); VideoProcessingService.activeMode = null; }
     }
 }
