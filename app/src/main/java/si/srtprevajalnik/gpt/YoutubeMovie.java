@@ -49,23 +49,60 @@ final class YoutubeMovie {
         client.init(context);
         FFmpeg.getInstance().init(context);
         cancel.check();
-        YoutubeDLRequest request = new YoutubeDLRequest(link(videoId(link)));
-        request.addOption("--ignore-config").addOption("--no-playlist").addOption("--progress").addOption("--newline").addOption("--progress-delta", "2")
-            .addOption("--socket-timeout", "30").addOption("--retries", "3")
-            .addOption("--match-filter", "!is_live")
-            .addOption("--max-filesize", String.valueOf(VideoTimeline.MAX_VIDEO_BYTES))
-            .addOption("-f", "best[ext=mp4][protocol=https]/bestvideo[ext=mp4][height<=720]+bestaudio[ext=m4a]/best[ext=mp4]")
-            .addOption("--merge-output-format", "mp4").addOption("-o", movie.getAbsolutePath());
+        YoutubeDLRequest request = downloadRequest(link, directory);
         try {
             client.execute(request, "youtube-movie", (percent, eta, line) -> {
                 progress.accept(percent.intValue());
                 return Unit.INSTANCE;
             });
         } catch (YoutubeDLException e) {
-            throw new IOException("Prenos z YouTuba ni uspel. Preveri povezavo, dostopnost videa in prosti prostor.", e);
+            cancel.check();
+            throw new IOException(downloadError(e.getMessage()), e);
         }
         cancel.check();
-        if (!movie.isFile()) throw new IOException("Video je nedostopen, se predvaja v živo ali presega omejitev prenosa.");
+        if (!movie.isFile()) throw new IOException("Prenos ni ustvaril datoteke MP4. Preveri, ali gre za prenos v živo oziroma film nad 20 GB.");
         VideoTimeline.checkVideoSize(movie.length());
+    }
+
+    static YoutubeDLRequest downloadRequest(String link, File directory) {
+        YoutubeDLRequest request = new YoutubeDLRequest(link(videoId(link)));
+        request.addOption("--ignore-config").addOption("--no-playlist").addOption("--progress").addOption("--newline").addOption("--progress-delta", "2")
+            .addOption("--socket-timeout", "30").addOption("--retries", "3")
+            .addOption("--match-filter", "!is_live")
+            .addOption("--max-filesize", String.valueOf(VideoTimeline.MAX_VIDEO_BYTES))
+            .addOption("-f", "best[ext=mp4][protocol=https]/bestvideo[ext=mp4][height<=720]+bestaudio[ext=m4a]"
+                + "/best[ext=mp4]/bestvideo+bestaudio/best")
+            .addOption("-S", "res:720,vcodec:h264,acodec:aac")
+            .addOption("--merge-output-format", "mp4").addOption("--remux-video", "mp4")
+            .addOption("-o", new File(directory, "film.%(ext)s").getAbsolutePath());
+        return request;
+    }
+
+    static String downloadError(String diagnostic) {
+        String last = "";
+        if (diagnostic != null) {
+            for (String line : diagnostic.split("\\R")) {
+                String clean = line.strip();
+                if (!clean.isEmpty()) last = clean;
+                if (clean.startsWith("ERROR:")) {
+                    last = clean.substring("ERROR:".length()).strip();
+                    break;
+                }
+            }
+        }
+        String lower = last.toLowerCase(Locale.ROOT);
+        if (lower.contains("no space left") || lower.contains("enospc"))
+            return "Na telefonu je zmanjkalo prostora za prenos. Sprosti prostor in tapni Začni / nadaljuj.";
+        if (lower.contains("private video") || lower.contains("members-only") || lower.contains("sign in") || lower.contains("login required"))
+            return "YouTube zahteva prijavo ali dovoljenje za ta videoposnetek. Če imaš film že na telefonu, ga izberi v zavihku Govor.";
+        if (lower.contains("http error 403") || lower.contains("403 forbidden"))
+            return "Strežnik je zavrnil dostop do videa (HTTP 403). Če imaš film na telefonu, ga lahko obdelaš v zavihku Govor.";
+        if (lower.contains("requested format is not available"))
+            return "YouTube ni ponudil združljive kombinacije slike in zvoka za ta videoposnetek.";
+        if (lower.contains("video unavailable") || lower.contains("video is unavailable"))
+            return "YouTube sporoča, da videoposnetek ni dostopen. Preveri ga v aplikaciji YouTube.";
+        if (last.isEmpty()) return "Orodje za prenos se je ustavilo brez opisa napake.";
+        String detail = last.replaceAll("(?i)https?://\\S+", "[povezava]").replaceAll("\\p{Cntrl}", " ");
+        return "Prenos ni uspel. " + (detail.length() <= 320 ? detail : detail.substring(0, 320) + "…");
     }
 }
