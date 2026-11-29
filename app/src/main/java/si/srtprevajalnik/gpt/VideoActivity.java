@@ -193,7 +193,7 @@ public final class VideoActivity extends Activity {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 312);
             startForegroundService(mode.put(new Intent(this, VideoProcessingService.class)));
-            notice.setText("Obdelava se začenja …");
+            notice.setText("");
         } catch (Exception e) { notice.setText(TranslationService.friendly(e)); }
     }
     private void saveAs() {
