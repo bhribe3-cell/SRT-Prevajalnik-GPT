@@ -59,6 +59,7 @@ public final class CaptionEditorActivity extends MediaScreen {
                 String updated = timing.getText().toString().strip() + "\n" + VideoTimeline.normalizeText(dialogue.getText().toString());
                 StringBuilder all = new StringBuilder();
                 for (int i = 0; i < cues.size(); i++) all.append(i+1).append('\n').append(i == index ? updated : cues.get(i)).append("\n\n");
+                MediaQueue.load(this,false).byId(getIntent().getStringExtra("id"));
                 JobStore.write(result, MediaSubtitleFiles.render(all.toString(), "SRT"));
                 cues.set(index, updated); rows.notifyDataSetChanged(); dialog.dismiss();
             } catch (Exception e) { dialogue.setError(MediaBatch.message(e)); }
@@ -72,4 +73,3 @@ public final class CaptionEditorActivity extends MediaScreen {
         }
     }
 }
-

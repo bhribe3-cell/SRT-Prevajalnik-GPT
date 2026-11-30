@@ -131,12 +131,45 @@ public final class MediaActivity extends MediaScreen {
                 String ext = info.name().substring(info.name().lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
                 if (!VIDEOS.contains(ext) && (sound || !AUDIO.contains(ext)))
                     throw new IOException("Nepodprta oblika datoteke " + info.name());
-                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 next.add(new MediaQueue.Item(UUID.randomUUID().toString(),info.name(),uri.toString()));
             }
-            MediaQueue.load(this,sound).replace(next);
+            var queue = MediaQueue.load(this,sound);
+            Set<Uri> previousUris = new HashSet<>();
+            for (var item : queue.items) previousUris.add(Uri.parse(item.uri));
+            Set<Uri> acquired = new HashSet<>();
+            Set<Uri> existing = new HashSet<>();
+            for (var grant : getContentResolver().getPersistedUriPermissions()) if (grant.isReadPermission()) existing.add(grant.getUri());
+            try {
+                for (Uri uri : uris) if (!existing.contains(uri)) {
+                    getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    acquired.add(uri);
+                }
+                queue.replace(next);
+            } catch (Exception e) {
+                for (Uri uri : acquired) releaseRead(uri);
+                throw e;
+            }
+            previousUris.removeAll(uris);
+            releaseUnused(previousUris, sound);
             return "Izbrane datoteke: " + next.size() + ".";
         });
+    }
+    private void releaseUnused(Set<Uri> previousUris, boolean sound) {
+        if (previousUris.isEmpty()) return;
+        try {
+            for (var item : MediaQueue.load(this,!sound).items) previousUris.remove(Uri.parse(item.uri));
+            for (var mode : List.of(MovieMode.SPEECH, MovieMode.YOUTUBE, MovieMode.IMAGE)) {
+                var job = new VideoJobStore(this,mode).load();
+                if (job != null) previousUris.remove(Uri.parse(job.uri));
+            }
+            for (Uri uri : previousUris) releaseRead(uri);
+        } catch (Exception unreadableQueue) {
+            // Keep grants if another tab's usage cannot be checked.
+        }
+    }
+    private void releaseRead(Uri uri) {
+        try { getContentResolver().releasePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (SecurityException expired) { /* The provider already revoked this grant. */ }
     }
     private void begin() {
         if (busy()) return;
@@ -229,4 +262,3 @@ public final class MediaActivity extends MediaScreen {
     @Override protected void onPause() { handler.removeCallbacks(tick); super.onPause(); }
     @Override protected void onDestroy() { io.shutdown(); super.onDestroy(); }
 }
-

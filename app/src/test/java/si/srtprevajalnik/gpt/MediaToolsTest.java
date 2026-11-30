@@ -71,6 +71,40 @@ public class MediaToolsTest {
         assertTrue(MediaSubtitleFiles.render(one,"VTT").contains("Čaj &amp; &lt;mleko&gt;"));
         assertThrows(IllegalArgumentException.class, () -> MediaSubtitleFiles.render(one+"2\n00:00:01,900 --> 00:00:03,000\nTest\n","SRT"));
     }
+    @Test public void twoHourRecordingKeepsLastSubtitleOnOriginalClock() throws Exception {
+        File dir = tmp.newFolder(), pcm = new File(dir,"long.pcm");
+        try (RandomAccessFile file = new RandomAccessFile(pcm,"rw")) { file.setLength(7_200_000L * 32); }
+        var count = new AtomicInteger();
+        var result = MediaCaptions.scan(pcm,dir,part -> {
+            count.incrementAndGet();
+            if (part.endMs() == 7_200_000)
+                return List.of(new VideoTimeline.Interval(part.endMs()-1500,part.endMs(),"Konec"));
+            return List.of();
+        },() -> {}, ignored -> {});
+        assertEquals(60,count.get());
+        assertTrue(VideoTimeline.toSrt(result).contains("01:59:58,500 --> 02:00:00,000"));
+    }
+    @Test public void editorPersistsOneCueAndExportReadsTheCorrection() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        var queue = MediaQueue.load(context,false);
+        var item = new MediaQueue.Item(UUID.randomUUID().toString(),"film.mp4","content://media/1");
+        item.status = "Končano"; queue.replace(List.of(item));
+        JobStore.write(queue.subtitles(item),"1\n00:00:01,000 --> 00:00:02,000\nPred popravkom\n\n");
+        var intent = new Intent(context,CaptionEditorActivity.class).putExtra("id",item.id);
+        var controller = Robolectric.buildActivity(CaptionEditorActivity.class,intent).setup();
+        try {
+            var list = (ListView) controller.get().findViewById(android.R.id.list);
+            list.performItemClick(null,0,0);
+            var dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            var root = dialog.getWindow().getDecorView();
+            ((EditText)find(root,"Pred popravkom")).setText("Po popravku");
+            ((EditText)find(root,"00:00:01,000 --> 00:00:02,000")).setText("00:00:01,250 --> 00:00:02,250");
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            String saved = JobStore.read(new FileInputStream(queue.subtitles(item)));
+            assertEquals("Po popravku\n",MediaSubtitleFiles.render(saved,"TXT"));
+            assertTrue(MediaSubtitleFiles.render(saved,"VTT").contains("00:00:01.250 --> 00:00:02.250"));
+        } finally { controller.pause().stop().destroy(); }
+    }
     private static View find(View view,String label) {
         if (view instanceof TextView text && label.contentEquals(text.getText())) return view;
         if (view instanceof ViewGroup group) for (int i=0;i<group.getChildCount();i++) {
@@ -95,4 +129,3 @@ public class MediaToolsTest {
         } finally { c.pause().stop().destroy(); }
     }
 }
-

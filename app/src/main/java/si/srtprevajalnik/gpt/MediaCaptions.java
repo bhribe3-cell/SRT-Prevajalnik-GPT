@@ -91,4 +91,3 @@ final class MediaCaptions {
             throw new IOException("Prepis vsebuje neveljaven čas ali prazen podnapis.");
     }
 }
-

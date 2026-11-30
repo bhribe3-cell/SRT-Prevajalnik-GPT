@@ -1,6 +1,7 @@
 package si.srtprevajalnik.gpt;
 
-import android.content.Context;
+import android.content.*;
+import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.util.AtomicFile;
 import org.json.*;
@@ -17,11 +18,13 @@ final class MediaQueue {
         String stem() { return SubtitleFiles.safeName(name).replaceFirst("\\.[^.]+$", ""); }
         boolean complete() { return status.equals("Končano"); }
     }
+    private final Context context;
     final File root;
     final List<Item> items = new ArrayList<>();
     String format = "MP3", folder = "";
     int bitrate = 192;
     private MediaQueue(Context c, boolean extract) {
+        context = c.getApplicationContext();
         root = new File(c.getFilesDir(), extract ? "media-audio" : "media-captions");
         root.mkdirs();
     }
@@ -57,8 +60,19 @@ final class MediaQueue {
     }
     void replace(List<Item> next) throws Exception {
         List<Item> old = List.copyOf(items);
+        for (Item item : old) discardPartial(item);
         items.clear(); items.addAll(next); save();
         for (Item item : old) remove(new File(root, item.id));
+    }
+    void discardPartial(Item item) throws IOException {
+        if (item.pendingOutput.isEmpty()) return;
+        try {
+            if (!DocumentsContract.deleteDocument(context.getContentResolver(), Uri.parse(item.pendingOutput)))
+                throw new IOException("Nedokončane zvočne datoteke v izhodni mapi ni mogoče odstraniti.");
+        } catch (FileNotFoundException alreadyGone) {
+            // The previous run may have stopped between deleting the document and saving the queue.
+        }
+        item.pendingOutput = "";
     }
     static void remove(File file) {
         File[] children = file.listFiles();

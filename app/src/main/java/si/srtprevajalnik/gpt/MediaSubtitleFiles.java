@@ -31,4 +31,3 @@ final class MediaSubtitleFiles {
         return out.toString();
     }
 }
-

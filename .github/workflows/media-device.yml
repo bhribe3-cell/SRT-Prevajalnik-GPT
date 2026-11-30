@@ -28,4 +28,3 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=si.srtprevajalnik.gpt.MediaConversionDeviceTest
-

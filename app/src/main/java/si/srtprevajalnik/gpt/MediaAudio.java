@@ -21,7 +21,8 @@ final class MediaAudio {
         YoutubeDL.getInstance().init(c);
         binaries = new File(c.getApplicationInfo().nativeLibraryDir);
         File packages = new File(c.getNoBackupFilesDir(), "youtubedl-android/packages");
-        libraries = new File(packages, "ffmpeg/usr/lib") + ":" + new File(packages, "python/usr/lib");
+        // ARM64 overrides provide 16 KiB-aligned WebP dependencies for the packaged libavcodec.
+        libraries = binaries + ":" + new File(packages, "ffmpeg/usr/lib") + ":" + new File(packages, "python/usr/lib");
     }
     void cancel() { Process p = active; if (p != null) p.destroyForcibly(); }
 

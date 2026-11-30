@@ -57,9 +57,8 @@ final class MediaBatch {
         Uri source = Uri.parse(item.uri);
         update(item, "Pripravljam datoteko", 0);
         if (!item.pendingOutput.isEmpty()) {
-            try { DocumentsContract.deleteDocument(context.getContentResolver(), Uri.parse(item.pendingOutput)); }
-            catch (FileNotFoundException alreadyGone) { /* Process stopped after removing a partial export. */ }
-            item.pendingOutput = ""; q.save();
+            q.discardPartial(item);
+            q.save();
         }
         try {
             String key = extract ? "" : KeyVault.load(context);
@@ -134,4 +133,3 @@ final class MediaBatch {
         return msg;
     }
 }
-

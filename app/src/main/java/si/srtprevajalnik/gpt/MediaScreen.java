@@ -41,4 +41,3 @@ abstract class MediaScreen extends Activity {
         s.setAdapter(adapter); s.setSelection(Math.max(0,index)); parent.addView(s); return s;
     }
 }
-
