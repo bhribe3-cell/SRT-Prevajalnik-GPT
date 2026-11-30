@@ -25,8 +25,6 @@ public final class VideoActivity extends Activity {
     private EditText link;
     private Button saveMovie;
     private String draftLink = "";
-    private String initialTarget;
-    private Spinner target;
     private Button choose, start, stop, save;
     private TextView status, notice, detail;
     private ProgressBar progress;
@@ -35,7 +33,9 @@ public final class VideoActivity extends Activity {
         super.onCreate(state);
         mode = MovieMode.from(state == null ? getIntent().getExtras() : state);
         if (state != null) draftLink = state.getString("draftLink", "");
-        initialTarget = getIntent().getStringExtra("target");
+        if (mode == MovieMode.IMAGE || mode == MovieMode.MEDIA) {
+            startActivity(new Intent(this, MediaActivity.class)); finish(); return;
+        }
         buildScreen();
     }
     private void buildScreen() {
@@ -49,22 +49,13 @@ public final class VideoActivity extends Activity {
         text(root, "SRT Prevajalnik GPT", 26, true);
         LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); root.addView(tabs);
         tab(tabs, "SRT", v -> { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish(); });
-        tab(tabs, "Slika", v -> switchMode(MovieMode.IMAGE)); tab(tabs, "Govor", v -> switchMode(MovieMode.SPEECH));
+        tab(tabs, "Video in zvok", v -> { startActivity(new Intent(this, MediaActivity.class)); finish(); }); tab(tabs, "Govor", v -> switchMode(MovieMode.SPEECH));
         tab(tabs, "YouTube", v -> switchMode(MovieMode.YOUTUBE));
         boolean youtube = mode == MovieMode.YOUTUBE;
-        boolean speech = mode.usesAudio();
-        text(root, youtube ? "YouTube v slovenske podnapise" : speech ? "Govor iz filma" : "Podnapisi v sliki filma", 22, true);
+        text(root, youtube ? "YouTube v slovenske podnapise" : "Govor iz filma", 22, true);
         text(root, youtube
             ? "Prilepi povezavo do videoposnetka. Po prenosu aplikacija izloči zvok, prepiše govor in ga prevede v časovno usklajene slovenske podnapise."
-            : speech
-            ? "Iz filma do 20 GB aplikacija po odsekih izloči prvo zvočno sled. OpenAI iz govora pripravi časovno usklajene slovenske podnapise. Časovne oznake določi prepoznavanje govora; rezultat preglej."
-            : "Film ostane na telefonu. Izbrane sličice se pošljejo OpenAI za prepoznavanje in prevod. Vzorčenje na 0,5 sekunde lahko spregleda kratke podnapise. Če sličice ni mogoče prebrati, aplikacija lahko uporabi bližnjo, do 0,1 sekunde stran; rezultat preglej.", 15, false);
-        if (!speech) {
-            text(root, "Ciljni jezik za nov film", 14, true);
-            target = new Spinner(this); target.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, TargetLanguage.values()));
-            if (initialTarget != null) try { target.setSelection(TargetLanguage.fromCode(initialTarget).ordinal()); } catch (IllegalArgumentException ignored) {}
-            root.addView(target);
-        } else target = null;
+            : "Iz filma do 20 GB aplikacija po odsekih izloči prvo zvočno sled. OpenAI iz govora pripravi časovno usklajene slovenske podnapise.", 15, false);
         link = null; saveMovie = null;
         if (youtube) {
             link = new EditText(this);
@@ -124,7 +115,7 @@ public final class VideoActivity extends Activity {
     }
     private void selectMovie(Uri uri) {
         if (VideoProcessingService.RUNNING.get() || TranslationService.RUNNING.get() || !FILE_IO.compareAndSet(false, true)) return;
-        final MovieMode selected = mode; final String code = selected.usesAudio() ? "sl" : ((TargetLanguage)target.getSelectedItem()).code;
+        final MovieMode selected = mode; final String code = "sl";
         notice.setText("Preverjam film …"); refresh();
         io.execute(() -> {
             try {
@@ -132,8 +123,8 @@ public final class VideoActivity extends Activity {
                 String movieName = name(uri); VideoJobStore.Job job;
                 try (VideoFrameReader reader = new VideoFrameReader(this, uri)) {
                     job = new VideoJobStore.Job(uri.toString(), movieName, code, reader.durationMs, reader.sizeBytes);
-                    if (selected.usesAudio()) { reader.requireAudio(); job.speechVersion = 2; }
-                    job.total = selected.usesAudio() ? TimedSpeechEngine.count(reader.durationMs) : VideoTimeline.sampleCount(reader.durationMs, VideoTimeline.FRAME_INTERVAL_MS);
+                    reader.requireAudio(); job.speechVersion = 2;
+                    job.total = TimedSpeechEngine.count(reader.durationMs);
                 }
                 job.fingerprint = VideoFingerprint.read(this, uri);
                 VideoJobStore store = new VideoJobStore(this, selected); store.clearResults(); store.save(job);
@@ -224,7 +215,6 @@ public final class VideoActivity extends Activity {
         if (status == null) return;
         try {
             VideoJobStore.Job job = new VideoJobStore(this, mode).load();
-            boolean speech = mode.usesAudio();
             boolean running = VideoProcessingService.RUNNING.get(), activeHere = running && mode == VideoProcessingService.activeMode;
             boolean busy = running || TranslationService.RUNNING.get() || FILE_IO.get();
             choose.setEnabled(!busy); start.setEnabled(!busy && job != null && !"Končano".equals(job.status));
@@ -232,7 +222,6 @@ public final class VideoActivity extends Activity {
             save.setEnabled(!busy && job != null && "Končano".equals(job.status));
             if (link != null) link.setEnabled(!busy);
             if (saveMovie != null) saveMovie.setEnabled(!busy && job != null && !job.fingerprint.isEmpty());
-            if (target != null) target.setEnabled(!busy);
             if (job == null) { status.setText(mode == MovieMode.YOUTUBE ? "Čakam na povezavo." : "Film še ni izbran."); detail.setText(""); progress.setProgress(0); return; }
             String current = !activeHere && ("Prenašam video".equals(job.status) || job.status.startsWith("Prepoznavam") || job.status.startsWith("Prepisujem") || "Prevajam".equals(job.status)) ? "Prekinjeno – nadaljuj" : job.status;
             if (mode == MovieMode.YOUTUBE && job.durationMs == 0) {
@@ -242,10 +231,9 @@ public final class VideoActivity extends Activity {
                 progress.setMax(100); progress.setProgress(Math.max(0, percent)); return;
             }
             status.setText(job.name + "\n" + current + " · " + job.done + "/" + job.total);
-            long units = speech ? (job.speechVersion == 2 ? TimedSpeechEngine.count(job.durationMs) : SpeechTimeline.windowCount(job.durationMs)) : VideoTimeline.sampleCount(job.durationMs, VideoTimeline.FRAME_INTERVAL_MS);
-            long requests = speech ? units : (units + VideoTimeline.MAX_FRAME_BATCH - 1) / VideoTimeline.MAX_FRAME_BATCH;
-            detail.setText("Ciljni jezik: " + TargetLanguage.fromCode(job.target).display + " · " + (speech ? "zvočnih odsekov: " : "sličic: ") + units
-                + "\nNačrtovanih zahtev za " + (speech ? "prepis: " : "prepoznavanje: ") + requests + " + prevajanje."
+            long units = job.speechVersion == 2 ? TimedSpeechEngine.count(job.durationMs) : SpeechTimeline.windowCount(job.durationMs);
+            detail.setText("Ciljni jezik: " + TargetLanguage.fromCode(job.target).display + " · " + "zvočnih odsekov: " + units
+                + "\nNačrtovanih zahtev za " + "prepis: " + units + " + prevajanje."
                 + (job.error.isEmpty() ? "" : "\n" + job.error)
                 + (running && !activeHere ? "\nDrug zavihek trenutno obdeluje film. Počakaj ali v njem tapni Ustavi, nato nadaljuj tukaj." : "")
                 + (TranslationService.RUNNING.get() ? "\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v zavihku SRT." : ""));

@@ -2,23 +2,19 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.1.3](downloads/SRT-Prevajalnik-GPT-1.1.3.apk?raw=true)** · [Kontrolne vsote SHA-256](downloads/SHA256SUMS.txt)
+**[Prenesi APK 1.3.0 za ARM64 (preizkus)](https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/downloads/v1.3.0-preizkus-arm64/downloads/SRT-Prevajalnik-GPT-1.3.0-preizkus-arm64.apk)**
 
-Različica 1.1.3 skuša obnoviti dekoder, ko se posamezna sličica filma ne prebere, in najprej znova zahteva isto časovno točko. Če to ne uspe, lahko uporabi sličico največ 0,1 sekunde prej ali pozneje. To lahko vpliva na zelo kratke podnapise; pred izvozom avtomatsko ne zagotavlja popolnosti. Če vseh poskusov ni mogoče izvesti, se delo ustavi in potrjene sličice ostanejo shranjene. Film nadaljuješ z **Začni / nadaljuj**, brez ponovnega izbiranja.
+APK posodobi namestitev **SRT Prevajalnik GPT (preizkus) 1.2.1** z istim podpisom. Ob prvotni izdaji se namesti kot ločena aplikacija z lastnimi podatki.
 
-Različica 1.1.2 upošteva dejanski izhod zvočnega dekoderja pri večkanalnih posnetkih, tudi če se število kanalov ali PCM oblika razlikuje od izvorne sledi. Pri 4K filmu poskuša pridobiti zmanjšano sličico že pri dekodiranju. Če branje sličice ali zahteva OpenAI predolgo obstane, prikaže napako; potrjeni napredek ostane in delo je mogoče nadaljevati. Film in uporabniški ključ niso vključeni v preizkusne datoteke.
-
-Posodobitev namesti čez prejšnjo različico, brez odstranitve aplikacije. Ohrani shranjeni ključ, izbor SRT in že potrjene prevode. V izvorni različici 1.2.0 so na voljo štirje zavihki:
-
-- **SRT:** izbira do 25 datotek in prevod v slovenščino, angleščino, hrvaščino, srbščino ali nemščino. Stare čakalne vrste še naprej uporabljajo slovenščino.
-- **Slika:** aplikacija bere podnapise, zapečene v sliko izbranega filma do 20 GB, in jih prevede v izbrani jezik. Pregleda eno sličico na pol sekunde, zato lahko kratke podnapise zgreši; časovne oznake so približne.
+- **SRT** omogoča izbiro do 25 datotek in prevod v slovenščino, angleščino, hrvaščino, srbščino ali nemščino.
+- **Video in zvok** omogoča večkratno izbiro datotek. V načinu **Video v zvočno datoteko** izberi videoposnetke MP4, MKV, AVI, MOV, WEBM ali MPEG, obliko MP3, M4A ali MP4, kakovost in izhodno mapo. Aplikacija pretvori prvo zvočno sled vsake datoteke na telefonu. Način **Slovenski podnapisi iz zvoka ali filma** sprejme tudi MP3, M4A, MP4, WAV, AAC, FLAC in OGG. Za vsak posnetek pošlje do dve minuti zvoka na zahtevo in shrani potrjene odseke. Po končani obdelavi lahko tapneš **Predogled in urejanje**, popraviš besedilo ali čas ter izvoziš SRT, VTT ali TXT. Prepoznavanje petja je odvisno od razločnosti vokala. Za obdelavo potrebuješ začasen prostor za eno vhodno datoteko in njeno zvočno sled. Za prepis je to približno 115 MB dodatnega prostora na uro zvoka.
 - **Govor:** aplikacija prepiše zvok iz filma do 20 GB in izdela slovenski SRT. Prepoznavanje vrne časovne oznake govornih odsekov, s prekrivanjem zvoka ob mejah zaradi konteksta; čas in prepis sta še vedno lahko netočna. Uporabi prvi zvočni posnetek.
 
 - **YouTube (1.2.0):** prilepi povezavo do posameznega videoposnetka in tapni **Prenesi in prevedi**. Aplikacija v zasebno mapo telefona prenese film MP4, po odsekih izloči zvok ter samodejno izdela slovenske podnapise. Film in SRT lahko shraniš v izbrano mapo. Za prenos in začasne sledi potrebuješ dovolj prostora. Napredek tega zavihka se hrani ločeno. Razpoložljivost je odvisna od dostopnosti videoposnetka na YouTubu. Prenosi v živo niso podprti.
 
 Različica 1.2.0 za prenos uporablja Androidovo knjižnico youtubedl-android 0.18.1 in uradni [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23). Datoteka `app/src/main/res/raw/ytdlp` je izdani program `yt-dlp` s SHA-256 `e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256`.
 
-Naenkrat se izvaja eno opravilo: če je dejaven drug zavihek, počakaj ali tam tapni **Ustavi**. Pri filmskih zavihkih preveri rezultat in časovno usklajenost. Podprti so formati, ki jih telefon zna prebrati in dekodirati. Dolgi filmi zahtevajo veliko zahtev API-ja in lahko povzročijo znatne stroške; aplikacija pred začetkom prikaže število zahtev. Začasni napredek se shrani in ga je mogoče nadaljevati, vendar zadnja nedokončana zahteva lahko nastane ponovno. Med delom izvorne datoteke ne spreminjaj. Film ostane na telefonu, izbrane sličice oziroma zvočni odseki pa se pošljejo OpenAI. Nov prepis govora uporablja model `gpt-4o-transcribe-diarize`, ki mora biti dostopen tvojemu računu API. Prej začeto govorno opravilo nadaljuje po starem postopku z modelom `gpt-transcribe`.
+Naenkrat se izvaja eno opravilo: če je dejaven drug zavihek, počakaj ali tam tapni **Ustavi**. Pri filmskih zavihkih preveri rezultat in časovno usklajenost. Podprti so formati, ki jih telefon zna prebrati in dekodirati. Dolgi filmi zahtevajo veliko zahtev API-ja in lahko povzročijo znatne stroške; zavihek Govor pred začetkom prikaže število zahtev. Začasni napredek se shrani in ga je mogoče nadaljevati, vendar zadnja nedokončana zahteva lahko nastane ponovno. Med delom izvorne datoteke ne spreminjaj. Film ostane na telefonu, zvočni odseki pa se pošljejo OpenAI. Nov prepis govora uporablja model `gpt-4o-transcribe-diarize`, ki mora biti dostopen tvojemu računu API. Prej začeto govorno opravilo nadaljuje po starem postopku z modelom `gpt-transcribe`.
 
 ## Uporaba
 
@@ -43,7 +39,7 @@ Naenkrat se izvaja eno opravilo: če je dejaven drug zavihek, počakaj ali tam t
 
 ## Ključ in podatki
 
-Aplikacija se poveže neposredno z OpenAI API; lasten strežnik ni potreben. Pri prevajanju pošilja dialoge in njihove interne ID-je, pri filmskih zavihkih pa tudi sličice oziroma zvočne odseke. API-ključ je šifriran z AES-GCM in Android Keystore. Ni v APK-ju, dnevnikih, izvornem repozitoriju ali varnostni kopiji aplikacije. Odstraniš ga z **Pozabi ključ**. Varnostno kopiranje aplikacije je izključeno.
+Aplikacija se poveže neposredno z OpenAI API; lasten strežnik ni potreben. Pri prevajanju pošilja dialoge in njihove interne ID-je, pri filmskih zavihkih pa tudi zvočne odseke. API-ključ je šifriran z AES-GCM in Android Keystore. Ni v APK-ju, dnevnikih, izvornem repozitoriju ali varnostni kopiji aplikacije. Odstraniš ga z **Pozabi ključ**. Varnostno kopiranje aplikacije je izključeno.
 
 Izbrane datoteke SRT se kopirajo v zasebni prostor aplikacije; filmi ostanejo na svojem mestu in aplikacija hrani dovoljenje za njihov dostop. Potrjeni prevodi in napredek ostanejo do novega izbora oziroma odstranitve aplikacije. Nov izbor zamenja staro čakalno vrsto po potrditvi. Izvožene datoteke ostanejo v izbrani mapi. Izvorni SRT-ji se ne spreminjajo. Android lahko dolgo delo prekine; aplikacija ga nadaljuje na zahtevo. Pri Androidu 15 in novejšem velja sistemska časovna omejitev storitve `dataSync`.
 

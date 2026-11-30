@@ -17,7 +17,7 @@ public class VideoActivityTest {
     private ActivityController<VideoActivity> controller;
     private VideoActivity activity;
     @Before public void setup() throws Exception {
-        Intent intent = new Intent(RuntimeEnvironment.getApplication(), VideoActivity.class).putExtra("target", "hr");
+        Intent intent = new Intent(RuntimeEnvironment.getApplication(), VideoActivity.class).putExtra("speech", true);
         controller = Robolectric.buildActivity(VideoActivity.class, intent).setup(); activity = controller.get();
     }
     @After public void tearDown() { controller.pause().stop().destroy(); }
@@ -35,17 +35,11 @@ public class VideoActivityTest {
         }
         return null;
     }
-    @Test public void videoTabsShowExpectedLanguageAndPersistModeOnRecreation() {
+    @Test public void speechTabOpensTheNewMediaTab() {
         View root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Podnapisi v sliki filma"));
-        assertEquals(TargetLanguage.CROATIAN, findSpinner(root).getSelectedItem());
-        findText(root, "Govor").performClick(); root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Govor iz filma")); assertNull(findSpinner(root));
-        controller.recreate(); activity = controller.get(); root = activity.getWindow().getDecorView();
         assertNotNull(findText(root, "Govor iz filma"));
-        findText(root, "Slika").performClick(); root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Podnapisi v sliki filma"));
-        assertEquals(TargetLanguage.CROATIAN, findSpinner(root).getSelectedItem());
+        findText(root, "Video in zvok").performClick();
+        assertEquals(MediaActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
     }
     @Test public void youtubeTabSurvivesRotationAndKeepsLocalSpeechJobSeparate() throws Exception {
         VideoJobStore local = new VideoJobStore(activity, MovieMode.SPEECH);
@@ -77,12 +71,12 @@ public class VideoActivityTest {
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) if (containsText(group.getChildAt(i), fragment)) return true;
         return false;
     }
-    @Test public void explainsWhySpeechButtonsAreDisabledWhileImageTabIsRunning() throws Exception {
+    @Test public void explainsWhySpeechButtonsAreDisabledWhileMediaTabIsRunning() throws Exception {
         VideoJobStore store = new VideoJobStore(RuntimeEnvironment.getApplication(), true);
         store.save(new VideoJobStore.Job("content://movie", "film.mkv", "sl", 10000, 100));
-        VideoProcessingService.activeMode = MovieMode.IMAGE; VideoProcessingService.RUNNING.set(true);
+        VideoProcessingService.activeMode = MovieMode.MEDIA; VideoProcessingService.RUNNING.set(true);
         try {
-            findText(activity.getWindow().getDecorView(), "Govor").performClick();
+            controller.pause().resume(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
             View root = activity.getWindow().getDecorView();
             assertTrue(containsText(root, "Drug zavihek trenutno obdeluje film"));
             assertFalse(findText(root, "Začni / nadaljuj").isEnabled());

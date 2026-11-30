@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         text(root, "SRT Prevajalnik GPT", 28, true);
         LinearLayout tabs = new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); root.addView(tabs);
         tab(tabs, "SRT", v -> {});
-        tab(tabs, "Slika", v -> openVideo(MovieMode.IMAGE));
+        tab(tabs, "Video in zvok", v -> openVideo(MovieMode.MEDIA));
         tab(tabs, "Govor", v -> openVideo(MovieMode.SPEECH));
         tab(tabs, "YouTube", v -> openVideo(MovieMode.YOUTUBE));
         text(root, "Prevedi do 25 datotek SRT naenkrat.", 16, false);
@@ -262,7 +262,7 @@ public class MainActivity extends Activity {
     private void openVideo(MovieMode mode) {
         if (!TranslationService.RUNNING.get() && !VideoProcessingService.RUNNING.get())
             getSharedPreferences("settings", 0).edit().putString("model", model.getSelectedItem().toString()).apply();
-        startActivity(mode.put(new Intent(this, VideoActivity.class))
+        startActivity(mode.put(new Intent(this, mode == MovieMode.MEDIA ? MediaActivity.class : VideoActivity.class))
             .putExtra("target", ((TargetLanguage)targetLanguage.getSelectedItem()).code));
     }
     private void message(String value) { if (notice != null) notice.setText(value); }

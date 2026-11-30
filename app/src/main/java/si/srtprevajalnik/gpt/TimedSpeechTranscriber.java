@@ -21,6 +21,7 @@ final class TimedSpeechTranscriber {
         String boundary = "srt-" + UUID.randomUUID();
         String header = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-4o-transcribe-diarize\r\n"
             + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\ndiarized_json\r\n"
+            + (audio.endMs() - audio.startMs() > 30_000 ? "--" + boundary + "\r\nContent-Disposition: form-data; name=\"chunking_strategy\"\r\n\r\nauto\r\n" : "")
             + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
         OpenAiSpeechTranscriber.Multipart body = new OpenAiSpeechTranscriber.Multipart("multipart/form-data; boundary=" + boundary,
             header.getBytes(StandardCharsets.US_ASCII), wave, ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));

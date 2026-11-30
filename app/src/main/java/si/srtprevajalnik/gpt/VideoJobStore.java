@@ -21,7 +21,8 @@ final class VideoJobStore {
     private final File directory;
     VideoJobStore(Context context) { this(context, false); }
     VideoJobStore(Context context, boolean speech) { this(context, speech ? MovieMode.SPEECH : MovieMode.IMAGE); }
-    VideoJobStore(Context context, MovieMode mode) { directory = new File(context.getFilesDir(), mode.directory); directory.mkdirs(); }
+    VideoJobStore(Context context, MovieMode mode) { this(new File(context.getFilesDir(), mode.directory)); }
+    VideoJobStore(File directory) { this.directory = directory; directory.mkdirs(); }
     File framesFile() { return new File(directory, "frames.json"); }
     File translationsFile() { return new File(directory, "translations.json"); }
     File speechFile() { return new File(directory, "speech.json"); }
