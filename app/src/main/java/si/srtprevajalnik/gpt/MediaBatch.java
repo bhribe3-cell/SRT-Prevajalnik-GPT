@@ -107,7 +107,12 @@ final class MediaBatch {
     }
 
     private void saveAudio(MediaQueue q, MediaQueue.Item item, File output) throws Exception {
-        String mime = q.format.equals("MP3") ? "audio/mpeg" : "audio/mp4";
+        // Android's document provider assigns .m4a to audio/mp4. Use the container MIME for the .mp4 filename.
+        String mime = switch (q.format) {
+            case "MP3" -> "audio/mpeg";
+            case "MP4" -> "video/mp4";
+            default -> "audio/mp4";
+        };
         String name = item.stem() + "." + q.format.toLowerCase(Locale.ROOT);
         Uri dest = MediaDocuments.create(context, q.folder, mime, name);
         try {

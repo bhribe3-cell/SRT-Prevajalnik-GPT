@@ -108,7 +108,9 @@ public final class MediaActivity extends MediaScreen {
         try {
             if (request == FOLDER && data.getData() != null) {
                 Uri uri = data.getData();
-                getContentResolver().takePersistableUriPermission(uri, data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+                int access = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                if ((data.getFlags() & access) != access) throw new IOException("Za shranjevanje je potrebno dovoljenje za pisanje v izbrano mapo.");
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 var q = MediaQueue.load(this,extract); q.folder = uri.toString(); q.save(); refresh();
                 if (afterFolder) { afterFolder = false; if (extract) begin(); else export(); }
             } else if (request == PICK) {

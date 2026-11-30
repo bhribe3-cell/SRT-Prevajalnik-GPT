@@ -27,7 +27,7 @@ final class MediaAudio {
 
     static List<String> encodeArgs(File source, File output, String format, int kbps) {
         List<String> args = new ArrayList<>(List.of("-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-progress", "pipe:1", "-nostats", "-i", source.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1"));
+            "-progress", "pipe:1", "-nostats", "-protocol_whitelist", "file", "-i", source.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1"));
         if ("PCM".equals(format)) {
             args.addAll(List.of("-af", "aresample=16000:async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "s16le"));
         } else {
@@ -49,7 +49,7 @@ final class MediaAudio {
         return active;
     }
     long duration(File source, OpenAiTranslator.Cancel cancel) throws Exception {
-        Process p = start("libffprobe.so", List.of("-v", "error", "-select_streams", "a:0", "-show_entries",
+        Process p = start("libffprobe.so", List.of("-v", "error", "-protocol_whitelist", "file", "-select_streams", "a:0", "-show_entries",
             "stream=codec_type:format=duration", "-of", "default=nw=1", source.getPath()), cancel);
         boolean audio = false; long duration = 0;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
@@ -78,7 +78,9 @@ final class MediaAudio {
                 } else if (!line.contains("=") && !line.isBlank()) diagnostic = line;
             }
             cancel.check();
-            if (p.waitFor() != 0 || output.length() == 0) throw new IOException("Pretvorba zvoka ni uspela. " + diagnostic);
+            if (p.waitFor() != 0 || output.length() == 0) throw new IOException(
+                diagnostic.toLowerCase(Locale.ROOT).contains("no space") ? "Za pripravo zvoka ni dovolj prostega prostora." :
+                "Zvoka ni mogoče pretvoriti. Preveri, ali je zvočna sled podprta in ali je na telefonu dovolj prostora.");
             success = true; percent.accept(100);
         } finally { p.destroy(); active = null; if (!success) output.delete(); }
     }
