@@ -7,6 +7,17 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class TimedSpeechTranscriberTest {
+    @Test public void correctsReported160msOverhangAndRejectsOutsideAndExcessiveDrift() throws Exception {
+        var audio = new SpeechTranscriptionEngine.Audio(1_829_000L,1_841_000L,new PcmWindow(0,1000,8000,1).wav());
+        var api = new TimedSpeechTranscriber("test", body -> """
+            {"text":"Hello","segments":[{"text":"Hello","start":10.15999984741211,"end":12.15999984741211}]}
+            """);
+        assertEquals(List.of(new VideoTimeline.Interval(1_839_160L,1_841_000L,"Hello")), api.transcribeMovie(audio,() -> {}));
+        for (String times : List.of("\"start\":12.01,\"end\":12.16", "\"start\":10.16,\"end\":12.251")) {
+            var bad = new TimedSpeechTranscriber("test", body -> "{\"text\":\"Hello\",\"segments\":[{\"text\":\"Hello\","+times+"}]}");
+            assertThrows(TimedSpeechTranscriber.InvalidResponse.class, () -> bad.transcribeMovie(audio,() -> {}));
+        }
+    }
     @Test public void acceptsNarrowlyReversedTimesAndRetriesOtherInvalidRepliesUpToThreeTimes() throws Exception {
         var audio = new SpeechTranscriptionEngine.Audio(9000, 10000, new PcmWindow(0,1000,8000,1).wav());
         var replies = new ArrayDeque<>(List.of("broken json",

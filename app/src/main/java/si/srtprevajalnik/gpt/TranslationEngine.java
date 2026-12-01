@@ -10,7 +10,7 @@ final class TranslationEngine {
                             OpenAiTranslator.Cancel cancel, Checkpoint checkpoint) throws Exception {
         Map<String, String> translated = new LinkedHashMap<>();
         for (SrtDocument.Line line : document.lines)
-            if (!line.prompt().replaceAll("⟦T\\d+⟧", "").matches("(?s).*\\p{L}.*")) translated.put(line.id(), line.prompt());
+            if (!line.needsTranslation()) translated.put(line.id(), line.prompt());
         for (SrtDocument.Line line : document.lines) if (cached.containsKey(line.id())) {
             String text = cached.get(line.id()); line.restore(text); translated.put(line.id(), text);
         }

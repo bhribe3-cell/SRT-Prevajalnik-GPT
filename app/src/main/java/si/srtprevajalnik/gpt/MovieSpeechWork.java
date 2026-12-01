@@ -15,6 +15,8 @@ final class MovieSpeechWork {
     private final OpenAiTranslator.Cancel cancel;
     private final Consumer<String> progress;
     private final JSONObject translations;
+    private final JSONObject missingTranslations;
+    private final Set<String> deferredThisRun = new HashSet<>();
 
     MovieSpeechWork(VideoJobStore store, VideoJobStore.Job job, OpenAiTranslator translator,
             OpenAiTranslator.Cancel cancel, Consumer<String> progress) throws Exception {
@@ -29,6 +31,9 @@ final class MovieSpeechWork {
         }
         translations = store.timedTranslationsFile().isFile()
             ? new JSONObject(JobStore.read(new AtomicFile(store.timedTranslationsFile()).openRead())) : new JSONObject();
+        // Confirmed values keep their 1.3.4 keys. A separate property stores outstanding reasons.
+        missingTranslations = translations.has("missing") ? translations.getJSONObject("missing") : new JSONObject();
+        translations.put("missing", missingTranslations);
     }
 
     void run(SpeechTranscriptionEngine.Source source, TimedSpeechEngine.Transcriber transcriber) throws Exception {
@@ -67,9 +72,10 @@ final class MovieSpeechWork {
             }
         }
         if (newSpeechWindows > 0) translateKnown();
-        if (job.done == job.total && !store.outputFile().isFile())
+        boolean complete = job.done == job.total && missingTranslations.length() == 0;
+        if (complete && !store.outputFile().isFile())
             job.error = "V zvočni sledi ni bilo prepoznanega govora.";
-        status(job.done == job.total ? "Končano" : "Delno končano");
+        status(complete ? "Končano" : "Delno končano");
     }
 
     private void status(String value) throws Exception {
@@ -89,8 +95,19 @@ final class MovieSpeechWork {
                 .append(VideoTimeline.timestamp(window.startMs())).append(" – ").append(VideoTimeline.timestamp(window.endMs()))
                 .append("). ").append(window.error());
         }
-        return count == 0 ? "" : "Za ponovno obdelavo: " + count + "." + examples
-            + (count > 5 ? "\nPrikazanih je prvih pet odsekov." : "");
+        var summary = new StringJoiner("\n");
+        if (count > 0) summary.add("Zvočni odseki za ponovno obdelavo: " + count + "." + examples
+            + (count > 5 ? "\nPrikazanih je prvih pet odsekov." : ""));
+        if (missingTranslations.length() > 0) {
+            summary.add("Neprevedene vrstice: " + missingTranslations.length() + ". Tapni Začni / nadaljuj za ponovni poskus.");
+            var keys = missingTranslations.keys();
+            for (int i = 0; i < 5 && keys.hasNext(); i++) {
+                String key = keys.next();
+                // Stable keys start with the actual cue timing, followed by /line index/source.
+                summary.add(key.substring(0, key.indexOf('/')) + " · " + missingTranslations.optString(key));
+            }
+        }
+        return summary.toString();
     }
 
     private void translateKnown() throws Exception {
@@ -100,6 +117,7 @@ final class MovieSpeechWork {
         var document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
         Map<String,String> stableKeys = new HashMap<>();
         Map<String,String> cached = new LinkedHashMap<>();
+        List<SrtDocument.Line> pending = new ArrayList<>();
         // Legacy positional IDs are safe only for the complete original transcript.
         if (!store.timedTranslationsFile().isFile() && job.done == job.total)
             cached.putAll(store.loadTranslations(document));
@@ -109,21 +127,51 @@ final class MovieSpeechWork {
                 String key = cue.timing() + "/" + i + "/" + line.source();
                 stableKeys.put(line.id(),key);
                 if (translations.has(key)) cached.put(line.id(),translations.getString(key));
+                else if (!line.needsTranslation()) cached.put(line.id(), line.prompt());
+                if (!cached.containsKey(line.id()) && !deferredThisRun.contains(key)) pending.add(line);
             }
         }
-        status("Prevajam");
-        TranslationEngine.Checkpoint save = lines -> {
-            for (var entry : lines.entrySet()) translations.put(stableKeys.get(entry.getKey()), entry.getValue());
+        // Also recover output if the process exited between saving a translation and writing the SRT.
+        if (!cached.isEmpty()) {
+            for (var entry : cached.entrySet()) translations.put(stableKeys.get(entry.getKey()), entry.getValue());
             JobStore.write(store.timedTranslationsFile(), translations.toString());
-            writePartial(document, lines);
-        };
-        if (!cached.isEmpty()) save.save(cached);
-        String rendered = TranslationEngine.translate(document, cached, translator, cancel, save);
-        // TranslationEngine also handles lines with punctuation only, without an API request.
-        JobStore.write(store.outputFile(), rendered);
+            writePartial(document, cached);
+        }
+        if (pending.isEmpty()) return;
+        status("Prevajam");
+        for (var batch : SrtDocument.batches(pending)) {
+            cancel.check();
+            var missing = translator.translateMovieBatch(batch, document.lines, cancel, confirmed -> {
+                boolean recovered = false;
+                for (var entry : confirmed.entrySet()) {
+                    String key = stableKeys.get(entry.getKey());
+                    translations.put(key, entry.getValue());
+                    if (missingTranslations.remove(key) != null) recovered = true;
+                }
+                JobStore.write(store.timedTranslationsFile(), translations.toString());
+                if (recovered) {
+                    job.retrySummary = failures();
+                    store.save(job);
+                }
+                cached.putAll(confirmed);
+                writePartial(document, cached);
+            });
+            for (var entry : missing.entrySet()) {
+                String key = stableKeys.get(entry.getKey());
+                deferredThisRun.add(key);
+                missingTranslations.put(key, entry.getValue());
+            }
+            if (!missing.isEmpty()) JobStore.write(store.timedTranslationsFile(), translations.toString());
+            job.retrySummary = failures();
+            store.save(job);
+        }
     }
 
     private void writePartial(SrtDocument doc, Map<String,String> lines) throws IOException {
+        if (lines.size() == doc.lines.size()) {
+            JobStore.write(store.outputFile(), doc.render(lines));
+            return;
+        }
         var out = new StringBuilder();
         int number = 0;
         for (var cue : doc.cues) {

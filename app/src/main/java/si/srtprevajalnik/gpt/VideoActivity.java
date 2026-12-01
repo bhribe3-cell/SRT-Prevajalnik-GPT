@@ -260,7 +260,8 @@ public final class VideoActivity extends Activity {
                 detail.setText(job.error.isEmpty() ? job.sourceLink : job.error);
                 progress.setMax(100); progress.setProgress(Math.max(0, percent)); return;
             }
-            status.setText(job.name + "\n" + current + " · " + job.done + "/" + job.total);
+            String unit = mode == MovieMode.SPEECH && job.speechVersion == 2 ? " zvočnih odsekov" : "";
+            status.setText(job.name + "\n" + current + " · " + job.done + "/" + job.total + unit);
             long units = job.speechVersion == 2 ? TimedSpeechEngine.count(job.durationMs) : SpeechTimeline.windowCount(job.durationMs);
             detail.setText("Ciljni jezik: " + TargetLanguage.fromCode(job.target).display + " · " + "zvočnih odsekov: " + units
                 + "\nNačrtovanih zahtev za " + "prepis: " + units + " + prevajanje."

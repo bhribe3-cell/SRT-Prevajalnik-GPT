@@ -37,7 +37,8 @@ public class MediaConversionDeviceTest {
             });
             var translated = new AtomicInteger();
             var translator = new OpenAiTranslator("test", "test", body -> {
-                translated.incrementAndGet();
+                if (translated.incrementAndGet() <= 3) return OpenAiTranslator.completionText(
+                    new org.json.JSONObject("{\"choices\":[{\"finish_reason\":\"length\"}]}"));
                 return "{\"translations\":{\"c0_l0\":\"Živjo\"}}";
             });
             new MovieSpeechWork(store, store.load(), translator, () -> {}, ignored -> {})
@@ -48,8 +49,14 @@ public class MediaConversionDeviceTest {
             var reopened = new VideoJobStore(folder);
             new MovieSpeechWork(reopened, reopened.load(), translator, () -> {}, ignored -> {})
                 .run(source::readTimed, audio -> api.transcribeMovie(audio, () -> {}));
+            assertEquals(1, reopened.load().done);
+            assertEquals("Delno končano", reopened.load().status);
+            assertTrue(reopened.load().retrySummary.contains("omejitev dolžine"));
+            new MovieSpeechWork(reopened, reopened.load(), translator, () -> {}, ignored -> {})
+                .run((from,to) -> { throw new AssertionError("Repeated a saved audio window"); },
+                    audio -> { throw new AssertionError("Repeated an upload"); });
             assertEquals("Končano", reopened.load().status);
-            assertEquals(1, translated.get());
+            assertEquals(4, translated.get());
             var srt = JobStore.read(new FileInputStream(reopened.outputFile()));
             assertTrue(srt, srt.contains("00:00:00,000 --> 00:00:00,750\nŽivjo"));
         } finally { MediaQueue.remove(folder); }

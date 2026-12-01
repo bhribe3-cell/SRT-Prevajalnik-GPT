@@ -26,6 +26,20 @@ public final class OpenAiTranslator {
         return translate(lines, lines, cancel, progress);
     }
     Map<String, String> translate(List<SrtDocument.Line> lines, List<SrtDocument.Line> context, Cancel cancel, Progress progress) throws Exception {
+        return translate(lines, context, cancel, progress, null);
+    }
+
+    // Movie jobs can keep translating other batches after an individual line exhausts its retries.
+    // Network, authentication, cancellation, and checkpoint failures always propagate.
+    Map<String, String> translateMovieBatch(List<SrtDocument.Line> lines, List<SrtDocument.Line> context,
+                                            Cancel cancel, Progress progress) throws Exception {
+        Map<String, String> missing = new LinkedHashMap<>();
+        translate(lines, context, cancel, progress, missing);
+        return missing;
+    }
+
+    private Map<String, String> translate(List<SrtDocument.Line> lines, List<SrtDocument.Line> context,
+                                          Cancel cancel, Progress progress, Map<String, String> missing) throws Exception {
         Map<String, String> completed = new LinkedHashMap<>();
         Map<String, String> problems = new LinkedHashMap<>();
         List<SrtDocument.Line> pending = new ArrayList<>(lines);
@@ -38,7 +52,9 @@ public final class OpenAiTranslator {
                 ParsedReply reply;
                 try { reply = parsePartialResponse(requestWithNetworkRetries(part, context, pass, cancel), part); }
                 catch (JSONException | IllegalArgumentException | InvalidReplyException e) {
-                    for (SrtDocument.Line line : part) problems.put(line.id(), e.getMessage());
+                    for (SrtDocument.Line line : part) problems.put(line.id(), replyProblem(e, missing != null));
+                    if (missing != null && part.size() == 1 && e instanceof InvalidReplyException replyError && replyError.declined)
+                        missing.put(part.get(0).id(), replyError.detail);
                     continue;
                 }
                 cancel.check();
@@ -49,7 +65,8 @@ public final class OpenAiTranslator {
                 }
             }
             pending = new ArrayList<>();
-            for (SrtDocument.Line line : lines) if (!completed.containsKey(line.id())) pending.add(line);
+            for (SrtDocument.Line line : lines)
+                if (!completed.containsKey(line.id()) && (missing == null || !missing.containsKey(line.id()))) pending.add(line);
         }
         for (Iterator<SrtDocument.Line> remaining = pending.iterator(); remaining.hasNext();) {
             SrtDocument.Line line = remaining.next();
@@ -59,7 +76,7 @@ public final class OpenAiTranslator {
             try {
                 translation = translateWithoutFormatting(line, cancel);
             } catch (JSONException | IllegalArgumentException | InvalidReplyException e) {
-                problems.put(line.id(), e.getMessage());
+                problems.put(line.id(), replyProblem(e, missing != null));
                 continue;
             }
             cancel.check();
@@ -68,7 +85,10 @@ public final class OpenAiTranslator {
             remaining.remove();
         }
         cancel.check();
-        if (!pending.isEmpty()) {
+        if (missing != null) {
+            for (SrtDocument.Line line : pending)
+                missing.put(line.id(), problems.getOrDefault(line.id(), "Manjka veljaven prevod."));
+        } else if (!pending.isEmpty()) {
             String id = pending.get(0).id();
             throw new IOException("Prevod vrstice " + id + " ni uspel po prilagojenih poskusih. Potrjeni prevodi so shranjeni. "
                 + problems.getOrDefault(id, "Manjka veljaven prevod."));
@@ -162,13 +182,28 @@ public final class OpenAiTranslator {
             }
             if (status >= 400 && status < 500) throw new FatalException("OpenAI je zavrnil zahtevo (HTTP " + status + "). Preveri dostop do izbranega modela.");
             if (status != 200) throw new IOException("Strežnik OpenAI ni dosegljiv (HTTP " + status + ").");
-            JSONObject response = new JSONObject(read(connection.getInputStream()));
-            JSONObject choice = response.getJSONArray("choices").getJSONObject(0);
-            if (!"stop".equals(choice.optString("finish_reason"))) throw new InvalidReplyException("Odgovor je bil prekinjen; zahtevane vrstice se bodo ponovile.");
-            JSONObject message = choice.getJSONObject("message");
-            if (!message.isNull("refusal") && !message.optString("refusal").isEmpty()) throw new InvalidReplyException("Model ni vrnil prevoda za vse dialoge.");
-            return message.getString("content");
+            return completionText(new JSONObject(read(connection.getInputStream())));
         } finally { activeConnection = null; connection.disconnect(); }
+    }
+    static String completionText(JSONObject response) throws JSONException, IOException {
+        JSONObject choice = response.getJSONArray("choices").getJSONObject(0);
+        String reason = choice.optString("finish_reason");
+        if (!"stop".equals(reason)) {
+            String detail = switch (reason) {
+                case "length" -> "Odgovor je dosegel omejitev dolžine.";
+                case "content_filter" -> "OpenAI je odgovor ustavil zaradi filtra vsebine.";
+                default -> "OpenAI je končal odgovor brez celotnega prevoda.";
+            };
+            throw new InvalidReplyException("Odgovor je bil prekinjen; zahtevane vrstice se bodo ponovile.", detail, "content_filter".equals(reason));
+        }
+        JSONObject message = choice.getJSONObject("message");
+        if (!message.isNull("refusal") && !message.optString("refusal").isEmpty())
+            throw new InvalidReplyException("Model ni vrnil prevoda za vse dialoge.", "OpenAI je zavrnil prevod.", true);
+        return message.getString("content");
+    }
+
+    private static String replyProblem(Exception failure, boolean movie) {
+        return movie && failure instanceof InvalidReplyException reply ? reply.detail : failure.getMessage();
     }
     static String read(InputStream input) throws IOException {
         if (input == null) return "";
@@ -237,6 +272,14 @@ public final class OpenAiTranslator {
         if (tokens.nextClean() != '}' || tokens.nextClean() != 0) throw new JSONException("Odgovor vsebuje nepričakovane podatke.");
         return entries;
     }
-    private static final class InvalidReplyException extends IOException { InvalidReplyException(String message) { super(message); } }
+    private static final class InvalidReplyException extends IOException {
+        final String detail;
+        final boolean declined;
+        InvalidReplyException(String message, String detail, boolean declined) {
+            super(message);
+            this.detail = detail;
+            this.declined = declined;
+        }
+    }
     public static final class FatalException extends IOException { public FatalException(String message) { super(message); } }
 }

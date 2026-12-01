@@ -7,6 +7,7 @@ import java.util.*;
 
 /** Both transcription formats report speech times relative to the uploaded WAV. */
 final class TimedSpeechTranscriber {
+    private static final int MAX_EDGE_DRIFT_MS = 250;
     private final OpenAiSpeechTranscriber transport;
     TimedSpeechTranscriber(String key) { this(key, null); }
     TimedSpeechTranscriber(String key, OpenAiSpeechTranscriber.Exchange exchange) { transport = new OpenAiSpeechTranscriber(key, exchange); }
@@ -99,7 +100,7 @@ final class TimedSpeechTranscriber {
             }
             // Keep a small overhang at either edge only when the interval intersects this upload.
             if (!Double.isFinite(fromMs) || !Double.isFinite(toMs) || toMs <= fromMs || fromMs >= length ||
-                toMs <= 0 || fromMs < -100 || toMs > length + 100) throw new InvalidResponse(String.format(Locale.ROOT,
+                toMs <= 0 || fromMs < -MAX_EDGE_DRIFT_MS || toMs > length + MAX_EDGE_DRIFT_MS) throw new InvalidResponse(String.format(Locale.ROOT,
                     "Govorni odsek %d ima začetek %s s in konec %s s pri dolžini posnetka %.3f s.", i + 1, start, end, length / 1000.0));
             fromMs = Math.max(0, fromMs);
             toMs = Math.min(length, toMs);

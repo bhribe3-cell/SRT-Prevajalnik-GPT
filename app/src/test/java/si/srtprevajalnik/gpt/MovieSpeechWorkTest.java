@@ -165,4 +165,122 @@ public class MovieSpeechWorkTest {
         assertEquals(List.of(9000L), reads);
         assertEquals("Prvi", result().lines.get(0).source());
     }
+
+    @Test public void resumes209Of357PastC530AndRecovers160msOverhangWithoutRebilling() throws Exception {
+        createJob(357);
+        var savedWindows = new ArrayList<TimedSpeechEngine.Window>();
+        var savedTranslations = new JSONObject(); // flat checkpoint written by 1.3.4
+        int cue = 0;
+        for (int i = 0; i < 210; i++) {
+            long start = i * 10_000L;
+            if (i == 183) {
+                savedWindows.add(new TimedSpeechEngine.Window(start, start+10_000, List.of(), "Neveljaven čas"));
+                continue;
+            }
+            var parts = new ArrayList<VideoTimeline.Interval>();
+            int count = i < 177 ? 3 : i < 183 ? 7 : i == 200 ? 1 : 0;
+            for (int j = 0; j < count; j++, cue++) {
+                long begin = start + j*1000 + 100, end = begin+500;
+                String text = cue == 530 ? "Blocked" : "Line " + cue;
+                parts.add(new VideoTimeline.Interval(begin,end,text));
+                if (cue < 530 || i == 200)
+                    savedTranslations.put(VideoTimeline.timestamp(begin) + " --> " + VideoTimeline.timestamp(end)
+                        + "/0/" + text, "Shranjeno " + cue);
+            }
+            savedWindows.add(new TimedSpeechEngine.Window(start,start+10_000,parts));
+        }
+        store.saveTimedSpeech(savedWindows);
+        JobStore.write(store.timedTranslationsFile(), savedTranslations.toString());
+        var attempts = new HashMap<String,Integer>();
+        var accepted = new HashSet<String>();
+        var translator = new OpenAiTranslator("test","test",body -> {
+            var entries = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+            var result = new JSONObject();
+            boolean truncated = false;
+            for (int i = 0; i < entries.length(); i++) {
+                var entry = entries.getJSONObject(i);
+                String words = entry.getString("text");
+                assertFalse("Already confirmed: " + words, accepted.contains(words));
+                if (words.startsWith("Line ")) {
+                    int number = Integer.parseInt(words.substring(5));
+                    assertTrue("Rebilled 1.3.4 translation", number > 530 && number != 573);
+                }
+                attempts.merge(words, 1, Integer::sum);
+                if (words.equals("Blocked")) {
+                    assertEquals("c530_l0",entry.getString("id"));
+                    truncated = true;
+                }
+                result.put(entry.getString("id"),"Prevod " + words);
+            }
+            if (truncated) return OpenAiTranslator.completionText(
+                new JSONObject("{\"choices\":[{\"finish_reason\":\"length\"}]}"));
+            for (int i = 0; i < entries.length(); i++) accepted.add(entries.getJSONObject(i).getString("text"));
+            return new JSONObject().put("translations",result).toString();
+        });
+        var uploads = new ArrayList<Long>();
+        new MovieSpeechWork(store,store.load(),translator,() -> {}, ignored -> {}).run(this::read, audio -> {
+            var api = new TimedSpeechTranscriber("test", body -> {
+                uploads.add(audio.startMs());
+                if (audio.startMs() == 1_829_000L) return """
+                    {"text":"One two edge","segments":[{"text":"One","start":1.5,"end":2},
+                    {"text":"two","start":3,"end":4},{"text":"edge","start":10.15999984741211,"end":12.15999984741211}]}
+                    """;
+                if (audio.startMs() == 2_099_000L) return "{\"text\":\"Later\",\"segments\":[{\"text\":\"Later\",\"start\":1.5,\"end\":2}]}";
+                return "{\"text\":\"\",\"segments\":[]}";
+            });
+            return api.transcribeMovie(audio,() -> {});
+        });
+        assertEquals(148, reads.size());
+        assertEquals(reads, uploads); // exactly one upload per missing window, including window 184
+        assertEquals(357, store.load().done);
+        assertEquals("Delno končano", store.load().status);
+        assertTrue(store.load().retrySummary.contains("Neprevedene vrstice: 1"));
+        assertTrue(store.load().retrySummary.contains("omejitev dolžine"));
+        assertTrue(store.load().retrySummary.contains("00:29:22,100"));
+        assertEquals(Integer.valueOf(3), attempts.get("Blocked"));
+        var partial = result();
+        assertEquals(cue+2, partial.cues.size()); // three new cues, one untranslated
+        assertEquals("Prevod Later", partial.lines.get(partial.lines.size()-1).source());
+        assertEquals("00:35:00,500 --> 00:35:01,000", partial.cues.get(partial.cues.size()-1).timing());
+        reads.clear();
+        var repaired = new java.util.concurrent.atomic.AtomicInteger();
+        var reopened = new VideoJobStore(folder.getRoot());
+        var retry = new OpenAiTranslator("test","test",body -> {
+            var entries = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+            assertEquals(1, entries.length());
+            assertEquals("Blocked", entries.getJSONObject(0).getString("text"));
+            repaired.incrementAndGet();
+            return "{\"translations\":{\"c530_l0\":\"Dopolnjeno\"}}";
+        });
+        new MovieSpeechWork(reopened,reopened.load(),retry,() -> {},ignored -> {})
+            .run(this::read, audio -> { throw new AssertionError("Replayed a confirmed audio window"); });
+        assertTrue(reads.isEmpty());
+        assertEquals(1,repaired.get());
+        assertEquals("Končano",store.load().status);
+        assertEquals("",store.load().retrySummary);
+        assertEquals(partial.cues.size()+1, result().cues.size());
+        assertEquals("Dopolnjeno",result().lines.get(530).source());
+    }
+
+    @Test public void anEntirelyUntranslatedMovieStaysRetryableAndQuotaStillPauses() throws Exception {
+        createJob(1);
+        var refusals = new java.util.concurrent.atomic.AtomicInteger();
+        var rejected = new OpenAiTranslator("test","test",body -> {
+            refusals.incrementAndGet();
+            return OpenAiTranslator.completionText(new JSONObject("{\"choices\":[{\"finish_reason\":\"content_filter\"}]}"));
+        });
+        new MovieSpeechWork(store,store.load(),rejected,() -> {},ignored -> {}).run(this::read,
+            audio -> List.of(new VideoTimeline.Interval(20,200,"First")));
+        assertEquals("Delno končano",store.load().status);
+        assertTrue(store.load().retrySummary.contains("filtra vsebine"));
+        assertEquals(1, refusals.get());
+        assertFalse(store.outputFile().exists());
+        var quota = new OpenAiTranslator("test","test", body -> { throw new OpenAiTranslator.FatalException("Ni dobroimetja."); });
+        assertThrows(OpenAiTranslator.FatalException.class, () -> new MovieSpeechWork(store,store.load(),quota,
+            () -> {}, ignored -> {}).run(this::read,audio -> { throw new AssertionError("Repeated a saved transcript"); }));
+        assertTrue(store.load().retrySummary.contains("filtra vsebine"));
+        resume(audio -> { throw new AssertionError("Repeated a saved transcript"); });
+        assertEquals("Prvi", result().lines.get(0).source());
+        assertEquals("Končano",store.load().status);
+    }
 }
