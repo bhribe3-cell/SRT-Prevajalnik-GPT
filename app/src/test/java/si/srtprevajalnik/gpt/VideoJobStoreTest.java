@@ -11,6 +11,36 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class VideoJobStoreTest {
+    @Test public void speechResumeKeeps182ConfirmedWindowsAndCheckpointsSilenceThroughTheEnd() throws Exception {
+        var context = RuntimeEnvironment.getApplication();
+        var store = new VideoJobStore(context, MovieMode.SPEECH);
+        long window = TimedSpeechEngine.WINDOW_MS;
+        long duration = 357 * window;
+        var originalLine = new VideoTimeline.Interval(120, 310, "Hello");
+        var confirmed = new ArrayList<TimedSpeechEngine.Window>();
+        for (int i = 0; i < 182; i++)
+            confirmed.add(new TimedSpeechEngine.Window(i * window, (i + 1) * window, i == 0 ? List.of(originalLine) : List.of()));
+        store.saveTimedSpeech(confirmed);
+
+        var reopened = new VideoJobStore(context, MovieMode.SPEECH);
+        List<Long> requests = new ArrayList<>();
+        var transcriber = new TimedSpeechTranscriber("fake", body -> requests.size() == 2
+            ? "{\"text\":\"Bye\",\"segments\":[{\"text\":\"\"},{\"text\":\"Bye\",\"start\":1.5,\"end\":2}]}"
+            : "{\"text\":\"\",\"segments\":[{\"text\":\" \",\"start\":1,\"end\":2}]}");
+        var output = TimedSpeechEngine.scan(duration, reopened.loadTimedSpeech(),
+            (from, to) -> new SpeechTranscriptionEngine.Audio(from, to, new PcmWindow(from, to, 8000, 1, true).wav()),
+            part -> {
+                requests.add(part.startMs());
+                return transcriber.transcribe(part, () -> {});
+            }, reopened::saveTimedSpeech, () -> {});
+        assertEquals(175, requests.size());
+        assertEquals(182 * window - TimedSpeechEngine.CONTEXT_MS, requests.get(0).longValue());
+        var saved = reopened.loadTimedSpeech();
+        assertEquals(357, saved.size());
+        assertEquals(confirmed, saved.subList(0, 182));
+        assertTrue(saved.get(182).segments().isEmpty());
+        assertEquals(List.of(originalLine, new VideoTimeline.Interval(183 * window + 500, 183 * window + 1000, "Bye")), output);
+    }
     @Test public void framesJobAndTranslationsPersistAcrossNewStoreInstancesWithoutTouchingSrtQueue() throws Exception {
         android.content.Context context = RuntimeEnvironment.getApplication();
         JobStore srt = new JobStore(context); JobStore.Job existing = new JobStore.Job("existing", "file.srt");

@@ -31,18 +31,28 @@ final class TimedSpeechTranscriber {
         JSONArray segments = (JSONArray)rawSegments; List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();
         for (int i = 0; i < segments.length(); i++) {
             JSONObject part = segments.getJSONObject(i); Object text = part.opt("text"), start = part.opt("start"), end = part.opt("end");
-            if (!(text instanceof String) || !(start instanceof Number) || !(end instanceof Number)) throw new IOException("OpenAI je vrnil neveljaven govorni odsek.");
+            if (!(text instanceof String words)) throw new IOException("V odgovoru OpenAI manjka besedilo govornega odseka.");
+            // A diarization entry can contain only whitespace, even next to genuine speech.
+            if (blank(words)) continue;
+            if (!(start instanceof Number) || !(end instanceof Number)) throw new IOException("OpenAI je vrnil neveljaven govorni odsek.");
             double a = ((Number)start).doubleValue(), b = ((Number)end).doubleValue();
-            if (!Double.isFinite(a) || !Double.isFinite(b) || a < 0 || b <= a || b * 1000 > length + 100) throw new IOException("OpenAI je vrnil neveljaven čas govora.");
+            if (!Double.isFinite(a) || !Double.isFinite(b) || a < 0 || a * 1000 >= length || b <= a || b * 1000 > length + 100) throw new IOException("OpenAI je vrnil neveljaven čas govora.");
             long begin = Math.min(length, Math.round(a * 1000)), finish = Math.min(length, Math.round(b * 1000));
-            String normalized = VideoTimeline.normalizeText((String)text);
-            if (finish <= begin || normalized.isEmpty()) throw new IOException("OpenAI je vrnil prazen govorni odsek.");
+            if (finish == begin) {
+                // Preserve real speech in an interval that collapsed when rounded to SRT milliseconds.
+                begin = (long)Math.floor(a * 1000);
+                finish = Math.min(length, (long)Math.ceil(b * 1000));
+            }
+            String normalized = VideoTimeline.normalizeText(words);
             combined.append(normalized);
             result.add(new VideoTimeline.Interval(audio.startMs() + begin, audio.startMs() + finish, normalized));
         }
-        if ((!((String)full).isBlank() && result.isEmpty()) || !canonical((String)full).equals(canonical(combined.toString())))
+        if ((!blank((String)full) && result.isEmpty()) || !canonical((String)full).equals(canonical(combined.toString())))
             throw new IOException("OpenAI ni vrnil vseh časovno označenih odsekov.");
         return List.copyOf(result);
+    }
+    private static boolean blank(String text) {
+        return text.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
     private static String canonical(String text) {
         StringBuilder result = new StringBuilder();
