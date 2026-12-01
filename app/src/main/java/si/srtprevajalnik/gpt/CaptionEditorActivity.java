@@ -1,6 +1,7 @@
 package si.srtprevajalnik.gpt;
 
 import android.app.*;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.AtomicFile;
@@ -35,6 +36,8 @@ public final class CaptionEditorActivity extends MediaScreen {
             rows = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, cues);
             list.setAdapter(rows); list.setOnItemClickListener((p,v,index,id) -> edit(index, null, null));
             content.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+            button(content,"Zapeči podnapise v film",() -> startActivity(new Intent(this,MediaBurnActivity.class)
+                .putExtra("editedItem",item.id)));
             button(content,"Nazaj k izvozu",this::finish);
             if (state != null && state.getInt("editing",-1) >= 0)
                 edit(state.getInt("editing"), state.getString("timing"), state.getString("dialogue"));

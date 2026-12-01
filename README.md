@@ -2,9 +2,11 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi APK 1.3.5 za ARM64 (preizkus)](https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/downloads/v1.3.5-preizkus-arm64/downloads/SRT-Prevajalnik-GPT-1.3.5-preizkus-arm64.apk)**
+**[Prenesi APK 1.4.0 za ARM64 (preizkus)](https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/downloads/v1.4.0-preizkus-arm64/downloads/SRT-Prevajalnik-GPT-1.4.0-preizkus-arm64.apk)**
 
-APK posodobi namestitev **SRT Prevajalnik GPT (preizkus) 1.2.1, 1.3.0, 1.3.1, 1.3.2, 1.3.3 ali 1.3.4** z istim podpisom. Ob prvotni izdaji se namesti kot ločena aplikacija z lastnimi podatki.
+APK posodobi namestitev **SRT Prevajalnik GPT (preizkus) 1.2.1, 1.3.0, 1.3.1, 1.3.2, 1.3.3, 1.3.4 ali 1.3.5** z istim podpisom. Ob prvotni izdaji se namesti kot ločena aplikacija z lastnimi podatki.
+
+**Zapeči podnapise v film** je nova možnost v zavihku **Video in zvok**. Izberi film do 20 GB, datoteko SRT ali slovenske podnapise iz aplikacije in izhodno mapo. Do vrisovanja lahko prideš tudi neposredno iz urejevalnika. Telefon znova kodira sliko z belimi podnapisi s črnim robom in ustvari nov MP4. Postopek deluje brez interneta in ključa API. Na telefonu potrebuješ začasen prostor za končni MP4, pri ponudnikih brez neposrednega datotečnega dostopa pa tudi za kopijo vira. Med delom lahko spremljaš odstotke ali obdelavo prekličeš.
 
 Različica 1.3.5 v zavihku **Govor** nadaljuje prepis in prevajanje tudi, če OpenAI za posamezno vrstico po ponovitvah vrne nepopoln odgovor. Pri manjkajočih prevodih prikaže čas v filmu in razlog. **Shrani delne slovenske podnapise SRT** izvozi prevedene podnapise na izvornih časih. **Začni / nadaljuj** znova poskusi samo manjkajoče prepise in prevode. Pri govoru, ki delno sega čez rob zvočnega odseka, aplikacija popravi odstopanje do 250 ms. Večja odstopanja in oznake v celoti zunaj posnetka preveri s ponovnim prepisom. Ponovne zahteve za nedokončane dele se lahko obračunajo.
 

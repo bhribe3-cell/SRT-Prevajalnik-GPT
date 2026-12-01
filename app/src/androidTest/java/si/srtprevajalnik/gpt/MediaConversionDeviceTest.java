@@ -13,6 +13,98 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MediaConversionDeviceTest {
+    @Test public void burnsCaronGlyphsOnTimeAndPreservesAudioPacketsAndResolution() throws Exception {
+        var inst = InstrumentationRegistry.getInstrumentation();
+        var context = inst.getTargetContext();
+        File dir = java.nio.file.Files.createTempDirectory(context.getCacheDir().toPath(),"burn-test").toFile();
+        try {
+            File movie = copy(inst.getContext(),dir,"burn-sync.mp4"), output = new File(dir,"finished.mp4");
+            byte[] original = java.nio.file.Files.readAllBytes(movie.toPath());
+            String subtitles = "1\n00:00:00,400 --> 00:00:01,100\nc s z\n\n2\n00:00:01,400 --> 00:00:02,200\nč š ž\n";
+            JobStore.write(new File(dir,"captions.srt"),MediaBurn.prepareSrt(subtitles.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            MediaBurn.installFont(context,dir);
+            var ffmpeg = new MediaAudio(context);
+            try (var fd = android.os.ParcelFileDescriptor.open(movie,android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
+                var progress = new AtomicInteger(-1);
+                MediaBurn.render(ffmpeg,dir,null,new File("/proc/self/fd/"+fd.getFd()),output,() -> {},n -> {
+                    assertTrue(n >= progress.get()); progress.set(n);
+                });
+                assertEquals(100,progress.get());
+            }
+            assertArrayEquals(original,java.nio.file.Files.readAllBytes(movie.toPath()));
+            assertAudioMatches(movie,output);
+            var reader = new android.media.MediaMetadataRetriever();
+            try {
+                reader.setDataSource(output.getPath());
+                assertEquals("640",reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                assertEquals("360",reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+                int[] plain = glyphTops(reader,700_000,true);
+                int[] accented = glyphTops(reader,1_700_000,true);
+                for (int i=0;i<3;i++) assertTrue("Missing caron "+i,accented[i]+2<=plain[i] && accented[i]>280);
+                for (long us:new long[]{200_000,1_250_000,2_400_000}) glyphTops(reader,us,false);
+            } finally { reader.release(); }
+
+            File interrupted = new File(dir,"cancelled.mp4");
+            var stop = new java.util.concurrent.atomic.AtomicBoolean();
+            try {
+                MediaBurn.render(ffmpeg,dir,movie,null,interrupted,() -> {if(stop.get()) throw new InterruptedException();},
+                    n -> { if(n<100) {stop.set(true); ffmpeg.cancel();} });
+                fail("Cancellation expected");
+            } catch (InterruptedException expected) { assertFalse(interrupted.exists()); }
+        } finally { MediaQueue.remove(dir); }
+    }
+
+    private static int[] glyphTops(android.media.MediaMetadataRetriever reader,long us,boolean present) {
+        android.graphics.Bitmap frame=reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+        assertNotNull(frame);
+        try {
+            int w=frame.getWidth(),h=frame.getHeight();
+            int[] pixels=new int[w*h];
+            frame.getPixels(pixels,0,w,0,0,w,h);
+            var tops=new java.util.ArrayList<Integer>();
+            int top=h, dark=0;
+            for(int x=0;x<w;x++) {
+                int col=h;
+                for(int y=0;y<h;y++) {
+                    int value=android.graphics.Color.red(pixels[y*w+x]);
+                    if(value>215) col=Math.min(y,col);
+                    if(value<45) dark++;
+                }
+                if(col<h) top=Math.min(top,col);
+                else if(top<h) { tops.add(top); top=h; }
+            }
+            assertEquals("Glyphs at "+us,present ? 3 : 0,tops.size());
+            if(present) assertTrue("Missing black outline",dark>40); else assertEquals(0,dark);
+            return tops.stream().mapToInt(Integer::intValue).toArray();
+        } finally {frame.recycle();}
+    }
+
+    private static void assertAudioMatches(File movie,File output) throws Exception {
+        MediaExtractor a=new MediaExtractor(),b=new MediaExtractor();
+        try {
+            a.setDataSource(movie.getPath()); b.setDataSource(output.getPath());
+            assertEquals(2,b.getTrackCount()); // only a video and an audio track
+            for(MediaExtractor e:new MediaExtractor[]{a,b}) {
+                assertTrue(e.getTrackFormat(0).getString(MediaFormat.KEY_MIME).startsWith("video/"));
+                assertEquals("audio/mp4a-latm",e.getTrackFormat(1).getString(MediaFormat.KEY_MIME));
+                e.selectTrack(1);
+            }
+            assertTrue(a.getSampleTime()>100_000);
+            var aa=java.nio.ByteBuffer.allocate(8192); var bb=java.nio.ByteBuffer.allocate(8192);
+            int packets=0;
+            while(a.getSampleTime()>=0) {
+                assertTrue(Math.abs(a.getSampleTime()-b.getSampleTime())<2_000);
+                aa.clear();bb.clear();
+                int size=a.readSampleData(aa,0);
+                assertEquals(size,b.readSampleData(bb,0));
+                for(int i=0;i<size;i++) assertEquals(aa.get(i),bb.get(i));
+                packets++;
+                a.advance();b.advance();
+            }
+            assertTrue(packets>100);assertEquals(-1,b.getSampleTime());
+        } finally {a.release();b.release();}
+    }
+
     @Test public void decodesMovieAndRecoversTimestampFailureAfterRestart() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         Context app = instrumentation.getTargetContext();

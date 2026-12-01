@@ -16,6 +16,7 @@ public final class VideoProcessingService extends Service {
     static volatile MediaBatch.Progress mediaProgress;
     static volatile String mediaError = "";
     private volatile MediaBatch batch;
+    private volatile MediaBurn burn;
     private volatile boolean cancelled;
     private volatile OpenAiSpeechTranscriber speechApi;
     private volatile TimedSpeechTranscriber timedSpeechApi;
@@ -42,7 +43,7 @@ public final class VideoProcessingService extends Service {
         return START_NOT_STICKY;
     }
     private Notification notification(String message, MovieMode mode) {
-        Intent activity = mode.put(new Intent(this, mode == MovieMode.MEDIA ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
+        Intent activity = mode.put(new Intent(this, mode == MovieMode.BURN ? MediaBurnActivity.class : mode == MovieMode.MEDIA ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
         PendingIntent open = PendingIntent.getActivity(this, 41 + mode.ordinal(), activity, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent cancel = PendingIntent.getService(this, 4, new Intent(this, VideoProcessingService.class).setAction("cancel"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_app).setContentTitle("SRT Prevajalnik GPT")
@@ -53,20 +54,27 @@ public final class VideoProcessingService extends Service {
         cancelled = true; if (worker != null) worker.interrupt();
         OpenAiSpeechTranscriber a = speechApi; TimedSpeechTranscriber timed = timedSpeechApi; OpenAiTranslator t = translator;
         MediaBatch currentBatch = batch;
-        new Thread(() -> { if (currentBatch != null) currentBatch.cancel(); if (a != null) a.cancel(); if (timed != null) timed.cancel(); if (t != null) t.cancelActive(); }, "movie-cancel").start();
+        MediaBurn currentBurn = burn;
+        new Thread(() -> { if (currentBurn != null) currentBurn.cancel(); if (currentBatch != null) currentBatch.cancel(); if (a != null) a.cancel(); if (timed != null) timed.cancel(); if (t != null) t.cancelActive(); }, "movie-cancel").start();
     }
     private void process(MovieMode mode) {
         VideoJobStore store = new VideoJobStore(this, mode); VideoJobStore.Job job = null;
         PowerManager.WakeLock wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "srt:movie");
         try {
             wake.acquire(6 * 60 * 60 * 1000L);
-            if (mode == MovieMode.MEDIA) {
-                batch = new MediaBatch(this, extracting, this::check, progress -> {
+            if (mode == MovieMode.BURN || mode == MovieMode.MEDIA) {
+                MediaBatch.Listener listener = progress -> {
                     var previous = mediaProgress;
                     mediaProgress = progress;
                     if (previous == null || !previous.phase().equals(progress.phase()) || previous.percent() / 5 != progress.percent() / 5)
                         getSystemService(NotificationManager.class).notify(2, notification(progress.phase() + " · " + progress.percent() + " %", mode));
-                });
+                };
+                if (mode == MovieMode.BURN) {
+                    burn = new MediaBurn(this, this::check, listener);
+                    burn.run();
+                    return;
+                }
+                batch = new MediaBatch(this, extracting, this::check, listener);
                 batch.run();
                 return;
             }
@@ -146,7 +154,7 @@ public final class VideoProcessingService extends Service {
                 try { store.save(job); } catch (Exception ignored) {}
             }
         } finally {
-            batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
+            burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
             if (wake.isHeld()) wake.release(); activeMode = null; RUNNING.set(false); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
         }
     }

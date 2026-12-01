@@ -56,6 +56,7 @@ public final class MediaActivity extends MediaScreen {
             radio.setOnClickListener(v -> { if (extract != sound) { extract = sound; afterFolder = false; build(); }});
         }
         root.addView(modes);
+        button(root,"Zapeči podnapise v film",() -> startActivity(new Intent(this,MediaBurnActivity.class)));
         select = button(root,extract ? "Izberi videoposnetke" : "Izberi zvok ali filme",this::choose);
         MediaQueue q;
         try { q = MediaQueue.load(this,extract); }
@@ -162,6 +163,7 @@ public final class MediaActivity extends MediaScreen {
                 var job = new VideoJobStore(this,mode).load();
                 if (job != null) previousUris.remove(Uri.parse(job.uri));
             }
+            previousUris.remove(Uri.parse(MediaBurn.settings(this).getString("movie","")));
             for (Uri uri : previousUris) releaseRead(uri);
         } catch (Exception unreadableQueue) {
             // Keep grants if another tab's usage cannot be checked.

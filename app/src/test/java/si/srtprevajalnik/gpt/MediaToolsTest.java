@@ -19,6 +19,47 @@ import static org.robolectric.Shadows.shadowOf;
 public class MediaToolsTest {
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
 
+    @Test public void burningAcceptsCentralEuropeanAndUnicodeSubtitlesAndPreservesTimes() {
+        String srt="4\n00:00:00,120 --> 00:00:01,899\n{\\an8}<font color=\"red\">č š ž</font>\n\n";
+        String expected="1\n00:00:00,120 --> 00:00:01,899\nč š ž\n\n";
+        for (String encoding:List.of("UTF-8","UTF-16","windows-1250"))
+            assertEquals(expected,MediaBurn.prepareSrt(srt.getBytes(java.nio.charset.Charset.forName(encoding))));
+        assertThrows(IllegalArgumentException.class,() -> MediaBurn.prepareSrt(
+            srt.replace("01,899","00,120").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var target=new ByteArrayOutputStream();
+        assertThrows(IOException.class,() -> MediaDocuments.copy(new ByteArrayInputStream(new byte[11]),target,-1,10,
+            () -> {},percent -> {}));
+        assertEquals(0,target.size());
+    }
+
+    @Test public void opensBurnFromSecondTabAndUsesEditedResultWithoutApiKey() throws Exception {
+        Context context=RuntimeEnvironment.getApplication();
+        var media=Robolectric.buildActivity(MediaActivity.class).setup();
+        try {
+            find(media.get().getWindow().getDecorView(),"Zapeči podnapise v film").performClick();
+            assertEquals(MediaBurnActivity.class.getName(),shadowOf(media.get()).getNextStartedActivity().getComponent().getClassName());
+        } finally { media.pause().stop().destroy(); }
+        var queue=MediaQueue.load(context,false);
+        var film=new MediaQueue.Item(UUID.randomUUID().toString(),"Moj film.mp4","content://films/1");
+        film.status="Končano"; queue.replace(List.of(film));
+        JobStore.write(queue.subtitles(film),"1\n00:00:00,500 --> 00:00:02,000\nPopravljeni č š ž\n");
+        var intent=new Intent(context,MediaBurnActivity.class).putExtra("editedItem",film.id);
+        var controller=Robolectric.buildActivity(MediaBurnActivity.class,intent).setup();
+        try {
+            long deadline=System.nanoTime()+5_000_000_000L;
+            while(MainActivity.FILE_IO.get() && System.nanoTime()<deadline) Thread.sleep(10);
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            var activity=controller.get();
+            var root=activity.getWindow().getDecorView();
+            assertEquals(film.uri,MediaBurn.settings(context).getString("movie",""));
+            assertTrue(JobStore.read(new FileInputStream(MediaBurn.selectedSrt(context))).contains("Popravljeni č š ž"));
+            var start=find(root,"Zapeči podnapise");
+            assertTrue(start.isEnabled());
+            start.performClick();
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE,shadowOf(activity).getNextStartedActivityForResult().intent.getAction());
+        } finally {controller.pause().stop().destroy();}
+    }
+
     @Test public void resumeAfterFirstPaidWindowKeepsSampleClockAndProducesOneTranslatedDocument() throws Exception {
         File work = tmp.newFolder(), pcm = new File(work,"speech.pcm");
         try (RandomAccessFile file = new RandomAccessFile(pcm,"rw")) { file.setLength(125_000L * 32); }

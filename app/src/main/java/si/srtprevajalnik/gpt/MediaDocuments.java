@@ -26,13 +26,18 @@ final class MediaDocuments {
         return file;
     }
     static void copy(InputStream input, OutputStream output, long size, OpenAiTranslator.Cancel cancel, IntConsumer percent) throws Exception {
+        copy(input, output, size, Long.MAX_VALUE, cancel, percent);
+    }
+    static void copy(InputStream input, OutputStream output, long size, long limit, OpenAiTranslator.Cancel cancel, IntConsumer percent) throws Exception {
         try (input; output) {
             if (input == null || output == null) throw new IOException("Datoteke ni mogoče odpreti.");
             byte[] buf = new byte[128 * 1024];
             long done = 0;
             int n, last = -1;
             while ((n = input.read(buf)) != -1) {
-                cancel.check(); output.write(buf, 0, n); done += n;
+                cancel.check();
+                if (done > limit - n) throw new IOException("Film je večji od 20 GB.");
+                output.write(buf, 0, n); done += n;
                 int value = size > 0 ? (int)Math.min(99, done * 100.0 / size) : 0;
                 if (value != last) { last = value; percent.accept(value); }
             }

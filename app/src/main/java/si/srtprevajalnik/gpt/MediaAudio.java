@@ -41,9 +41,17 @@ final class MediaAudio {
     }
 
     private Process start(String executable, List<String> args, OpenAiTranslator.Cancel cancel) throws Exception {
+        return start(executable, args, null, null, cancel);
+    }
+    Process start(String executable, List<String> args, File directory, File stdin, OpenAiTranslator.Cancel cancel) throws Exception {
         cancel.check();
         List<String> command = new ArrayList<>(); command.add(new File(binaries, executable).getPath()); command.addAll(args);
         ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
+        if (directory != null) {
+            pb.directory(directory);
+            pb.environment().put("FONTCONFIG_FILE",new File(directory,"fonts.conf").getAbsolutePath());
+        }
+        if (stdin != null) pb.redirectInput(stdin);
         pb.environment().put("LD_LIBRARY_PATH", libraries);
         active = pb.start();
         try { cancel.check(); } catch (InterruptedException e) { cancel(); throw e; }

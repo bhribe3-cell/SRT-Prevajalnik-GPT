@@ -16,6 +16,7 @@
         <service android:name=".TranslationService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".VideoProcessingService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".MediaActivity" android:exported="false" />
+        <activity android:name=".MediaBurnActivity" android:exported="false" />
         <activity android:name=".CaptionEditorActivity" android:exported="false" />
         <activity android:name=".VideoActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
