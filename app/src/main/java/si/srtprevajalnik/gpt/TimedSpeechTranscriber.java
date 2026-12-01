@@ -12,23 +12,39 @@ final class TimedSpeechTranscriber {
     TimedSpeechTranscriber(String key, OpenAiSpeechTranscriber.Exchange exchange) { transport = new OpenAiSpeechTranscriber(key, exchange); }
     void cancel() { transport.cancel(); }
     List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
+        return transcribe(audio, cancel, 1);
+    }
+
+    List<VideoTimeline.Interval> transcribeMovie(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
+        return transcribe(audio, cancel, 3);
+    }
+
+    private List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio,
+            OpenAiSpeechTranscriber.Cancel cancel, int retries) throws Exception {
         if (audio == null || audio.wave() == null || audio.wave().length <= 44 || audio.wave().length > VideoTimeline.MAX_AUDIO_UPLOAD_BYTES || audio.endMs() <= audio.startMs())
             throw new IOException("Neveljaven zvočni odsek.");
         byte[] wave = audio.wave();
         if (wave[0] != 'R' || wave[1] != 'I' || wave[2] != 'F' || wave[3] != 'F' || wave[8] != 'W' || wave[9] != 'A' || wave[10] != 'V' || wave[11] != 'E') throw new IOException("Zvočni odsek ni WAV.");
-        try {
-            return requestSegments(audio, cancel, false);
-        } catch (InvalidTimingException invalid) {
+        var budget = new OpenAiSpeechTranscriber.UploadBudget(4);
+        InvalidResponse speechProblem = null;
+        for (int attempt = 0; ; attempt++) {
             cancel.check();
-            // The first reply identified speech. An empty recovery reply must not confirm silence.
-            List<VideoTimeline.Interval> recovered = requestSegments(audio, cancel, true);
-            if (recovered.isEmpty()) throw new InvalidTimingException();
-            return recovered;
+            try {
+                var parts = requestSegments(audio, cancel, attempt > 0, budget);
+                if (speechProblem != null && parts.isEmpty())
+                    throw new InvalidResponse("Ponovni prepis ni potrdil govora. " + speechProblem.getMessage());
+                return parts;
+            } catch (InvalidResponse invalid) {
+                cancel.check();
+                if (invalid.reportedSpeech) speechProblem = invalid;
+                if (attempt == retries || budget.sent >= budget.limit)
+                    throw new InvalidResponse("Število zahtev: " + budget.sent + ". " + invalid.getMessage());
+            }
         }
     }
 
     private List<VideoTimeline.Interval> requestSegments(SpeechTranscriptionEngine.Audio audio,
-            OpenAiSpeechTranscriber.Cancel cancel, boolean useWhisper) throws Exception {
+            OpenAiSpeechTranscriber.Cancel cancel, boolean useWhisper, OpenAiSpeechTranscriber.UploadBudget budget) throws Exception {
         String boundary = "srt-" + UUID.randomUUID();
         String fields = field(boundary, "model", useWhisper ? "whisper-1" : "gpt-4o-transcribe-diarize")
             + field(boundary, "response_format", useWhisper ? "verbose_json" : "diarized_json");
@@ -37,28 +53,54 @@ final class TimedSpeechTranscriber {
         String header = fields + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
         var body = new OpenAiSpeechTranscriber.Multipart("multipart/form-data; boundary=" + boundary,
             header.getBytes(StandardCharsets.US_ASCII), audio.wave(), ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
-        return parse(transport.request(body, cancel), audio);
+        String raw = transport.request(body, cancel, budget);
+        JSONObject response = null;
+        try {
+            response = new JSONObject(raw);
+            return parse(response, audio);
+        } catch (InvalidResponse invalid) {
+            throw new InvalidResponse(invalid.getMessage(), reportsSpeech(response));
+        } catch (JSONException malformed) {
+            throw new InvalidResponse("Odgovor OpenAI nima veljavne oblike JSON za časovno označen prepis.", reportsSpeech(response));
+        } catch (IllegalArgumentException malformedText) {
+            throw new InvalidResponse("Besedilo v odgovoru ni veljavno za SRT. " + malformedText.getMessage(), reportsSpeech(response));
+        }
     }
 
-    private static List<VideoTimeline.Interval> parse(String raw, SpeechTranscriptionEngine.Audio audio) throws Exception {
-        JSONObject response = new JSONObject(raw); Object full = response.opt("text"); Object rawSegments = response.opt("segments");
-        if (!(full instanceof String transcript)) throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
+    private static boolean reportsSpeech(JSONObject response) {
+        if (response == null) return false;
+        if (response.opt("text") instanceof String text && !blank(text)) return true;
+        var segments = response.optJSONArray("segments");
+        if (segments != null) for (int i = 0; i < segments.length(); i++) {
+            var part = segments.optJSONObject(i);
+            if (part != null && part.opt("text") instanceof String words && !blank(words)) return true;
+        }
+        return false;
+    }
+
+    private static List<VideoTimeline.Interval> parse(JSONObject response, SpeechTranscriptionEngine.Audio audio) throws Exception {
+        Object full = response.opt("text"); Object rawSegments = response.opt("segments");
+        if (!(full instanceof String transcript)) throw new InvalidResponse("V odgovoru OpenAI manjka časovno označen prepis.");
         if (!(rawSegments instanceof JSONArray segments)) {
-            if (!blank(transcript)) throw new InvalidTimingException();
-            throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
+            if (!blank(transcript)) throw new InvalidResponse("V odgovoru je besedilo brez časovno označenih odsekov.");
+            throw new InvalidResponse("V odgovoru OpenAI manjka časovno označen prepis.");
         }
         List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();
         for (int i = 0; i < segments.length(); i++) {
             JSONObject part = segments.getJSONObject(i); Object text = part.opt("text"), start = part.opt("start"), end = part.opt("end");
-            if (!(text instanceof String words)) throw new IOException("V odgovoru OpenAI manjka besedilo govornega odseka.");
+            if (!(text instanceof String words)) throw new InvalidResponse("Pri govornem odseku " + (i + 1) + " manjka besedilo.");
             // A diarization entry can contain only whitespace, even next to genuine speech.
             if (blank(words)) continue;
-            if (!(start instanceof Number) || !(end instanceof Number)) throw new InvalidTimingException();
+            if (!(start instanceof Number) || !(end instanceof Number)) throw new InvalidResponse("Pri govornem odseku " + (i + 1) + " manjka številski začetek ali konec.");
             double fromMs = ((Number)start).doubleValue() * 1000;
             double toMs = ((Number)end).doubleValue() * 1000;
+            if (fromMs > toMs && fromMs - toMs <= 100) {
+                double swap = fromMs; fromMs = toMs; toMs = swap;
+            }
             // Keep a small overhang at either edge only when the interval intersects this upload.
             if (!Double.isFinite(fromMs) || !Double.isFinite(toMs) || toMs <= fromMs || fromMs >= length ||
-                toMs <= 0 || fromMs < -100 || toMs > length + 100) throw new InvalidTimingException();
+                toMs <= 0 || fromMs < -100 || toMs > length + 100) throw new InvalidResponse(String.format(Locale.ROOT,
+                    "Govorni odsek %d ima začetek %s s in konec %s s pri dolžini posnetka %.3f s.", i + 1, start, end, length / 1000.0));
             fromMs = Math.max(0, fromMs);
             toMs = Math.min(length, toMs);
             long begin = Math.round(fromMs), finish = Math.round(toMs);
@@ -71,17 +113,17 @@ final class TimedSpeechTranscriber {
             result.add(new VideoTimeline.Interval(audio.startMs() + begin, audio.startMs() + finish, normalized));
         }
         if ((!blank(transcript) && result.isEmpty()) || !canonical(transcript).equals(canonical(combined.toString())))
-            throw new InvalidTimingException();
+            throw new InvalidResponse("Časovno označeni odseki ne pokrijejo vrnjenega prepisa.");
         return List.copyOf(result);
     }
     private static String field(String boundary, String name, String value) {
         return "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
     }
 
-    private static final class InvalidTimingException extends IOException {
-        InvalidTimingException() {
-            super("OpenAI ni vrnil uporabnih časovnih oznak za ta odsek. Potrjeni odseki so shranjeni. Nadaljuj obdelavo pri isti datoteki.");
-        }
+    static final class InvalidResponse extends IOException {
+        final boolean reportedSpeech;
+        InvalidResponse(String reason) { this(reason, false); }
+        InvalidResponse(String reason, boolean reportedSpeech) { super(reason); this.reportedSpeech = reportedSpeech; }
     }
 
     private static boolean blank(String text) {

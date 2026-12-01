@@ -13,6 +13,48 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MediaConversionDeviceTest {
+    @Test public void decodesMovieAndRecoversTimestampFailureAfterRestart() throws Exception {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context app = instrumentation.getTargetContext();
+        File folder = java.nio.file.Files.createTempDirectory(app.getCacheDir().toPath(), "movie-speech").toFile();
+        try {
+            File movie = copy(instrumentation.getContext(), folder, "sample.mp4");
+            android.net.Uri uri = android.net.Uri.fromFile(movie);
+            VideoJobStore store = new VideoJobStore(folder);
+            try (VideoFrameReader reader = new VideoFrameReader(app, uri)) {
+                reader.requireAudio();
+                var job = new VideoJobStore.Job(uri.toString(), movie.getName(), "sl", reader.durationMs, movie.length());
+                job.speechVersion = 2;
+                store.save(job);
+            }
+            var source = new VideoAudioReader(app, uri);
+            var attempts = new AtomicInteger();
+            var api = new TimedSpeechTranscriber("test", body -> {
+                assertTrue(body.audio().length > 44);
+                boolean recover = attempts.incrementAndGet() == 5;
+                return "{\"text\":\"Hello\",\"segments\":[{\"text\":\"Hello\",\"start\":-0.02,\"end\":"
+                    + (recover ? "0.75" : "99") + "}]}";
+            });
+            var translated = new AtomicInteger();
+            var translator = new OpenAiTranslator("test", "test", body -> {
+                translated.incrementAndGet();
+                return "{\"translations\":{\"c0_l0\":\"Živjo\"}}";
+            });
+            new MovieSpeechWork(store, store.load(), translator, () -> {}, ignored -> {})
+                .run(source::readTimed, audio -> api.transcribeMovie(audio, () -> {}));
+            assertEquals(4, attempts.get());
+            assertEquals("Delno končano", store.load().status);
+            assertEquals(0, translated.get());
+            var reopened = new VideoJobStore(folder);
+            new MovieSpeechWork(reopened, reopened.load(), translator, () -> {}, ignored -> {})
+                .run(source::readTimed, audio -> api.transcribeMovie(audio, () -> {}));
+            assertEquals("Končano", reopened.load().status);
+            assertEquals(1, translated.get());
+            var srt = JobStore.read(new FileInputStream(reopened.outputFile()));
+            assertTrue(srt, srt.contains("00:00:00,000 --> 00:00:00,750\nŽivjo"));
+        } finally { MediaQueue.remove(folder); }
+    }
+
     @Test public void bundledFfmpegDecodesEveryInputAndEncodesEveryRate() throws Exception {
         Context test = InstrumentationRegistry.getInstrumentation().getContext();
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();

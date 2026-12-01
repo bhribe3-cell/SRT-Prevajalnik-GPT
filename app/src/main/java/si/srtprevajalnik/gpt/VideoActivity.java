@@ -21,7 +21,9 @@ public final class VideoActivity extends Activity {
     private static final java.util.concurrent.atomic.AtomicBoolean FILE_IO = MainActivity.FILE_IO;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private MovieMode mode;
+    private MovieMode mode, exportMode;
+    private String exportFingerprint = "";
+    private boolean partialExport;
     private EditText link;
     private Button saveMovie;
     private String draftLink = "";
@@ -32,7 +34,13 @@ public final class VideoActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         mode = MovieMode.from(state == null ? getIntent().getExtras() : state);
-        if (state != null) draftLink = state.getString("draftLink", "");
+        if (state != null) {
+            draftLink = state.getString("draftLink", "");
+            String pending = state.getString("exportMode");
+            if (pending != null) exportMode = MovieMode.valueOf(pending);
+            exportFingerprint = state.getString("exportFingerprint", "");
+            partialExport = state.getBoolean("partialExport");
+        }
         if (mode == MovieMode.IMAGE || mode == MovieMode.MEDIA) {
             startActivity(new Intent(this, MediaActivity.class)); finish(); return;
         }
@@ -127,7 +135,16 @@ public final class VideoActivity extends Activity {
                     job.total = TimedSpeechEngine.count(reader.durationMs);
                 }
                 job.fingerprint = VideoFingerprint.read(this, uri);
-                VideoJobStore store = new VideoJobStore(this, selected); store.clearResults(); store.save(job);
+                VideoJobStore store = new VideoJobStore(this, selected);
+                VideoJobStore.Job previous = store.load();
+                if (previous != null && previous.durationMs == job.durationMs && previous.fingerprint.equals(job.fingerprint)) {
+                    previous.uri = job.uri;
+                    previous.name = job.name;
+                    store.save(previous);
+                    handler.post(() -> notice.setText("Isti film je že izbran. Shranjeni odseki so pripravljeni."));
+                    return;
+                }
+                store.clearResults(); store.save(job);
                 handler.post(() -> notice.setText("Film je pripravljen. Izbran jezik: " + TargetLanguage.fromCode(code).display + "."));
             } catch (SecurityException e) { handler.post(() -> notice.setText("Telefon ni dovolil trajnega dostopa do filma. Izberi datoteko iz lokalne shrambe.")); }
             catch (Exception e) { handler.post(() -> notice.setText(TranslationService.friendly(e))); }
@@ -190,23 +207,33 @@ public final class VideoActivity extends Activity {
     private void saveAs() {
         try {
             VideoJobStore store = new VideoJobStore(this, mode); VideoJobStore.Job job = store.load();
-            if (job == null || !"Končano".equals(job.status) || !store.outputFile().exists()) throw new IOException("Prevod še ni končan.");
-            String name = job.name.replaceFirst("\\.[^.]+$", "") + "." + job.target + ".srt";
+            if (!canExport(store, job, mode)) throw new IOException("Prvi slovenski podnapisi še niso pripravljeni.");
+            exportMode = mode; exportFingerprint = job.fingerprint; partialExport = !"Končano".equals(job.status);
+            String name = job.name.replaceFirst("\\.[^.]+$", "") + (partialExport ? ".delno." : ".") + job.target + ".srt";
             launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/x-subrip").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_TITLE, name), SAVE_SRT);
         } catch (Exception e) { notice.setText(TranslationService.friendly(e)); }
     }
+    private static boolean canExport(VideoJobStore store, VideoJobStore.Job job, MovieMode mode) {
+        return job != null && ("Končano".equals(job.status) || (mode == MovieMode.SPEECH && job.speechVersion == 2))
+            && store.outputFile().length() > 0;
+    }
     private void export(Uri uri, boolean movie) {
-        if (VideoProcessingService.RUNNING.get() || TranslationService.RUNNING.get() || !FILE_IO.compareAndSet(false, true)) return;
-        final MovieMode selected = mode; notice.setText("Shranjujem datoteko …"); refresh();
+        final MovieMode selected = movie ? mode : exportMode;
+        if (selected == null || !FILE_IO.compareAndSet(false, true)) return;
+        final boolean partial = !movie && partialExport;
+        final String fingerprint = exportFingerprint;
+        notice.setText("Shranjujem datoteko …"); refresh();
         io.execute(() -> {
             try {
                 VideoJobStore store = new VideoJobStore(this, selected); VideoJobStore.Job job = store.load();
-                if (job == null || (movie ? job.fingerprint.isEmpty() : !"Končano".equals(job.status))) throw new IOException("Prevod še ni končan.");
+                if (job == null || (movie ? job.fingerprint.isEmpty() : !canExport(store,job,selected) || !fingerprint.equals(job.fingerprint)))
+                    throw new IOException("Izbrani rezultat ni več na voljo.");
+                // AtomicFile replaces the completed SRT by rename. An open descriptor keeps one consistent snapshot.
                 try (InputStream input = new FileInputStream(movie ? YoutubeMovie.file(this, job.sourceLink) : store.outputFile()); OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     if (out == null) throw new IOException("Datoteke ni mogoče zapisati."); input.transferTo(out);
                 }
-                handler.post(() -> notice.setText(movie ? "Film je shranjen." : "Podnapisi so shranjeni."));
+                handler.post(() -> notice.setText(movie ? "Film je shranjen." : partial ? "Delni podnapisi so shranjeni." : "Podnapisi so shranjeni."));
             } catch (Exception e) { handler.post(() -> notice.setText("Shranjevanje ni uspelo: " + TranslationService.friendly(e))); }
             finally { FILE_IO.set(false); handler.post(this::refresh); }
         });
@@ -214,12 +241,15 @@ public final class VideoActivity extends Activity {
     private void refresh() {
         if (status == null) return;
         try {
-            VideoJobStore.Job job = new VideoJobStore(this, mode).load();
+            VideoJobStore store = new VideoJobStore(this, mode);
+            VideoJobStore.Job job = store.load();
             boolean running = VideoProcessingService.RUNNING.get(), activeHere = running && mode == VideoProcessingService.activeMode;
             boolean busy = running || TranslationService.RUNNING.get() || FILE_IO.get();
             choose.setEnabled(!busy); start.setEnabled(!busy && job != null && !"Končano".equals(job.status));
             stop.setVisibility(activeHere ? View.VISIBLE : View.GONE);
-            save.setEnabled(!busy && job != null && "Končano".equals(job.status));
+            boolean partial = mode == MovieMode.SPEECH && job != null && job.speechVersion == 2 && !"Končano".equals(job.status);
+            save.setText(partial ? "Shrani delne slovenske podnapise SRT" : "Shrani dokončane podnapise SRT");
+            save.setEnabled(!FILE_IO.get() && (!busy || activeHere) && canExport(store, job, mode));
             if (link != null) link.setEnabled(!busy);
             if (saveMovie != null) saveMovie.setEnabled(!busy && job != null && !job.fingerprint.isEmpty());
             if (job == null) { status.setText(mode == MovieMode.YOUTUBE ? "Čakam na povezavo." : "Film še ni izbran."); detail.setText(""); progress.setProgress(0); return; }
@@ -235,6 +265,7 @@ public final class VideoActivity extends Activity {
             detail.setText("Ciljni jezik: " + TargetLanguage.fromCode(job.target).display + " · " + "zvočnih odsekov: " + units
                 + "\nNačrtovanih zahtev za " + "prepis: " + units + " + prevajanje."
                 + (job.error.isEmpty() ? "" : "\n" + job.error)
+                + (job.retrySummary.isEmpty() ? "" : "\n" + job.retrySummary)
                 + (running && !activeHere ? "\nDrug zavihek trenutno obdeluje film. Počakaj ali v njem tapni Ustavi, nato nadaljuj tukaj." : "")
                 + (TranslationService.RUNNING.get() ? "\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v zavihku SRT." : ""));
             progress.setMax(1000); progress.setProgress(job.total <= 0 ? 0 : (int)Math.min(1000, 1000L * job.done / job.total));
@@ -254,7 +285,9 @@ public final class VideoActivity extends Activity {
         view.setPadding(dp(2), 0, dp(2), 0);
         parent.addView(view, new LinearLayout.LayoutParams(0, -2, 1));
     }
-    @Override protected void onSaveInstanceState(Bundle state) { state.putString("movieMode", mode.name()); state.putString("draftLink", link == null ? draftLink : link.getText().toString()); super.onSaveInstanceState(state); }
+    @Override protected void onSaveInstanceState(Bundle state) { state.putString("movieMode", mode.name());
+        if (exportMode != null) state.putString("exportMode", exportMode.name());
+        state.putString("exportFingerprint", exportFingerprint); state.putBoolean("partialExport",partialExport); state.putString("draftLink", link == null ? draftLink : link.getText().toString()); super.onSaveInstanceState(state); }
     @Override protected void onResume() { super.onResume(); handler.post(poll); }
     @Override protected void onPause() { handler.removeCallbacks(poll); super.onPause(); }
     @Override protected void onDestroy() { handler.removeCallbacks(poll); io.shutdown(); super.onDestroy(); }

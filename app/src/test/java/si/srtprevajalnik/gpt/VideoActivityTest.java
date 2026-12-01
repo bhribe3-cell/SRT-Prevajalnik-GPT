@@ -66,6 +66,42 @@ public class VideoActivityTest {
         assertTrue((intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
         assertTrue((intent.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
     }
+
+    @Test public void exportsPartialSlovenianSrtWhileMovieContinues() throws Exception {
+        var store = new VideoJobStore(activity, MovieMode.SPEECH);
+        var job = new VideoJobStore.Job("content://movie", "film.mkv", "sl", 30000, 100);
+        job.speechVersion = 2;
+        job.status = "Prepisujem govor";
+        job.fingerprint = "film";
+        job.retrySummary = "Odsek 2 pri 00:00:10,000";
+        store.save(job);
+        String srt = "1\n00:00:01,000 --> 00:00:02,000\nPrvi\n\n";
+        JobStore.write(store.outputFile(), srt);
+        VideoProcessingService.activeMode = MovieMode.SPEECH;
+        VideoProcessingService.RUNNING.set(true);
+        try {
+            controller.pause().resume();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            var root = activity.getWindow().getDecorView();
+            assertTrue(containsText(root, job.retrySummary));
+            View export = findText(root, "Shrani delne slovenske podnapise SRT");
+            assertTrue(export.isEnabled());
+            export.performClick();
+            var picker = shadowOf(activity).getNextStartedActivityForResult();
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.getAction());
+            assertEquals("film.delno.sl.srt", picker.intent.getStringExtra(Intent.EXTRA_TITLE));
+            var target = new java.io.File(activity.getCacheDir(), "film.delno.sl.srt");
+            activity.onActivityResult(picker.requestCode, android.app.Activity.RESULT_OK,
+                new Intent().setData(android.net.Uri.fromFile(target)));
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (MainActivity.FILE_IO.get() && System.nanoTime() < deadline) Thread.sleep(10);
+            assertFalse(MainActivity.FILE_IO.get());
+            assertEquals(srt, JobStore.read(new java.io.FileInputStream(target)));
+        } finally {
+            VideoProcessingService.RUNNING.set(false);
+            VideoProcessingService.activeMode = null;
+        }
+    }
     private boolean containsText(View view, String fragment) {
         if (view instanceof TextView text && text.getText().toString().contains(fragment)) return true;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) if (containsText(group.getChildAt(i), fragment)) return true;

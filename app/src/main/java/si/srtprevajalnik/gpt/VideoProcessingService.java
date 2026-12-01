@@ -102,6 +102,14 @@ public final class VideoProcessingService extends Service {
                 job.total = job.speechVersion == 2 ? TimedSpeechEngine.count(reader.durationMs) : SpeechTimeline.windowCount(reader.durationMs);
                 store.save(job);
                 VideoAudioReader audio = new VideoAudioReader(this, uri);
+                if (mode == MovieMode.SPEECH && job.speechVersion == 2) {
+                    timedSpeechApi = new TimedSpeechTranscriber(key);
+                    translator = new OpenAiTranslator(key, model, TargetLanguage.fromCode(job.target), null);
+                    MovieSpeechWork work = new MovieSpeechWork(store, job, translator, this::check,
+                        message -> getSystemService(NotificationManager.class).notify(2, notification(message, mode)));
+                    work.run(audio::readTimed, part -> timedSpeechApi.transcribeMovie(part, this::check));
+                    return;
+                }
                 if (job.speechVersion == 2) {
                     timedSpeechApi = new TimedSpeechTranscriber(key);
                     intervals = TimedSpeechEngine.scan(reader.durationMs, store.loadTimedSpeech(), audio::readTimed,

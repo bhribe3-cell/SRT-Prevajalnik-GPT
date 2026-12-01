@@ -43,18 +43,27 @@ final class OpenAiSpeechTranscriber {
         if (result.length() > 20_000) throw new IOException("Prepis zvočnega odseka je predolg.");
         return result;
     }
+    static final class UploadBudget {
+        final int limit;
+        int sent;
+        UploadBudget(int limit) { this.limit = limit; }
+    }
+
     String request(Multipart multipart, Cancel cancel) throws Exception {
+        return request(multipart, cancel, new UploadBudget(MAX_ATTEMPTS));
+    }
+
+    String request(Multipart multipart, Cancel cancel, UploadBudget budget) throws Exception {
         for (int attempt = 1; ; attempt++) {
             cancel.check();
             try {
-                String raw = exchange == null ? post(multipart, cancel) : exchange.complete(multipart);
-                cancel.check();
-                return raw;
+                budget.sent++;
+                return exchange == null ? post(multipart, cancel) : exchange.complete(multipart);
             } catch (IOException e) {
                 cancel.check();
                 if (!connectionLost(e)) throw e;
-                if (attempt == MAX_ATTEMPTS)
-                    throw new IOException("Povezava z OpenAI po treh poskusih ni uspela. Potrjeni odseki so shranjeni. Preveri omrežje in nadaljuj obdelavo.", e);
+                if (attempt == MAX_ATTEMPTS || budget.sent >= budget.limit)
+                    throw new IOException("Povezava z OpenAI je prekinjena. Potrjeni odseki so shranjeni. Preveri omrežje in nadaljuj obdelavo.", e);
                 Thread.sleep(2_000L * attempt);
             }
         }

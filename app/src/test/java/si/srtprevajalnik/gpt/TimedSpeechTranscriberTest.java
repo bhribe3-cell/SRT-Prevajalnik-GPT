@@ -7,6 +7,47 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class TimedSpeechTranscriberTest {
+    @Test public void acceptsNarrowlyReversedTimesAndRetriesOtherInvalidRepliesUpToThreeTimes() throws Exception {
+        var audio = new SpeechTranscriptionEngine.Audio(9000, 10000, new PcmWindow(0,1000,8000,1).wav());
+        var replies = new ArrayDeque<>(List.of("broken json",
+            "{\"text\":\"Yes\",\"segments\":[{\"text\":\"Yes\",\"start\":0.4,\"end\":0.4}]}",
+            "{\"text\":\"Yes\",\"segments\":[{\"text\":\"Yes\",\"start\":null,\"end\":0.4}]}",
+            "{\"text\":\"Yes\",\"segments\":[{\"text\":\"Yes\",\"start\":0.44,\"end\":0.4}]}"));
+        var api = new TimedSpeechTranscriber("fake", body -> {
+            assertSame(audio.wave(), body.audio());
+            return replies.remove();
+        });
+        assertEquals(List.of(new VideoTimeline.Interval(9400,9440,"Yes")), api.transcribeMovie(audio, () -> {}));
+        assertTrue(replies.isEmpty());
+    }
+
+    @Test public void validSilenceAfterMalformedJsonIsConfirmedButPermissionFailuresPauseImmediately() throws Exception {
+        var audio = new SpeechTranscriptionEngine.Audio(9000, 10000, new PcmWindow(0,1000,8000,1).wav());
+        var replies = new ArrayDeque<>(List.of("invalid json", "{\"text\":\"\",\"segments\":[]}"));
+        var recovering = new TimedSpeechTranscriber("fake", body -> replies.remove());
+        assertEquals(List.of(), recovering.transcribeMovie(audio, () -> {}));
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var rejected = new TimedSpeechTranscriber("fake", body -> {
+            attempts.incrementAndGet();
+            throw new IOException("HTTP 403");
+        });
+        IOException error = assertThrows(IOException.class, () -> rejected.transcribeMovie(audio, () -> {}));
+        assertFalse(error instanceof TimedSpeechTranscriber.InvalidResponse);
+        assertEquals(1, attempts.get());
+    }
+
+    @Test public void networkAndMalformedReplyRetriesShareOneUploadLimit() {
+        var audio = new SpeechTranscriptionEngine.Audio(0,1000,new PcmWindow(0,1000,8000,1).wav());
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var api = new TimedSpeechTranscriber("test", body -> {
+            if (calls.incrementAndGet() == 2) throw new java.net.SocketException("connection reset");
+            return "invalid";
+        });
+        var error = assertThrows(TimedSpeechTranscriber.InvalidResponse.class, () -> api.transcribeMovie(audio, () -> {}));
+        assertEquals(4, calls.get());
+        assertTrue(error.getMessage().contains("4"));
+    }
+
     @Test public void clipsSmallOverhangAtBothEdgesWithoutAnotherRequest() throws Exception {
         var calls = new java.util.concurrent.atomic.AtomicInteger();
         var api = new TimedSpeechTranscriber("fake", body -> {
