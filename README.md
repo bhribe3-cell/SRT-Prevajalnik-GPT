@@ -2,11 +2,11 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi APK 1.3.2 za ARM64 (preizkus)](https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/downloads/v1.3.2-preizkus-arm64/downloads/SRT-Prevajalnik-GPT-1.3.2-preizkus-arm64.apk)**
+**[Prenesi APK 1.3.3 za ARM64 (preizkus)](https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/downloads/v1.3.3-preizkus-arm64/downloads/SRT-Prevajalnik-GPT-1.3.3-preizkus-arm64.apk)**
 
-APK posodobi namestitev **SRT Prevajalnik GPT (preizkus) 1.2.1, 1.3.0 ali 1.3.1** z istim podpisom. Ob prvotni izdaji se namesti kot ločena aplikacija z lastnimi podatki.
+APK posodobi namestitev **SRT Prevajalnik GPT (preizkus) 1.2.1, 1.3.0, 1.3.1 ali 1.3.2** z istim podpisom. Ob prvotni izdaji se namesti kot ločena aplikacija z lastnimi podatki.
 
-V različici 1.3.2 aplikacija ob začasni prekinitvi povezave do dvakrat ponovi zahtevo za trenutni zvočni odsek. Če povezava še vedno ni na voljo, prikaže sporočilo v slovenščini. Če imaš v zavihku **Govor** že izbran film, po posodobitvi tapni **Začni / nadaljuj**. Aplikacija prebere že potrjene odseke in začne pri prvem nedokončanem.
+Različica 1.3.3 popravi majhna odstopanja časov na robu zvočnega odseka. Če odgovor vsebuje govor z neuporabnimi časovnimi oznakami, za isti zvočni odsek zahteva nov časovno označen prepis z modelom OpenAI `whisper-1`. Ta dodatna zahteva se lahko obračuna. Če imaš v zavihku **Govor** že izbran film, po posodobitvi tapni **Začni / nadaljuj**. Aplikacija prebere že potrjene odseke in začne pri prvem nedokončanem.
 
 - **SRT** omogoča izbiro do 25 datotek in prevod v slovenščino, angleščino, hrvaščino, srbščino ali nemščino.
 - **Video in zvok** omogoča večkratno izbiro datotek. V načinu **Video v zvočno datoteko** izberi videoposnetke MP4, MKV, AVI, MOV, WEBM ali MPEG, obliko MP3, M4A ali MP4, kakovost in izhodno mapo. Aplikacija pretvori prvo zvočno sled vsake datoteke na telefonu. Način **Slovenski podnapisi iz zvoka ali filma** sprejme tudi MP3, M4A, MP4, WAV, AAC, FLAC in OGG. Za vsak posnetek pošlje do dve minuti zvoka na zahtevo in shrani potrjene odseke. Po končani obdelavi lahko tapneš **Predogled in urejanje**, popraviš besedilo ali čas ter izvoziš SRT, VTT ali TXT. Prepoznavanje petja je odvisno od razločnosti vokala. Za obdelavo potrebuješ začasen prostor za eno vhodno datoteko in njeno zvočno sled. Za prepis je to približno 115 MB dodatnega prostora na uro zvoka.

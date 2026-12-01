@@ -11,14 +11,63 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class VideoJobStoreTest {
+    private List<TimedSpeechEngine.Window> saveConfirmedSpeech(VideoJobStore store, int count,
+            VideoTimeline.Interval first) throws Exception {
+        long window = TimedSpeechEngine.WINDOW_MS;
+        var confirmed = new ArrayList<TimedSpeechEngine.Window>();
+        for (int i = 0; i < count; i++)
+            confirmed.add(new TimedSpeechEngine.Window(i * window, (i + 1) * window, i == 0 ? List.of(first) : List.of()));
+        store.saveTimedSpeech(confirmed);
+        return confirmed;
+    }
+
+    @Test public void resumeAfter183WindowsRecoversOnlyWindow184WithNewTimestamps() throws Exception {
+        var context = RuntimeEnvironment.getApplication();
+        long window = TimedSpeechEngine.WINDOW_MS;
+        var first = new VideoTimeline.Interval(20, 200, "First");
+        var confirmed = saveConfirmedSpeech(new VideoJobStore(context, MovieMode.SPEECH),183,first);
+        var reopened = new VideoJobStore(context, MovieMode.SPEECH);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var originalAudio = new java.util.concurrent.atomic.AtomicReference<byte[]>();
+        var api = new TimedSpeechTranscriber("fake", body -> {
+            int call = calls.incrementAndGet();
+            String header = new String(body.header(), java.nio.charset.StandardCharsets.US_ASCII);
+            if (call == 2) {
+                assertSame(originalAudio.get(),body.audio());
+                assertEquals(183,reopened.loadTimedSpeech().size());
+                assertTrue(header.contains("\r\nwhisper-1\r\n"));
+                assertTrue(header.contains("\r\nverbose_json\r\n"));
+                assertTrue(header.contains("name=\"timestamp_granularities[]\"\r\n\r\nsegment"));
+                assertFalse(header.contains("chunking_strategy"));
+                return "{\"text\":\"Hello again\",\"segments\":[{\"text\":\"Hello\",\"start\":1.2,\"end\":2.1},{\"text\":\"again\",\"start\":2.5,\"end\":3.0}]}";
+            }
+            assertTrue(header.contains("\r\ngpt-4o-transcribe-diarize\r\n"));
+            if (call == 1) {
+                originalAudio.set(body.audio());
+                return "{\"text\":\"Hello again\",\"segments\":[{\"text\":\"Hello\",\"start\":1.2,\"end\":2.1},{\"text\":\"again\",\"start\":13,\"end\":14}]}";
+            }
+            return "{\"text\":\"\",\"segments\":[]}";
+        });
+        var reads = new ArrayList<Long>();
+        var result = TimedSpeechEngine.scan(357 * window, reopened.loadTimedSpeech(), (from,to) -> {
+            reads.add(from);
+            return new SpeechTranscriptionEngine.Audio(from,to,new PcmWindow(from,to,8000,1,true).wav());
+        }, part -> api.transcribe(part,() -> {}), reopened::saveTimedSpeech, () -> {});
+        assertEquals(174,reads.size());
+        assertEquals(183 * window - TimedSpeechEngine.CONTEXT_MS,reads.get(0).longValue());
+        assertEquals(175,calls.get());
+        var saved = reopened.loadTimedSpeech();
+        assertEquals(357,saved.size());
+        assertEquals(confirmed,saved.subList(0,183));
+        assertEquals(List.of(first, new VideoTimeline.Interval(1_830_200,1_831_100,"Hello"),
+            new VideoTimeline.Interval(1_831_500,1_832_000,"again")),result);
+    }
+
     @Test public void speechResumeRetriesOnlyTheInterruptedUploadAfter159ConfirmedWindows() throws Exception {
         var store = new VideoJobStore(RuntimeEnvironment.getApplication(), MovieMode.SPEECH);
         long window = TimedSpeechEngine.WINDOW_MS;
         var savedLine = new VideoTimeline.Interval(20, 200, "First");
-        var confirmed = new ArrayList<TimedSpeechEngine.Window>();
-        for (int i = 0; i < 159; i++)
-            confirmed.add(new TimedSpeechEngine.Window(i * window, (i + 1) * window, i == 0 ? List.of(savedLine) : List.of()));
-        store.saveTimedSpeech(confirmed);
+        var confirmed = saveConfirmedSpeech(store,159,savedLine);
 
         var reads = new ArrayList<Long>();
         var attempts = new java.util.concurrent.atomic.AtomicInteger();
@@ -54,10 +103,7 @@ public class VideoJobStoreTest {
         long window = TimedSpeechEngine.WINDOW_MS;
         long duration = 357 * window;
         var originalLine = new VideoTimeline.Interval(120, 310, "Hello");
-        var confirmed = new ArrayList<TimedSpeechEngine.Window>();
-        for (int i = 0; i < 182; i++)
-            confirmed.add(new TimedSpeechEngine.Window(i * window, (i + 1) * window, i == 0 ? List.of(originalLine) : List.of()));
-        store.saveTimedSpeech(confirmed);
+        var confirmed = saveConfirmedSpeech(store,182,originalLine);
 
         var reopened = new VideoJobStore(context, MovieMode.SPEECH);
         List<Long> requests = new ArrayList<>();

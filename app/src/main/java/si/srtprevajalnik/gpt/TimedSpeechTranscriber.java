@@ -5,7 +5,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Parses the documented diarized_json format with times relative to the uploaded audio. */
+/** Both transcription formats report speech times relative to the uploaded WAV. */
 final class TimedSpeechTranscriber {
     private final OpenAiSpeechTranscriber transport;
     TimedSpeechTranscriber(String key) { this(key, null); }
@@ -16,39 +16,74 @@ final class TimedSpeechTranscriber {
             throw new IOException("Neveljaven zvočni odsek.");
         byte[] wave = audio.wave();
         if (wave[0] != 'R' || wave[1] != 'I' || wave[2] != 'F' || wave[3] != 'F' || wave[8] != 'W' || wave[9] != 'A' || wave[10] != 'V' || wave[11] != 'E') throw new IOException("Zvočni odsek ni WAV.");
+        try {
+            return requestSegments(audio, cancel, false);
+        } catch (InvalidTimingException invalid) {
+            cancel.check();
+            // The first reply identified speech. An empty recovery reply must not confirm silence.
+            List<VideoTimeline.Interval> recovered = requestSegments(audio, cancel, true);
+            if (recovered.isEmpty()) throw new InvalidTimingException();
+            return recovered;
+        }
+    }
+
+    private List<VideoTimeline.Interval> requestSegments(SpeechTranscriptionEngine.Audio audio,
+            OpenAiSpeechTranscriber.Cancel cancel, boolean useWhisper) throws Exception {
         String boundary = "srt-" + UUID.randomUUID();
-        String header = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ngpt-4o-transcribe-diarize\r\n"
-            + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\ndiarized_json\r\n"
-            + (audio.endMs() - audio.startMs() > 30_000 ? "--" + boundary + "\r\nContent-Disposition: form-data; name=\"chunking_strategy\"\r\n\r\nauto\r\n" : "")
-            + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
-        OpenAiSpeechTranscriber.Multipart body = new OpenAiSpeechTranscriber.Multipart("multipart/form-data; boundary=" + boundary,
-            header.getBytes(StandardCharsets.US_ASCII), wave, ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
-        String raw = transport.request(body, cancel);
+        String fields = field(boundary, "model", useWhisper ? "whisper-1" : "gpt-4o-transcribe-diarize")
+            + field(boundary, "response_format", useWhisper ? "verbose_json" : "diarized_json");
+        if (useWhisper) fields += field(boundary, "timestamp_granularities[]", "segment");
+        else if (audio.endMs() - audio.startMs() > 30_000) fields += field(boundary, "chunking_strategy", "auto");
+        String header = fields + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
+        var body = new OpenAiSpeechTranscriber.Multipart("multipart/form-data; boundary=" + boundary,
+            header.getBytes(StandardCharsets.US_ASCII), audio.wave(), ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
+        return parse(transport.request(body, cancel), audio);
+    }
+
+    private static List<VideoTimeline.Interval> parse(String raw, SpeechTranscriptionEngine.Audio audio) throws Exception {
         JSONObject response = new JSONObject(raw); Object full = response.opt("text"); Object rawSegments = response.opt("segments");
-        if (!(full instanceof String) || !(rawSegments instanceof JSONArray)) throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
-        JSONArray segments = (JSONArray)rawSegments; List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();
+        if (!(full instanceof String transcript)) throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
+        if (!(rawSegments instanceof JSONArray segments)) {
+            if (!blank(transcript)) throw new InvalidTimingException();
+            throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
+        }
+        List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();
         for (int i = 0; i < segments.length(); i++) {
             JSONObject part = segments.getJSONObject(i); Object text = part.opt("text"), start = part.opt("start"), end = part.opt("end");
             if (!(text instanceof String words)) throw new IOException("V odgovoru OpenAI manjka besedilo govornega odseka.");
             // A diarization entry can contain only whitespace, even next to genuine speech.
             if (blank(words)) continue;
-            if (!(start instanceof Number) || !(end instanceof Number)) throw new IOException("OpenAI je vrnil neveljaven govorni odsek.");
-            double a = ((Number)start).doubleValue(), b = ((Number)end).doubleValue();
-            if (!Double.isFinite(a) || !Double.isFinite(b) || a < 0 || a * 1000 >= length || b <= a || b * 1000 > length + 100) throw new IOException("OpenAI je vrnil neveljaven čas govora.");
-            long begin = Math.min(length, Math.round(a * 1000)), finish = Math.min(length, Math.round(b * 1000));
+            if (!(start instanceof Number) || !(end instanceof Number)) throw new InvalidTimingException();
+            double fromMs = ((Number)start).doubleValue() * 1000;
+            double toMs = ((Number)end).doubleValue() * 1000;
+            // Keep a small overhang at either edge only when the interval intersects this upload.
+            if (!Double.isFinite(fromMs) || !Double.isFinite(toMs) || toMs <= fromMs || fromMs >= length ||
+                toMs <= 0 || fromMs < -100 || toMs > length + 100) throw new InvalidTimingException();
+            fromMs = Math.max(0, fromMs);
+            toMs = Math.min(length, toMs);
+            long begin = Math.round(fromMs), finish = Math.round(toMs);
             if (finish == begin) {
-                // Preserve real speech in an interval that collapsed when rounded to SRT milliseconds.
-                begin = (long)Math.floor(a * 1000);
-                finish = Math.min(length, (long)Math.ceil(b * 1000));
+                begin = (long)Math.floor(fromMs);
+                finish = (long)Math.ceil(toMs);
             }
             String normalized = VideoTimeline.normalizeText(words);
             combined.append(normalized);
             result.add(new VideoTimeline.Interval(audio.startMs() + begin, audio.startMs() + finish, normalized));
         }
-        if ((!blank((String)full) && result.isEmpty()) || !canonical((String)full).equals(canonical(combined.toString())))
-            throw new IOException("OpenAI ni vrnil vseh časovno označenih odsekov.");
+        if ((!blank(transcript) && result.isEmpty()) || !canonical(transcript).equals(canonical(combined.toString())))
+            throw new InvalidTimingException();
         return List.copyOf(result);
     }
+    private static String field(String boundary, String name, String value) {
+        return "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n";
+    }
+
+    private static final class InvalidTimingException extends IOException {
+        InvalidTimingException() {
+            super("OpenAI ni vrnil uporabnih časovnih oznak za ta odsek. Potrjeni odseki so shranjeni. Nadaljuj obdelavo pri isti datoteki.");
+        }
+    }
+
     private static boolean blank(String text) {
         return text.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }

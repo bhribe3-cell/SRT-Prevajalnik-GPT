@@ -7,6 +7,30 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class TimedSpeechTranscriberTest {
+    @Test public void clipsSmallOverhangAtBothEdgesWithoutAnotherRequest() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var api = new TimedSpeechTranscriber("fake", body -> {
+            assertEquals(1, calls.incrementAndGet());
+            return "{\"text\":\"First last\",\"segments\":[{\"text\":\"First\",\"start\":-0.04,\"end\":0.3},{\"text\":\"last\",\"start\":0.75,\"end\":1.06}]}";
+        });
+        var audio = new SpeechTranscriptionEngine.Audio(9000, 10000, new PcmWindow(0,1000,8000,1).wav());
+        assertEquals(List.of(new VideoTimeline.Interval(9000,9300,"First"),new VideoTimeline.Interval(9750,10000,"last")),
+            api.transcribe(audio, () -> {}));
+    }
+
+    @Test public void recoveryCannotCheckpointSilenceOrInvalidTimesOverReportedSpeech() {
+        var audio = new SpeechTranscriptionEngine.Audio(0, 1000, new PcmWindow(0,1000,8000,1).wav());
+        String invalid = "{\"text\":\"Hello\",\"segments\":[{\"text\":\"Hello\",\"start\":0.8,\"end\":0.2}]}";
+        for (String second : List.of("{\"text\":\"\",\"segments\":[]}", invalid)) {
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            var saves = new java.util.concurrent.atomic.AtomicInteger();
+            var api = new TimedSpeechTranscriber("fake", body -> calls.incrementAndGet() == 1 ? invalid : second);
+            assertThrows(IOException.class, () -> TimedSpeechEngine.scan(1000,List.of(),(a,b) -> audio,
+                part -> api.transcribe(part,() -> {}), windows -> saves.incrementAndGet(), () -> {}));
+            assertEquals(2,calls.get());
+            assertEquals(0,saves.get());
+        }
+    }
     private List<VideoTimeline.Interval> parseReply(String reply) throws Exception {
         byte[] wav = new PcmWindow(0, 1000, 8000, 1).wav();
         return new TimedSpeechTranscriber("fake", body -> reply)
