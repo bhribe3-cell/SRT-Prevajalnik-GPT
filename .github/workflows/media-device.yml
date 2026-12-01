@@ -28,3 +28,12 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=si.srtprevajalnik.gpt.MediaConversionDeviceTest
+      - name: Show failed device assertions
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          for result in pathlib.Path('app/build/outputs/androidTest-results').rglob('TEST-*.xml'):
+              for failure in ET.parse(result).iter('failure'):
+                  print(failure.text)
+          PY

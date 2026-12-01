@@ -43,7 +43,7 @@ final class MediaBurn {
             out.append(++number).append('\n').append(from).append(" --> ").append(to).append('\n');
             for (var line : cue.lines()) {
                 // Remove positioning and font overrides so imported cues use the same bottom-centered style.
-                String plain = line.source().replaceAll("\\{\\\\[^}]*}", "")
+                String plain = line.source().replaceAll("\\{\\\\[^}]*\\}", "")
                     .replaceAll("(?i)</?(?:font|b|i|u|s)(?:\\s+[^>]*)?>", "");
                 out.append(plain).append('\n');
             }
