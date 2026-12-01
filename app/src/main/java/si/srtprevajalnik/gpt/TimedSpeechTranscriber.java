@@ -7,11 +7,9 @@ import java.util.*;
 
 /** Parses the documented diarized_json format with times relative to the uploaded audio. */
 final class TimedSpeechTranscriber {
-    interface Exchange { String complete(OpenAiSpeechTranscriber.Multipart body) throws Exception; }
     private final OpenAiSpeechTranscriber transport;
-    private final Exchange exchange;
     TimedSpeechTranscriber(String key) { this(key, null); }
-    TimedSpeechTranscriber(String key, Exchange exchange) { transport = new OpenAiSpeechTranscriber(key); this.exchange = exchange; }
+    TimedSpeechTranscriber(String key, OpenAiSpeechTranscriber.Exchange exchange) { transport = new OpenAiSpeechTranscriber(key, exchange); }
     void cancel() { transport.cancel(); }
     List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
         if (audio == null || audio.wave() == null || audio.wave().length <= 44 || audio.wave().length > VideoTimeline.MAX_AUDIO_UPLOAD_BYTES || audio.endMs() <= audio.startMs())
@@ -25,7 +23,7 @@ final class TimedSpeechTranscriber {
             + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
         OpenAiSpeechTranscriber.Multipart body = new OpenAiSpeechTranscriber.Multipart("multipart/form-data; boundary=" + boundary,
             header.getBytes(StandardCharsets.US_ASCII), wave, ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
-        cancel.check(); String raw = exchange != null ? exchange.complete(body) : transport.request(body); cancel.check();
+        String raw = transport.request(body, cancel);
         JSONObject response = new JSONObject(raw); Object full = response.opt("text"); Object rawSegments = response.opt("segments");
         if (!(full instanceof String) || !(rawSegments instanceof JSONArray)) throw new IOException("OpenAI ni vrnil časovno označenega prepisa.");
         JSONArray segments = (JSONArray)rawSegments; List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();

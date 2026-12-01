@@ -11,6 +11,43 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class VideoJobStoreTest {
+    @Test public void speechResumeRetriesOnlyTheInterruptedUploadAfter159ConfirmedWindows() throws Exception {
+        var store = new VideoJobStore(RuntimeEnvironment.getApplication(), MovieMode.SPEECH);
+        long window = TimedSpeechEngine.WINDOW_MS;
+        var savedLine = new VideoTimeline.Interval(20, 200, "First");
+        var confirmed = new ArrayList<TimedSpeechEngine.Window>();
+        for (int i = 0; i < 159; i++)
+            confirmed.add(new TimedSpeechEngine.Window(i * window, (i + 1) * window, i == 0 ? List.of(savedLine) : List.of()));
+        store.saveTimedSpeech(confirmed);
+
+        var reads = new ArrayList<Long>();
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        var firstUpload = new java.util.concurrent.atomic.AtomicReference<OpenAiSpeechTranscriber.Multipart>();
+        var api = new TimedSpeechTranscriber("fake", body -> {
+            int attempt = attempts.incrementAndGet();
+            if (attempt == 1) {
+                firstUpload.set(body);
+                throw new java.net.SocketException("Software caused connection abort");
+            }
+            if (attempt == 2) {
+                assertSame(firstUpload.get(), body);
+                assertEquals(159, store.loadTimedSpeech().size());
+                return "{\"text\":\"Again\",\"segments\":[{\"text\":\"Again\",\"start\":1.5,\"end\":2}]}";
+            }
+            return "{\"text\":\"\",\"segments\":[]}";
+        });
+        var output = TimedSpeechEngine.scan(357 * window, store.loadTimedSpeech(), (from, to) -> {
+            reads.add(from);
+            return new SpeechTranscriptionEngine.Audio(from, to, new PcmWindow(from, to, 8000, 1, true).wav());
+        }, part -> api.transcribe(part, () -> {}), store::saveTimedSpeech, () -> {});
+        assertEquals(198, reads.size());
+        assertEquals(159 * window - TimedSpeechEngine.CONTEXT_MS, reads.get(0).longValue());
+        assertEquals(199, attempts.get());
+        var saved = store.loadTimedSpeech();
+        assertEquals(357, saved.size());
+        assertEquals(confirmed, saved.subList(0, 159));
+        assertEquals(List.of(savedLine, new VideoTimeline.Interval(159 * window + 500, 159 * window + 1000, "Again")), output);
+    }
     @Test public void speechResumeKeeps182ConfirmedWindowsAndCheckpointsSilenceThroughTheEnd() throws Exception {
         var context = RuntimeEnvironment.getApplication();
         var store = new VideoJobStore(context, MovieMode.SPEECH);
