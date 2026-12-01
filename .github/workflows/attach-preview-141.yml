@@ -1,0 +1,30 @@
+name: Attach signed 1.4.1 preview
+on:
+  push:
+    branches: [downloads/v1.4.1-preizkus-arm64]
+    paths: ['downloads/SRT-Prevajalnik-GPT-1.4.1-preizkus-arm64.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and verify the signed release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          asset=SRT-Prevajalnik-GPT-1.4.1-preizkus-arm64.apk
+          tag=v1.4.1-preizkus-arm64
+          echo "1f8378106f678b544152759da96761eea82fda7b56c1e999553bdda3a6bdbb61  $asset" | sha256sum -c
+          assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$asset" <<< "$assets"; then
+            gh release upload "$tag" "$asset" -R "$GITHUB_REPOSITORY"
+          fi
+          mkdir published
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D published
+          cmp "$asset" "published/$asset"
