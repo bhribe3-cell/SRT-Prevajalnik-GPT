@@ -148,6 +148,42 @@ public class MediaConversionDeviceTest {
         } finally {a.release();b.release();}
     }
 
+    @Test public void finishesLengthLimitedMovieFromSavedSpeechWithoutAnotherUpload() throws Exception {
+        var app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        File dir = java.nio.file.Files.createTempDirectory(app.getCacheDir().toPath(),"length-limit").toFile();
+        try {
+            var store = new VideoJobStore(dir);
+            var job = new VideoJobStore.Job("content://film","film.mp4","sl",10_000,20_000_000_000L);
+            job.speechVersion = 2;
+            store.save(job);
+            store.saveTimedSpeech(java.util.List.of(new TimedSpeechEngine.Window(0,10_000,java.util.List.of(
+                new VideoTimeline.Interval(100,300,"One"), new VideoTimeline.Interval(400,700,"Two")))));
+            var calls = new AtomicInteger();
+            var api = new OpenAiTranslator("test","test",body -> {
+                var entries = new org.json.JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+                if (calls.incrementAndGet() == 1) {
+                    assertEquals(2,entries.length());
+                    String prefix = "{\"translations\":{\"c0_l0\":\"Že shranjeno\",\"c1_l0\":\"nedok";
+                    return OpenAiTranslator.completionText(new org.json.JSONObject().put("choices",new org.json.JSONArray()
+                        .put(new org.json.JSONObject().put("finish_reason","length")
+                            .put("message",new org.json.JSONObject().put("content",prefix)))));
+                }
+                assertEquals(1,entries.length());
+                assertEquals("c1_l0",entries.getJSONObject(0).getString("id"));
+                assertTrue(JobStore.read(new FileInputStream(store.outputFile())).contains("Že shranjeno"));
+                return "{\"translations\":{\"c1_l0\":\"Druga vrstica\"}}";
+            });
+            new MovieSpeechWork(store,store.load(),api,()->{},ignored->{}).run(
+                (from,to)->{throw new AssertionError("Re-read saved audio");},
+                audio->{throw new AssertionError("Re-uploaded saved audio");});
+            assertEquals(2,calls.get());
+            assertEquals("Končano",store.load().status);
+            assertEquals("1\n00:00:00,100 --> 00:00:00,300\nŽe shranjeno\n\n"
+                + "2\n00:00:00,400 --> 00:00:00,700\nDruga vrstica\n\n",
+                JobStore.read(new FileInputStream(store.outputFile())));
+        } finally { MediaQueue.remove(dir); }
+    }
+
     @Test public void decodesMovieAndRecoversTimestampFailureAfterRestart() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         Context app = instrumentation.getTargetContext();
@@ -185,8 +221,10 @@ public class MediaConversionDeviceTest {
             new MovieSpeechWork(reopened, reopened.load(), translator, () -> {}, ignored -> {})
                 .run(source::readTimed, audio -> api.transcribeMovie(audio, () -> {}));
             assertEquals(1, reopened.load().done);
-            assertEquals("Delno končano", reopened.load().status);
-            assertTrue(reopened.load().retrySummary.contains("omejitev dolžine"));
+            assertEquals("Končano", reopened.load().status);
+            assertEquals("",reopened.load().retrySummary);
+            assertEquals(4, translated.get());
+            assertEquals(5, attempts.get());
             new MovieSpeechWork(reopened, reopened.load(), translator, () -> {}, ignored -> {})
                 .run((from,to) -> { throw new AssertionError("Repeated a saved audio window"); },
                     audio -> { throw new AssertionError("Repeated an upload"); });

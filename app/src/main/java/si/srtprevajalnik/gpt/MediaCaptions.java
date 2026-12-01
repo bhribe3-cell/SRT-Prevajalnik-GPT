@@ -61,7 +61,6 @@ final class MediaCaptions {
                     }
                 } else {
                     parts.addAll(transcribe.transcribe(new SpeechTranscriptionEngine.Audio(start, end, wave(file, offset, size))));
-                    cancel.check();
                     parts.sort(Comparator.comparingLong(VideoTimeline.Interval::startMs).thenComparingLong(VideoTimeline.Interval::endMs));
                     JSONArray rows = new JSONArray();
                     for (var part : parts) {
@@ -70,6 +69,7 @@ final class MediaCaptions {
                     }
                     JobStore.write(checkpoint, new JSONObject().put("size", size).put("rows", rows).toString());
                 }
+                cancel.check();
                 for (var part : parts) {
                     validate(part, start, end);
                     if (!result.isEmpty() && part.startMs() < result.get(result.size() - 1).endMs()) {

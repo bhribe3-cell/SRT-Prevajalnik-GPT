@@ -11,6 +11,7 @@ public final class OpenAiTranslator {
     public interface Cancel { void check() throws InterruptedException; }
     public interface Progress { void confirmed(Map<String, String> translations) throws Exception; }
     interface Exchange { String complete(JSONObject request) throws Exception; }
+    private static final int LENGTH_REPAIR = 3;
     private final String key, model;
     private final TargetLanguage target;
     private final Exchange exchange;
@@ -49,20 +50,10 @@ public final class OpenAiTranslator {
             for (int offset = 0; offset < pending.size(); offset += size) {
                 cancel.check();
                 List<SrtDocument.Line> part = pending.subList(offset, Math.min(offset + size, pending.size()));
-                ParsedReply reply;
-                try { reply = parsePartialResponse(requestWithNetworkRetries(part, context, pass, cancel), part); }
-                catch (JSONException | IllegalArgumentException | InvalidReplyException e) {
-                    for (SrtDocument.Line line : part) problems.put(line.id(), replyProblem(e, missing != null));
-                    if (missing != null && part.size() == 1 && e instanceof InvalidReplyException replyError && replyError.declined)
-                        missing.put(part.get(0).id(), replyError.detail);
-                    continue;
-                }
-                cancel.check();
-                problems.putAll(reply.problems());
-                if (!reply.valid().isEmpty()) {
-                    completed.putAll(reply.valid());
-                    progress.confirmed(Collections.unmodifiableMap(new LinkedHashMap<>(reply.valid())));
-                }
+                requestGroup(part, context, pass, cancel, accepted -> {
+                    completed.putAll(accepted);
+                    progress.confirmed(accepted);
+                }, problems, missing);
             }
             pending = new ArrayList<>();
             for (SrtDocument.Line line : lines)
@@ -75,11 +66,10 @@ public final class OpenAiTranslator {
             String translation;
             try {
                 translation = translateWithoutFormatting(line, cancel);
-            } catch (JSONException | IllegalArgumentException | InvalidReplyException e) {
+            } catch (IncompleteTranslationException | IllegalArgumentException e) {
                 problems.put(line.id(), replyProblem(e, missing != null));
                 continue;
             }
-            cancel.check();
             completed.put(line.id(), translation);
             progress.confirmed(Map.of(line.id(), translation));
             remaining.remove();
@@ -90,11 +80,98 @@ public final class OpenAiTranslator {
                 missing.put(line.id(), problems.getOrDefault(line.id(), "Manjka veljaven prevod."));
         } else if (!pending.isEmpty()) {
             String id = pending.get(0).id();
-            throw new IOException("Prevod vrstice " + id + " ni uspel po prilagojenih poskusih. Potrjeni prevodi so shranjeni. "
+            throw new IncompleteTranslationException("Prevod vrstice " + id + " ni uspel po prilagojenih poskusih. Potrjeni prevodi so shranjeni. "
                 + problems.getOrDefault(id, "Manjka veljaven prevod."));
         }
         return completed;
     }
+    /** A length-limited response may already contain complete, valid translations. Commit those
+     * before requesting any more text. Other invalid replies use the normal validation passes. */
+    private void requestGroup(List<SrtDocument.Line> lines, List<SrtDocument.Line> context, int pass,
+            Cancel cancel, Progress progress, Map<String,String> problems, Map<String,String> missing) throws Exception {
+        cancel.check();
+        SrtDocument.Line first = lines.get(0);
+        boolean splitLine = lines.size() == 1 && first.prompt().length() > 12000;
+        for (int attempt = 0;; attempt++) {
+            ParsedReply reply;
+            try {
+                if (splitLine) {
+                    reply = new ParsedReply(Map.of(first.id(), translatePieces(first, cancel)), Map.of());
+                } else {
+                    String text = requestWithNetworkRetries(lines, attempt == 0 ? context : List.of(),
+                        attempt == 0 ? pass : LENGTH_REPAIR, cancel);
+                    reply = parsePartialResponse(text, lines);
+                }
+            } catch (LengthLimit limit) {
+                Map<String,String> valid = TruncatedTranslations.confirmed(limit.prefix, lines);
+                if (!valid.isEmpty()) progress.confirmed(valid);
+                List<SrtDocument.Line> remaining = new ArrayList<>();
+                for (var line : lines) if (!valid.containsKey(line.id())) remaining.add(line);
+                if (remaining.isEmpty()) return;
+                if (lines.size() > 1) {
+                    int half = (remaining.size() + 1) / 2;
+                    requestGroup(remaining.subList(0, half), List.of(), LENGTH_REPAIR, cancel, progress, problems, missing);
+                    if (half < remaining.size())
+                        requestGroup(remaining.subList(half, remaining.size()), List.of(), LENGTH_REPAIR, cancel, progress, problems, missing);
+                    return;
+                }
+                if (attempt > 0 && first.prompt().length() > 64) {
+                    splitLine = true;
+                    continue;
+                }
+                // Retry a short indivisible line with the larger output allowance, even after
+                // the ordinary validation passes. Wait between repeated billable requests.
+                if (attempt > 0) {
+                    int seconds = 1 << Math.min(attempt - 1, 8);
+                    for (int i = 0; i < seconds * 4; i++) { cancel.check(); Thread.sleep(250); }
+                }
+                continue;
+            } catch (JSONException | IllegalArgumentException | InvalidReplyException | IncompleteTranslationException e) {
+                for (var line : lines) problems.put(line.id(), replyProblem(e, missing != null));
+                if (missing != null && lines.size() == 1 && e instanceof InvalidReplyException invalid && invalid.declined)
+                    missing.put(first.id(), invalid.detail);
+                return;
+            }
+            problems.putAll(reply.problems());
+            if (!reply.valid().isEmpty()) progress.confirmed(Collections.unmodifiableMap(reply.valid()));
+            return;
+        }
+    }
+
+    private String translatePieces(SrtDocument.Line line, Cancel cancel) throws Exception {
+        String result;
+        if (!line.tags().isEmpty()) {
+            result = translateWithoutFormatting(line, cancel);
+        } else {
+            String text = line.prompt();
+            // Prefer a word boundary near the midpoint. For unspaced text, split between code points.
+            int middle = text.offsetByCodePoints(0, text.codePointCount(0, text.length()) / 2);
+            int split = middle;
+            for (int distance = 0; distance < middle / 2; distance++) {
+                if (Character.isWhitespace(text.charAt(middle - distance))) { split = middle - distance; break; }
+                if (middle + distance < text.length() && Character.isWhitespace(text.charAt(middle + distance))) {
+                    split = middle + distance; break;
+                }
+            }
+            int right = split;
+            while (right < text.length() && Character.isWhitespace(text.charAt(right))) right++;
+            String a = translatePiece(line.id() + "_a", text.substring(0, split), cancel);
+            String b = translatePiece(line.id() + "_b", text.substring(right), cancel);
+            result = a + text.substring(split, right) + b;
+        }
+        line.restore(result);
+        return result;
+    }
+
+    private String translatePiece(String id, String text, Cancel cancel) throws Exception {
+        String trimmed = text.strip();
+        var piece = new SrtDocument.Line(id, trimmed, trimmed, "", List.of());
+        if (!piece.needsTranslation()) return text;
+        String translated = translate(List.of(piece), List.of(), cancel, accepted -> {}).get(id);
+        int start = text.indexOf(trimmed);
+        return text.substring(0, start) + translated + text.substring(start + trimmed.length());
+    }
+
     private String translateWithoutFormatting(SrtDocument.Line line, Cancel cancel) throws Exception {
         String[] spans = line.prompt().split("⟦T\\d+⟧", -1);
         Map<Integer, SrtDocument.Line> fragments = new LinkedHashMap<>();
@@ -105,8 +182,9 @@ public final class OpenAiTranslator {
         }
         if (!fragments.isEmpty()) {
             List<SrtDocument.Line> requested = List.copyOf(fragments.values());
-            String reply = requestWithNetworkRetries(requested, requested, 1, cancel);
-            Map<String, String> translations = parseResponse(reply, requested);
+            Map<String, String> translations = new LinkedHashMap<>();
+            for (var batch : SrtDocument.batches(requested))
+                translate(batch, List.of(), cancel, translations::putAll);
             for (var fragment : fragments.entrySet()) {
                 int index = fragment.getKey();
                 String span = spans[index];
@@ -125,20 +203,24 @@ public final class OpenAiTranslator {
         for (int attempt = 0; attempt < 3; attempt++) {
             cancel.check();
             try { return request(lines, context, pass); }
-            catch (FatalException | InvalidReplyException e) { throw e; }
+            catch (FatalException | InvalidReplyException | LengthLimit e) { throw e; }
             catch (IOException e) { last = e; }
             if (attempt < 2) for (int i = 0; i < 20 * (attempt + 1); i++) { cancel.check(); Thread.sleep(250); }
         }
         throw new IOException("Povezava ni uspela po treh poskusih. " + (last == null ? "" : last.getMessage()), last);
     }
+    private static void addContext(JSONObject entry, String key, SrtDocument.Line neighbor) throws JSONException {
+        if (neighbor.prompt().length() <= 1200) entry.put(key, neighbor.prompt());
+    }
+
     private String request(List<SrtDocument.Line> lines, List<SrtDocument.Line> context, int pass) throws Exception {
         JSONArray entries = new JSONArray();
         for (SrtDocument.Line line : lines) {
             JSONObject entry = new JSONObject().put("id", line.id()).put("text", line.prompt());
-            if (pass > 0) {
+            if (pass > 0 && !context.isEmpty()) {
                 int index = context.indexOf(line);
-                if (index > 0) entry.put("previous_line", context.get(index - 1).prompt());
-                if (index >= 0 && index + 1 < context.size()) entry.put("next_line", context.get(index + 1).prompt());
+                if (index > 0) addContext(entry, "previous_line", context.get(index - 1));
+                if (index >= 0 && index + 1 < context.size()) addContext(entry, "next_line", context.get(index + 1));
             }
             entries.put(entry);
         }
@@ -159,7 +241,7 @@ public final class OpenAiTranslator {
             + "previous_line and next_line, when present, are CONTEXT ONLY. Translate only the text field for each requested id. "
             + "Preserve every ⟦Tn⟧ formatting placeholder exactly once in the original order, with translated words between the corresponding placeholders. "
             + "Do not add markup, explanations, markdown or quotes around translations. Translate for subtitles; adjacent entries provide context.";
-        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", 12000)
+        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? 32768 : 12000)
             .put("messages", new JSONArray().put(new JSONObject().put("role", "system").put("content", instructions))
                 .put(new JSONObject().put("role", "user").put("content", entries.toString())))
             .put("response_format", new JSONObject().put("type", "json_schema").put("json_schema", new JSONObject()
@@ -188,9 +270,14 @@ public final class OpenAiTranslator {
     static String completionText(JSONObject response) throws JSONException, IOException {
         JSONObject choice = response.getJSONArray("choices").getJSONObject(0);
         String reason = choice.optString("finish_reason");
+        if ("length".equals(reason)) {
+            JSONObject message = choice.optJSONObject("message");
+            if (message != null && !message.isNull("refusal") && !message.optString("refusal").isEmpty())
+                throw new InvalidReplyException("OpenAI je zavrnil prevod.", "OpenAI je zavrnil prevod.", true);
+            throw new LengthLimit(message == null ? "" : message.optString("content",""));
+        }
         if (!"stop".equals(reason)) {
             String detail = switch (reason) {
-                case "length" -> "Odgovor je dosegel omejitev dolžine.";
                 case "content_filter" -> "OpenAI je odgovor ustavil zaradi filtra vsebine.";
                 default -> "OpenAI je končal odgovor brez celotnega prevoda.";
             };
@@ -234,13 +321,16 @@ public final class OpenAiTranslator {
             Object raw = entry.opt("text");
             if (!(raw instanceof String value)) { problems.put(id, "Manjka besedilo dialoga: " + id); continue; }
             // These wraps are inside ONE identified translation, never across different source lines.
-            String normalized = value.replaceAll("[ \\t]*[\\r\\n\\u0085\\u2028\\u2029]+[ \\t]*", " ").strip();
+            String normalized = normalize(value);
             try { expected.get(id).restore(normalized); result.put(id, normalized); }
             catch (IllegalArgumentException e) { problems.put(id, e.getMessage()); }
         }
         for (SrtDocument.Line line : lines) if (!result.containsKey(line.id()))
             problems.putIfAbsent(line.id(), "Manjka prevod dialoga: " + line.id());
         return new ParsedReply(result, problems);
+    }
+    static String normalize(String value) {
+        return value.replaceAll("[ \\t]*[\\r\\n\\u0085\\u2028\\u2029]+[ \\t]*", " ").strip();
     }
     private static JSONArray readReplyEntries(String json) throws JSONException {
         JSONTokener tokens = new JSONTokener(json);
@@ -271,6 +361,13 @@ public final class OpenAiTranslator {
         } else throw new JSONException("Odgovor nima zahtevanih prevodov.");
         if (tokens.nextClean() != '}' || tokens.nextClean() != 0) throw new JSONException("Odgovor vsebuje nepričakovane podatke.");
         return entries;
+    }
+    private static final class LengthLimit extends IOException {
+        final String prefix;
+        LengthLimit(String prefix) { super("Odgovor je dosegel omejitev dolžine."); this.prefix = prefix; }
+    }
+    private static final class IncompleteTranslationException extends IOException {
+        IncompleteTranslationException(String message) { super(message); }
     }
     private static final class InvalidReplyException extends IOException {
         final String detail;

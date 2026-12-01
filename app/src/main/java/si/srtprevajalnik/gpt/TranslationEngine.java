@@ -19,12 +19,15 @@ final class TranslationEngine {
         for (List<SrtDocument.Line> batch : SrtDocument.batches(pending)) {
             cancel.check();
             translated.putAll(translator.translate(batch, document.lines, cancel, confirmed -> {
-                cancel.check(); translated.putAll(confirmed);
+                translated.putAll(confirmed);
                 checkpoint.save(Collections.unmodifiableMap(new LinkedHashMap<>(translated)));
             }));
             cancel.check();
         }
         cancel.check();
+        return renderComplete(document, translated);
+    }
+    static String renderComplete(SrtDocument document, Map<String,String> translated) throws IOException {
         String rendered = document.render(translated); SrtDocument validation = SrtDocument.parse(rendered);
         if (validation.cues.size() != document.cues.size() || validation.lines.size() != document.lines.size())
             throw new IOException("Prevod ni prestal preverjanja celovitosti.");

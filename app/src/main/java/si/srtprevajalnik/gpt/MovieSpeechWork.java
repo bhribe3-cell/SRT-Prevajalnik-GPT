@@ -71,8 +71,9 @@ final class MovieSpeechWork {
                 newSpeechWindows = 0;
             }
         }
-        if (newSpeechWindows > 0) translateKnown();
-        boolean complete = job.done == job.total && missingTranslations.length() == 0;
+        boolean allLinesTranslated = translateKnown();
+        boolean complete = job.done == job.total && allLinesTranslated;
+        job.retrySummary = failures();
         if (complete && !store.outputFile().isFile())
             job.error = "V zvočni sledi ni bilo prepoznanega govora.";
         status(complete ? "Končano" : "Delno končano");
@@ -99,7 +100,7 @@ final class MovieSpeechWork {
         if (count > 0) summary.add("Zvočni odseki za ponovno obdelavo: " + count + "." + examples
             + (count > 5 ? "\nPrikazanih je prvih pet odsekov." : ""));
         if (missingTranslations.length() > 0) {
-            summary.add("Neprevedene vrstice: " + missingTranslations.length() + ". Tapni Začni / nadaljuj za ponovni poskus.");
+            summary.add("Neprevedene vrstice: " + missingTranslations.length() + ".");
             var keys = missingTranslations.keys();
             for (int i = 0; i < 5 && keys.hasNext(); i++) {
                 String key = keys.next();
@@ -110,10 +111,10 @@ final class MovieSpeechWork {
         return summary.toString();
     }
 
-    private void translateKnown() throws Exception {
+    private boolean translateKnown() throws Exception {
         cancel.check();
         var intervals = TimedSpeechEngine.intervals(windows.values());
-        if (intervals.isEmpty()) return;
+        if (intervals.isEmpty()) return true;
         var document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
         Map<String,String> stableKeys = new HashMap<>();
         Map<String,String> cached = new LinkedHashMap<>();
@@ -137,7 +138,7 @@ final class MovieSpeechWork {
             JobStore.write(store.timedTranslationsFile(), translations.toString());
             writePartial(document, cached);
         }
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty()) return cached.size() == document.lines.size();
         status("Prevajam");
         for (var batch : SrtDocument.batches(pending)) {
             cancel.check();
@@ -165,11 +166,12 @@ final class MovieSpeechWork {
             job.retrySummary = failures();
             store.save(job);
         }
+        return cached.size() == document.lines.size();
     }
 
     private void writePartial(SrtDocument doc, Map<String,String> lines) throws IOException {
         if (lines.size() == doc.lines.size()) {
-            JobStore.write(store.outputFile(), doc.render(lines));
+            JobStore.write(store.outputFile(), TranslationEngine.renderComplete(doc, lines));
             return;
         }
         var out = new StringBuilder();

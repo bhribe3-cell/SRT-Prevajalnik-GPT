@@ -208,7 +208,7 @@ public class MovieSpeechWorkTest {
                 attempts.merge(words, 1, Integer::sum);
                 if (words.equals("Blocked")) {
                     assertEquals("c530_l0",entry.getString("id"));
-                    truncated = true;
+                    truncated = attempts.get(words) <= 4;
                 }
                 result.put(entry.getString("id"),"Prevod " + words);
             }
@@ -233,33 +233,21 @@ public class MovieSpeechWorkTest {
         assertEquals(148, reads.size());
         assertEquals(reads, uploads); // exactly one upload per missing window, including window 184
         assertEquals(357, store.load().done);
-        assertEquals("Delno končano", store.load().status);
-        assertTrue(store.load().retrySummary.contains("Neprevedene vrstice: 1"));
-        assertTrue(store.load().retrySummary.contains("omejitev dolžine"));
-        assertTrue(store.load().retrySummary.contains("00:29:22,100"));
-        assertEquals(Integer.valueOf(3), attempts.get("Blocked"));
-        var partial = result();
-        assertEquals(cue+2, partial.cues.size()); // three new cues, one untranslated
-        assertEquals("Prevod Later", partial.lines.get(partial.lines.size()-1).source());
-        assertEquals("00:35:00,500 --> 00:35:01,000", partial.cues.get(partial.cues.size()-1).timing());
+        assertEquals("Končano", store.load().status);
+        assertEquals("", store.load().retrySummary);
+        assertEquals(Integer.valueOf(5), attempts.get("Blocked"));
+        var full = result();
+        assertEquals(cue+3, full.cues.size()); // two cues inside the recovered window and one in a new window
+        assertEquals("Prevod Blocked",full.lines.get(530).source());
+        assertEquals("Prevod Later",full.lines.get(full.lines.size()-1).source());
+        assertEquals("00:35:00,500 --> 00:35:01,000",full.cues.get(full.cues.size()-1).timing());
         reads.clear();
-        var repaired = new java.util.concurrent.atomic.AtomicInteger();
         var reopened = new VideoJobStore(folder.getRoot());
-        var retry = new OpenAiTranslator("test","test",body -> {
-            var entries = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
-            assertEquals(1, entries.length());
-            assertEquals("Blocked", entries.getJSONObject(0).getString("text"));
-            repaired.incrementAndGet();
-            return "{\"translations\":{\"c530_l0\":\"Dopolnjeno\"}}";
-        });
-        new MovieSpeechWork(reopened,reopened.load(),retry,() -> {},ignored -> {})
+        var noRequests = new OpenAiTranslator("test","test",body -> { throw new AssertionError("Replayed a translation"); });
+        new MovieSpeechWork(reopened,reopened.load(),noRequests,() -> {},ignored -> {})
             .run(this::read, audio -> { throw new AssertionError("Replayed a confirmed audio window"); });
         assertTrue(reads.isEmpty());
-        assertEquals(1,repaired.get());
         assertEquals("Končano",store.load().status);
-        assertEquals("",store.load().retrySummary);
-        assertEquals(partial.cues.size()+1, result().cues.size());
-        assertEquals("Dopolnjeno",result().lines.get(530).source());
     }
 
     @Test public void anEntirelyUntranslatedMovieStaysRetryableAndQuotaStillPauses() throws Exception {

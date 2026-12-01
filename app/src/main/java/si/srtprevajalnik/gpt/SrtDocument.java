@@ -100,7 +100,6 @@ public final class SrtDocument {
             if (!current.isEmpty() && (current.size() >= 40 || chars + line.prompt().length() > 4500)) {
                 batches.add(List.copyOf(current)); current.clear(); chars = 0;
             }
-            if (line.prompt().length() > 12000) throw new IllegalArgumentException("Posamezna vrstica je predolga za zanesljiv prevod.");
             current.add(line); chars += line.prompt().length();
         }
         if (!current.isEmpty()) batches.add(List.copyOf(current));
