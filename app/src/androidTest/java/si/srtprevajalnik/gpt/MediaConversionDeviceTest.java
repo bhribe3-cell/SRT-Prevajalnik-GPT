@@ -13,6 +13,49 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MediaConversionDeviceTest {
+    @Test public void savesEditedCaptionsToANewSafDocumentAndRemovesCancelledCopy() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File dir=java.nio.file.Files.createTempDirectory(app.getCacheDir().toPath(),"burn-provider").toFile();
+        Context context=new MediaBurnDocuments(dir).attach(app);
+        var prefs=MediaBurn.settings(context);
+        try {
+            File movie=copy(inst.getContext(),dir,"burn-sync.mp4");
+            var uri=android.provider.DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,movie.getName());
+            var tree=android.provider.DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root");
+            var queue=MediaQueue.load(context,false);
+            var item=new MediaQueue.Item(java.util.UUID.randomUUID().toString(),movie.getName(),uri.toString());
+            item.status="Končano";queue.replace(java.util.List.of(item));
+            JobStore.write(MediaBurn.selectedSrt(context),"1\n00:00:00,400 --> 00:00:01,100\nc s z\n");
+            JobStore.write(queue.subtitles(item),"1\n00:00:01,400 --> 00:00:02,200\nč š ž\n");
+            prefs.edit().clear().putString("movie",uri.toString()).putString("movieName",movie.getName())
+                .putString("folder",tree.toString()).putString("editedId",item.id).commit();
+            File collision=new File(dir,"burn-sync.podnapisi.mp4");
+            JobStore.write(collision,"Obstoječa datoteka");
+            new MediaBurn(context,() -> {}, ignored -> {}).run();
+            String resultName="kopija-burn-sync.podnapisi.mp4";
+            assertEquals("Shranjeno · "+resultName,prefs.getString("status",""));
+            assertEquals("Obstoječa datoteka",JobStore.read(new FileInputStream(collision)));
+            var reader=new android.media.MediaMetadataRetriever();
+            try {
+                reader.setDataSource(new File(dir,resultName).getPath());
+                glyphTops(reader,700_000,false);
+                glyphTops(reader,1_700_000,true);
+            } finally {reader.release();}
+            var stop=new java.util.concurrent.atomic.AtomicBoolean();
+            try {
+                new MediaBurn(context,() -> {if(stop.get()) throw new InterruptedException();},progress -> {
+                    if(progress.phase().equals("Shranjujem MP4") && progress.percent()>90) stop.set(true);
+                }).run();
+                fail("Expected export cancellation");
+            } catch(InterruptedException expected) {
+                assertEquals(3,dir.listFiles().length);
+                assertFalse(prefs.contains("pending"));
+                assertTrue(prefs.getString("status","").contains("preklicana"));
+            }
+        } finally {prefs.edit().clear().commit();MediaQueue.remove(dir);}
+    }
+
     @Test public void burnsCaronGlyphsOnTimeAndPreservesAudioPacketsAndResolution() throws Exception {
         var inst = InstrumentationRegistry.getInstrumentation();
         var context = inst.getTargetContext();
