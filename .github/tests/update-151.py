@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 
 PACKAGE = "si.srtprevajalnik.gpt.preizkus"
-ACTIVITY = f"{PACKAGE}/si.srtprevajalnik.gpt.MainActivity"
+ACTIVITY = f"{PACKAGE}/si.srtprevajalnik.gpt.HomeActivity"
 ITEM = "685c9da1-15f9-4807-981c-767224699f97"
 TITLE = "Preizkus nadgradnje.mp4"
 CAPTIONS = "1\n00:00:00,400 --> 00:00:01,100\nUrejeni podnapisi: č, š in ž.\n"
@@ -71,13 +71,13 @@ adb("shell", "chown", "-R", owner, ROOT)
 adb("shell", "restorecon", "-RF", ROOT)
 files = [f"{ROOT}/queue.json", RESULT]
 before = [file_digest(path) for path in files]
-launch(f"{PACKAGE}/si.srtprevajalnik.gpt.HomeActivity")
+launch()
 click("Convert Video to Audio & Audio to SRT")
 click("Podnapisi iz zvoka ali filma")
 print(adb("install", "-r", "new.apk").decode(), flush=True)
 check_version("1.5.1")
 assert [file_digest(path) for path in files] == before, "Persisted data changed"
-launch(f"{PACKAGE}/si.srtprevajalnik.gpt.HomeActivity")
+launch()
 click("Convert Video to Audio & Audio to SRT")
 click("Zapeči podnapise v film")
 click("Uporabi podnapise iz aplikacije")

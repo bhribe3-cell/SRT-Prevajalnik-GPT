@@ -2,7 +2,10 @@ name: Attach signed 1.5.1 preview
 on:
   push:
     branches: [downloads/v1.5.1-preizkus-arm64]
-    paths: ['downloads/SRT-Prevajalnik-GPT-1.5.1-preizkus-arm64.apk']
+    paths:
+      - 'downloads/SRT-Prevajalnik-GPT-1.5.1-preizkus-arm64.apk'
+      - '.github/tests/update-151.py'
+      - '.github/workflows/attach-preview-151.yml'
 permissions:
   contents: write
 jobs:
