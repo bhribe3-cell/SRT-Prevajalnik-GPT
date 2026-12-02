@@ -9,7 +9,8 @@ public class ModuleLanguagesTest {
     private final SrtDocument srt = SrtDocument.parse("1\n00:00:00,000 --> 00:00:03,000\nHello!\n\n");
 
     @Test public void everyLanguagePairReachesTheRequestOrCopiesLocally() throws Exception {
-        assertEquals(12,TargetLanguage.values().length);
+        assertEquals("Katalonščina", TargetLanguage.fromCode("ca").display);
+        assertEquals("Catalan", TargetLanguage.fromCode("ca").prompt);
         for (var from : TargetLanguage.values()) for (var to : TargetLanguage.values()) {
             var translator = new OpenAiTranslator("test","test",from.code,to,body -> {
                 assertNotEquals(from,to);
@@ -31,8 +32,15 @@ public class ModuleLanguagesTest {
         assertNull(YoutubeCaptions.select(info,"hr","sl"));
     }
 
+    @Test public void distinguishesCatalanAndSpanishPublishedCaptions() throws Exception {
+        var info = new JSONObject("{\"language\":\"es-ES\",\"subtitles\":{\"ca-ES\":[{}],\"es-ES\":[{}]}}");
+        assertEquals(new YoutubeCaptions.Track("ca-ES", "ca"), YoutubeCaptions.select(info, "auto", "ca"));
+        assertEquals("ca-ES", YoutubeCaptions.select(info, "ca", "es").code());
+        assertEquals("es-ES", YoutubeCaptions.select(info, "es", "ca").code());
+    }
+
     @Test public void speechRequestCarriesSelectedLanguageAndAutoOmitsIt() throws Exception {
-        for (String code : List.of("hr","auto","zh")) {
+        for (String code : List.of("hr","es","ca","auto","zh")) {
             var api = new TimedSpeechTranscriber("test",code,body -> {
                 String fields = new String(body.header(),java.nio.charset.StandardCharsets.US_ASCII);
                 assertEquals(!code.equals("auto"),fields.contains("name=\"language\""));

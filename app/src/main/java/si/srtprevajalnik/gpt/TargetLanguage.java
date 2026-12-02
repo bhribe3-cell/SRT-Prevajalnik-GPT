@@ -7,6 +7,7 @@ enum TargetLanguage {
     SERBIAN("sr", "Srbščina", "Serbian"),
     GERMAN("de", "Nemščina", "German"),
     FRENCH("fr", "Francoščina", "French"), SPANISH("es", "Španščina", "Spanish"),
+    CATALAN("ca", "Katalonščina", "Catalan"),
     ITALIAN("it", "Italijanščina", "Italian"), BOSNIAN("bs", "Bosanščina", "Bosnian"),
     RUSSIAN("ru", "Ruščina", "Russian"), UKRAINIAN("uk", "Ukrajinščina", "Ukrainian"),
     CHINESE("zh", "Kitajščina", "Chinese");

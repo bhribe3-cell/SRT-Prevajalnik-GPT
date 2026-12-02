@@ -50,10 +50,24 @@ public class HomeNavigationDeviceTest {
                 inst.runOnMainSync(()->{
                     View root=child.getWindow().getDecorView();
                     assertNotNull(find(root,title)); assertNotNull(find(root,"‹ Domov"));
+                    if (child instanceof MediaActivity) find(root, "Podnapisi iz zvoka ali filma").performClick();
+                    for (String label : new String[]{"Izvorni jezik", "Ciljni jezik"}) {
+                        Spinner selector = root.findViewById(find(root, label).getLabelFor());
+                        var adapter = (ArrayAdapter<?>) selector.getAdapter();
+                        assertTrue(containsLanguage(adapter, TargetLanguage.SPANISH));
+                        assertTrue(containsLanguage(adapter, TargetLanguage.CATALAN));
+                    }
                     child.finish();
                 }); inst.waitForIdleSync();
             }
         } finally { inst.runOnMainSync(home::finish); }
+    }
+
+    private static boolean containsLanguage(ArrayAdapter<?> adapter, TargetLanguage language) {
+        for (int i = 0; i < adapter.getCount(); i++) {
+            if (adapter.getItem(i) == language) return true;
+        }
+        return false;
     }
 
     @Test public void themeSwitchChangesTheApplicationPalette() throws Exception {

@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.5.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.5.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.5.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.5.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.5.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.5.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi enega od štirih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -11,7 +11,7 @@ Na začetnem zaslonu izberi enega od štirih opravil. Stikalo **Temni način** s
 - **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 20 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
 
-V vseh štirih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
+V vseh štirih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
 
 Različica 1.2.0 za prenos uporablja Androidovo knjižnico youtubedl-android 0.18.1 in uradni [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23). Datoteka `app/src/main/res/raw/ytdlp` je izdani program `yt-dlp` s SHA-256 `e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256`.
 
