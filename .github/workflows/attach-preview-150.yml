@@ -1,0 +1,57 @@
+name: Attach signed 1.5.0 preview
+on:
+  push:
+    branches: [downloads/v1.5.0-preizkus-arm64]
+    paths: ['downloads/SRT-Prevajalnik-GPT-1.5.0-preizkus-arm64.apk']
+permissions:
+  contents: write
+jobs:
+  verify-update:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify published installers
+        run: |
+          curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.4.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.4.1-preizkus-arm64.apk -o old.apk
+          ln downloads/SRT-Prevajalnik-GPT-1.5.0-preizkus-arm64.apk new.apk
+          echo "1f8378106f678b544152759da96761eea82fda7b56c1e999553bdda3a6bdbb61  old.apk" | sha256sum -c
+          echo "48f538cdb8f8350bc7897ab54f4b2993749cd02a1130edc3226a9137944c3329  new.apk" | sha256sum -c
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: python3 .github/tests/update-150.py
+  publish:
+    needs: verify-update
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and verify the signed release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          asset=SRT-Prevajalnik-GPT-1.5.0-preizkus-arm64.apk
+          tag=v1.5.0-preizkus-arm64
+          echo "48f538cdb8f8350bc7897ab54f4b2993749cd02a1130edc3226a9137944c3329  $asset" | sha256sum -c
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target da311654d24c6a6cba46bd605a06af2888dc994b --prerelease --title "SRT Prevajalnik GPT 1.5.0 – štirje moduli in 12 jezikov (ARM64)" --notes-file release-150.md
+          fi
+          assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$asset" <<< "$assets"; then
+            gh release upload "$tag" "$asset" -R "$GITHUB_REPOSITORY"
+          fi
+          mkdir published
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D published
+          cmp "$asset" "published/$asset"
