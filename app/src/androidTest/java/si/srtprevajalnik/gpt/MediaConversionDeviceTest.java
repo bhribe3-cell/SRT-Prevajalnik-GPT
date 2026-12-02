@@ -124,6 +124,27 @@ public class MediaConversionDeviceTest {
         } finally { MediaQueue.remove(dir); }
     }
 
+    @Test public void burningAssActuallyChangesGlyphSizeInThePicture() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var c=inst.getTargetContext();
+        File dir=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"ass-size").toFile();
+        try {
+            var input=copy(inst.getContext(),dir,"burn-sync.mp4");
+            MediaBurn.installFont(c,dir);
+            var ffmpeg=new MediaAudio(c); int previous=360;
+            for(var size:SubtitleStyle.values()) {
+                JobStore.write(new File(dir,"captions.ass"),size.ass("1\n00:00:00,400 --> 00:00:01,100\nč š ž\n"));
+                File output=new File(dir,size.name()+".mp4");
+                MediaBurn.render(ffmpeg,dir,input,null,output,()->{},n->{});
+                var retriever=new android.media.MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(output.getPath());int top=glyphTops(retriever,700_000,true)[0];
+                    assertTrue(size+" top="+top+" previous="+previous,top<previous);previous=top;
+                } finally {retriever.release();}
+            }
+        } finally {MediaQueue.remove(dir);}
+    }
+
     private static int[] glyphTops(android.media.MediaMetadataRetriever reader,long us,boolean present) {
         android.graphics.Bitmap frame=reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
         assertNotNull(frame);

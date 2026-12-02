@@ -42,7 +42,7 @@ jobs:
             adb shell wm size 1080x2340
             adb shell wm density 420
             adb shell settings put system font_scale 1.3
-            bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=si.srtprevajalnik.gpt.HomeNavigationDeviceTest,si.srtprevajalnik.gpt.MediaConversionDeviceTest
+            bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=si.srtprevajalnik.gpt.HomeNavigationDeviceTest,si.srtprevajalnik.gpt.MediaConversionDeviceTest,si.srtprevajalnik.gpt.VoiceDeviceTest
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell cmd uimode night no
             adb shell am start -W -n si.srtprevajalnik.gpt/.HomeActivity

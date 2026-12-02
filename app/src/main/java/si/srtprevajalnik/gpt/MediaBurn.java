@@ -79,6 +79,7 @@ final class MediaBurn {
                     captions = queue.subtitles(item);
             }
             JobStore.write(new File(work,"captions.srt"), prepareSrt(JobStore.readSource(new FileInputStream(captions))));
+            JobStore.write(new File(work,"captions.ass"), SubtitleStyle.selected(context).ass(JobStore.read(new FileInputStream(new File(work,"captions.srt")))));
             installFont(context,work);
             update("Odpiram film",0);
             check.check();
@@ -187,6 +188,7 @@ final class MediaBurn {
         double duration = metadata.getJSONObject("format").optDouble("duration",0);
         String filter = "subtitles=filename=captions.srt:fontsdir=fonts:force_style='FontName=Liberation Sans,FontSize=17,"
             + "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=1.5,Shadow=0,Alignment=2,MarginV=12'";
+        if (new File(work,"captions.ass").isFile()) filter="ass=filename=captions.ass:fontsdir=fonts";
         List<String> args = new ArrayList<>(List.of("-nostdin","-hide_banner","-loglevel","error","-y","-progress","pipe:1",
             "-nostats","-protocol_whitelist","fd,file","-copyts","-start_at_zero","-i",source,"-map","0:V:0","-map","0:a?",
             "-sn","-dn","-vf",filter,"-c:v","libx264","-preset","veryfast","-crf","20","-threads:v","4",

@@ -3,12 +3,13 @@ package si.srtprevajalnik.gpt;
 import java.util.*;
 
 final class MediaSubtitleFiles {
-    static final List<String> FORMATS = List.of("SRT", "VTT", "TXT");
+    static final List<String> FORMATS = List.of("SRT", "VTT", "TXT", "ASS");
     private static long time(String stamp) {
         String[] parts = stamp.split("[:,.]");
         return ((Long.parseLong(parts[0]) * 60 + Integer.parseInt(parts[1])) * 60 + Integer.parseInt(parts[2])) * 1000 + Integer.parseInt(parts[3]);
     }
     static String render(String source, String format) {
+        if (format.equals("ASS")) return SubtitleStyle.NORMAL.ass(source);
         if (!FORMATS.contains(format)) throw new IllegalArgumentException("Neznana oblika podnapisov.");
         var doc = SrtDocument.parse(source);
         StringBuilder out = new StringBuilder(format.equals("VTT") ? "WEBVTT\n\n" : "");

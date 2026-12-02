@@ -12,9 +12,10 @@ import android.widget.*;
 
 public final class HomeActivity extends MediaScreen {
     static final String SRT = "Prevod SRT podnapisov";
-    static final String MEDIA = "Convert Video to Audio & Audio to SRT";
-    static final String MOVIE = "Convert Video to SRT";
-    static final String YOUTUBE = "YouTube Convert";
+    static final String MEDIA = "Video v zvok in zvok v SRT";
+    static final String MOVIE = "Video v podnapise SRT";
+    static final String VOICE = "Video v zvok (samo govor)";
+    static final String YOUTUBE = "Pretvorba videa YouTube";
 
     static void open(Activity from) {
         from.startActivity(new Intent(from, HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
@@ -30,17 +31,19 @@ public final class HomeActivity extends MediaScreen {
         TextView title = text(content,"SRT Prevajalnik GPT",32,true);
         title.setAccessibilityHeading(true);
         var theme = new Switch(this);
-        theme.setText("Temni način"); theme.setTextSize(17); theme.setMinHeight(dp(56));
+        theme.setText(Ui.t("Temni način")); theme.setTextSize(17); theme.setMinHeight(dp(56));
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         theme.setChecked(dark); content.addView(theme);
         theme.setOnCheckedChangeListener((b,on) -> getSystemService(UiModeManager.class)
             .setApplicationNightMode(on ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
+        button(content,Ui.t("Jezik aplikacije"),()->Ui.choose(this));
         LinearLayout top = row(content);
         tile(top,SRT,R.drawable.ic_srt,0xff146153,() -> startActivity(new Intent(this,MainActivity.class)));
         tile(top,MEDIA,R.drawable.ic_audio,0xff284f85,() -> startActivity(new Intent(this,MediaActivity.class)));
         LinearLayout bottom = row(content);
         tile(bottom,MOVIE,R.drawable.ic_movie,0xff654175,() -> movie(MovieMode.SPEECH));
         tile(bottom,YOUTUBE,R.drawable.ic_youtube,0xff8a3c31,() -> movie(MovieMode.YOUTUBE));
+        tile(row(content),VOICE,R.drawable.ic_voice,0xff31535c,()->startActivity(new Intent(this,VoiceActivity.class)));
     }
     private void movie(MovieMode mode) { startActivity(mode.put(new Intent(this,VideoActivity.class))); }
     private LinearLayout row(LinearLayout content) {
@@ -48,7 +51,7 @@ public final class HomeActivity extends MediaScreen {
         var params = new LinearLayout.LayoutParams(-1,-2); params.topMargin=dp(12); content.addView(row,params); return row;
     }
     private void tile(LinearLayout row,String label,int icon,int color,Runnable onClick) {
-        Button tile = new Button(this); tile.setText(label); tile.setAllCaps(false);
+        Button tile = new Button(this); tile.setText(Ui.t(label)); tile.setAllCaps(false);
         tile.setSingleLine(false); tile.setEllipsize(null);
         tile.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); tile.setTextSize(18); tile.setTextColor(Color.WHITE);
         tile.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); tile.setMinHeight(dp(166)); tile.setMinWidth(0);

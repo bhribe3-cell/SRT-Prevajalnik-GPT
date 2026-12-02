@@ -2,16 +2,22 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.5.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.5.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.5.1-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.6.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.6.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.6.0-preizkus-arm64.apk)**
 
-Na začetnem zaslonu izberi enega od štirih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
+Na začetnem zaslonu izberi enega od petih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
 - **Prevod SRT podnapisov** sprejme do 25 datotek. Lahko jih izbereš hkrati ali postopoma dodajaš po eno. Dokončano datoteko shrani posamično, vse skupaj v mapo ali v ZIP.
 - **Convert Video to Audio & Audio to SRT** lokalno pretvori prvo zvočno sled v MP3, M4A, zvočni MP4 ali WAV. Iz zvoka ali videa lahko izdelaš podnapise, urediš besedilo in čase ter izvoziš SRT, VTT ali TXT. **Zapeči podnapise v film** lokalno izdela nov MP4.
 - **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 20 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
 
-V vseh štirih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
+- **Video v zvok (samo govor)** sprejme film ali zvočno datoteko. Na telefonu poudari dialog, z nevronskim filtrom zmanjša šum in s primerjavo ponavljajočih se zvočnih vzorcev oslabi glasbeno spremljavo. Kakovost ločevanja je odvisna od posnetka, zlasti kadar se glas in glasba prekrivata. Izvirni govor lahko izvoziš brez ključa API. Za prepis aplikacija uporabi izvirno sled, da filtriranje tišjih glasov ne vpliva na prepoznavo. Prevedeni govor lahko poslušaš in izvoziš kot MP3, M4A, WAV ali kot nov sinhroniziran MP4. Izbereš lahko umetni glas in hitrost. Časovno usklajeni način ohrani začetek vsakega dialoga ter daljšo repliko pospeši, da se konča pravočasno.
+
+V vseh modulih za podnapise lahko izbereš med štirimi velikostmi. Sprememba je vidna v predogledu in se shrani za naslednje opravilo. Izvoz ASS zapiše velikost in slog. Pri izvozu SRT velikost določi predvajalnik. Možnost **Zapeči podnapise v film** shrani novo datoteko MP4 z izbrano velikostjo.
+
+Na začetnem zaslonu ali v nastavitvah modula SRT tapni **Jezik aplikacije**. Android shrani izbiro za naslednji zagon. Vmesnik podpira slovenščino, angleščino, nemščino, francoščino, bosanščino, španščino in italijanščino. Jezik vira in prevoda izbereš posebej za vsako opravilo.
+
+V vseh petih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
 
 Različica 1.2.0 za prenos uporablja Androidovo knjižnico youtubedl-android 0.18.1 in uradni [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23). Datoteka `app/src/main/res/raw/ytdlp` je izdani program `yt-dlp` s SHA-256 `e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256`.
 

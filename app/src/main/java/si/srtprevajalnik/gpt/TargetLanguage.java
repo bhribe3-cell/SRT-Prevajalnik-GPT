@@ -20,7 +20,7 @@ enum TargetLanguage {
     }
     static String sourceCode(String code) { return "auto".equals(code) ? code : fromCode(code).code; }
     static String pair(String source, String target) {
-        return ("auto".equals(source) ? "Samodejno" : fromCode(source).display) + " → " + fromCode(target).display;
+        return ("auto".equals(source) ? Ui.t("Samodejno") : fromCode(source).toString()) + " → " + fromCode(target).toString();
     }
-    @Override public String toString() { return display; }
+    @Override public String toString() { return Ui.t(display); }
 }

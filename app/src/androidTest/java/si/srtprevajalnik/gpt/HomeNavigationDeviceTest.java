@@ -27,9 +27,9 @@ public class HomeNavigationDeviceTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         inst.waitForIdleSync(); return activity;
     }
-    @Test public void opensAllFourModulesFromDistinctUnclippedTouchTargets() {
-        String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE};
-        Class<?>[] classes={MainActivity.class,MediaActivity.class,VideoActivity.class,VideoActivity.class};
+    @Test public void opensAllFiveModulesFromDistinctUnclippedTouchTargets() {
+        String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE,HomeActivity.VOICE};
+        Class<?>[] classes={MainActivity.class,MediaActivity.class,VideoActivity.class,VideoActivity.class,VoiceActivity.class};
         var home=launch();
         try {
             for (int i=0;i<titles.length;i++) {
@@ -40,7 +40,7 @@ public class HomeNavigationDeviceTest {
                     assertNotNull(tile); assertNotNull(tile.getCompoundDrawables()[1]);
                     assertTrue(tile.getHeight()>=48*home.getResources().getDisplayMetrics().density);
                     assertEquals(0,tile.getLayout().getEllipsisCount(tile.getLineCount()-1));
-                    assertSame(tile.getParent(),find(home.getWindow().getDecorView(),
+                    if (!title.equals(HomeActivity.VOICE)) assertSame(tile.getParent(),find(home.getWindow().getDecorView(),
                         title.equals(HomeActivity.SRT) ? HomeActivity.MEDIA : title.equals(HomeActivity.MEDIA) ? HomeActivity.SRT :
                         title.equals(HomeActivity.MOVIE) ? HomeActivity.YOUTUBE : HomeActivity.MOVIE).getParent());
                     tile.performClick();

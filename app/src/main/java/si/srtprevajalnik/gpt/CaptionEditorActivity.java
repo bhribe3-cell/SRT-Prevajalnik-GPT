@@ -26,7 +26,7 @@ public final class CaptionEditorActivity extends MediaScreen {
             var item = queue.byId(getIntent().getStringExtra("id")); result = queue.subtitles(item);
             var doc = SrtDocument.parse(JobStore.read(new AtomicFile(result).openRead()));
             text(content, item.name, 20, true);
-            text(content, "Za popravek besedila ali časa tapni podnapis.", 15, false);
+            text(content, Ui.t("Za popravek besedila ali časa tapni podnapis."), 15, false);
             for (var cue : doc.cues) {
                 StringBuilder row = new StringBuilder(cue.timing());
                 for (var line : cue.lines()) row.append('\n').append(line.source());
@@ -36,25 +36,25 @@ public final class CaptionEditorActivity extends MediaScreen {
             rows = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, cues);
             list.setAdapter(rows); list.setOnItemClickListener((p,v,index,id) -> edit(index, null, null));
             content.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-            button(content,"Zapeči podnapise v film",() -> startActivity(new Intent(this,MediaBurnActivity.class)
+            button(content,Ui.t("Zapeči podnapise v film"),() -> startActivity(new Intent(this,MediaBurnActivity.class)
                 .putExtra("editedItem",item.id)));
-            button(content,"Nazaj k izvozu",this::finish);
+            button(content,Ui.t("Nazaj k izvozu"),this::finish);
             if (state != null && state.getInt("editing",-1) >= 0)
                 edit(state.getInt("editing"), state.getString("timing"), state.getString("dialogue"));
-        } catch (Exception e) { text(content, MediaBatch.message(e), 16, false); button(content,"Nazaj",this::finish); }
+        } catch (Exception e) { text(content, Ui.message(MediaBatch.message(e)), 16, false); button(content,Ui.t("Nazaj"),this::finish); }
     }
     private void edit(int index, String draftTiming, String draftDialogue) {
         if (index >= cues.size()) return;
         editing = index;
         String[] parts = cues.get(index).split("\n", 2);
         LinearLayout fields = column(); fields.setPadding(dp(20),0,dp(20),0);
-        text(fields, "Začetek in konec", 14, true);
+        text(fields, Ui.t("Začetek in konec"), 14, true);
         timing = new EditText(this); timing.setSingleLine(true); timing.setText(draftTiming == null ? parts[0] : draftTiming); fields.addView(timing);
-        text(fields, "Besedilo podnapisa", 14, true);
+        text(fields, Ui.t("Besedilo podnapisa"), 14, true);
         dialogue = new EditText(this); dialogue.setMinLines(2); dialogue.setText(draftDialogue == null ? parts[1] : draftDialogue); fields.addView(dialogue);
         ScrollView scroll = new ScrollView(this); scroll.addView(fields);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Podnapis " + (index + 1)).setView(scroll)
-            .setNegativeButton("Prekliči",null).setPositiveButton("Potrdi popravek",null).create();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(Ui.t("Podnapis ") + (index + 1)).setView(scroll)
+            .setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Potrdi popravek"),null).create();
         dialog.setOnDismissListener(d -> editing = -1);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -65,7 +65,7 @@ public final class CaptionEditorActivity extends MediaScreen {
                 MediaQueue.load(this,false).byId(getIntent().getStringExtra("id"));
                 JobStore.write(result, MediaSubtitleFiles.render(all.toString(), "SRT"));
                 cues.set(index, updated); rows.notifyDataSetChanged(); dialog.dismiss();
-            } catch (Exception e) { dialogue.setError(MediaBatch.message(e)); }
+            } catch (Exception e) { dialogue.setError(Ui.message(MediaBatch.message(e))); }
         });
     }
     @Override protected void onSaveInstanceState(Bundle state) {

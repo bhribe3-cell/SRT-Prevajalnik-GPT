@@ -44,37 +44,37 @@ public final class MediaActivity extends MediaScreen {
         previous = "";
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(getColor(R.color.canvas)); insets(scroll);
         LinearLayout root = column(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); scroll.addView(root); setContentView(scroll);
-        button(root,"‹ Domov",() -> HomeActivity.open(this));
-        text(root,HomeActivity.MEDIA,26,true).setAccessibilityHeading(true);
+        button(root,Ui.t("‹ Domov"),() -> HomeActivity.open(this));
+        text(root,Ui.t(HomeActivity.MEDIA),26,true).setAccessibilityHeading(true);
         RadioGroup modes = new RadioGroup(this);
         for (String label : List.of("Video v zvočno datoteko","Podnapisi iz zvoka ali filma")) {
             boolean sound = modes.getChildCount() == 0;
-            RadioButton radio = new RadioButton(this); radio.setText(label); radio.setMinHeight(dp(56)); modes.addView(radio); radio.setChecked(extract == sound);
+            RadioButton radio = new RadioButton(this); radio.setText(Ui.t(label)); radio.setMinHeight(dp(56)); modes.addView(radio); radio.setChecked(extract == sound);
             radio.setOnClickListener(v -> { if (extract != sound) { extract = sound; afterFolder = false; build(); }});
         }
         root.addView(modes);
-        button(root,"Zapeči podnapise v film",() -> startActivity(new Intent(this,MediaBurnActivity.class)));
+        button(root,Ui.t("Zapeči podnapise v film"),() -> startActivity(new Intent(this,MediaBurnActivity.class)));
         MediaQueue q;
         try { q = MediaQueue.load(this,extract); }
-        catch (Exception e) { text(root, MediaBatch.message(e), 16,false); return; }
+        catch (Exception e) { text(root, Ui.message(MediaBatch.message(e)), 16,false); return; }
         if (extract) {
-            format = spinner(root,MediaAudio.FORMATS,MediaAudio.FORMATS.indexOf(q.format),"Oblika zvoka");
-            rate = spinner(root,MediaAudio.RATES,MediaAudio.RATES.indexOf(q.bitrate),"Kakovost zvoka (kbps)");
+            format = spinner(root,MediaAudio.FORMATS,MediaAudio.FORMATS.indexOf(q.format),Ui.t("Oblika zvoka"));
+            rate = spinner(root,MediaAudio.RATES,MediaAudio.RATES.indexOf(q.bitrate),Ui.t("Kakovost zvoka (kbps)"));
         } else {
             languages = new LanguageFields(root,"media");
-            text(root,"Jezika veljata za nov izbor datotek. Za prepis brez prevoda izberi isti izvorni in ciljni jezik.",15,false);
+            text(root,Ui.t("Jezika veljata za nov izbor datotek. Za prepis brez prevoda izberi isti izvorni in ciljni jezik."),15,false);
         }
-        select = button(root,extract ? "Izberi videoposnetke" : "Izberi zvok ali filme",this::choose);
-        folder = button(root,"Izberi izhodno mapo",() -> tree(false));
+        select = button(root,extract ? Ui.t("Izberi videoposnetke") : Ui.t("Izberi zvok ali filme"),this::choose);
+        folder = button(root,Ui.t("Izberi izhodno mapo"),() -> tree(false));
         folderLabel = text(root,"",14,false);
-        start = button(root,extract ? "Pretvori v zvok / nadaljuj" : "Ustvari podnapise / nadaljuj",this::begin);
-        stop = button(root,"Prekliči obdelavo",() -> startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
+        start = button(root,extract ? Ui.t("Pretvori v zvok / nadaljuj") : Ui.t("Ustvari podnapise / nadaljuj"),this::begin);
+        stop = button(root,Ui.t("Prekliči obdelavo"),() -> startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
         summary = text(root,"",17,true);
         progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); root.addView(progress);
         items = column(); root.addView(items);
         if (!extract) {
-            exportType = spinner(root,MediaSubtitleFiles.FORMATS,getPreferences(0).getInt("exportType",0),"Oblika za izvoz");
-            export = button(root,"Shrani dokončane podnapise",this::export);
+            exportType = spinner(root,MediaSubtitleFiles.FORMATS,getPreferences(0).getInt("exportType",0),Ui.t("Oblika za izvoz"));
+            export = button(root,Ui.t("Shrani dokončane podnapise"),this::export);
         }
         notice = text(root,"",15,false); notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         refresh();
@@ -86,9 +86,9 @@ public final class MediaActivity extends MediaScreen {
             Runnable pick = () -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),PICK);
             if (MediaQueue.load(this,extract).items.isEmpty()) pick.run();
-            else new AlertDialog.Builder(this).setTitle("Zamenjaj izbor datotek?")
-                .setMessage("Nov izbor zamenja čakalno vrsto, shranjeni napredek in neizvožene rezultate tega postopka.")
-                .setNegativeButton("Prekliči",null).setPositiveButton("Izberi datoteke",(d,w) -> pick.run()).show();
+            else new AlertDialog.Builder(this).setTitle(Ui.t("Zamenjaj izbor datotek?"))
+                .setMessage(Ui.t("Nov izbor zamenja čakalno vrsto, shranjeni napredek in neizvožene rezultate tega postopka."))
+                .setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Izberi datoteke"),(d,w) -> pick.run()).show();
         } catch (Exception e) { error(e); }
     }
     private void tree(boolean next) {
@@ -98,7 +98,7 @@ public final class MediaActivity extends MediaScreen {
     }
     private void launch(Intent i, int request) {
         try { startActivityForResult(i,request); }
-        catch (ActivityNotFoundException e) { notice.setText("V telefonu ni sistemskega izbirnika datotek."); }
+        catch (ActivityNotFoundException e) { notice.setText(Ui.t("V telefonu ni sistemskega izbirnika datotek.")); }
     }
     @Override protected void onActivityResult(int request, int code, Intent data) {
         super.onActivityResult(request,code,data);
@@ -151,7 +151,7 @@ public final class MediaActivity extends MediaScreen {
             }
             previousUris.removeAll(uris);
             releaseUnused(previousUris, sound);
-            return "Izbrane datoteke: " + next.size() + ".";
+            return Ui.t("Izbrane datoteke: ") + next.size() + ".";
         });
     }
     private void releaseUnused(Set<Uri> previousUris, boolean sound) {
@@ -196,19 +196,20 @@ public final class MediaActivity extends MediaScreen {
             work(() -> {
                 int count = 0;
                 for (var item : q.items) if (item.complete()) {
-                    String result = MediaSubtitleFiles.render(JobStore.read(new AtomicFile(q.subtitles(item)).openRead()),type);
-                    String mime = switch(type) { case "VTT" -> "text/vtt"; case "TXT" -> "text/plain"; default -> "application/x-subrip"; };
+                    String source = JobStore.read(new AtomicFile(q.subtitles(item)).openRead());
+                    String result = type.equals("ASS") ? SubtitleStyle.selected(this).ass(source) : MediaSubtitleFiles.render(source,type);
+                    String mime = switch(type) { case "VTT" -> "text/vtt"; case "TXT", "ASS" -> "text/plain"; default -> "application/x-subrip"; };
                     Uri dest = MediaDocuments.create(this,q.folder,mime,item.stem()+"."+item.target+"."+type.toLowerCase(Locale.ROOT));
                     try (OutputStream out = getContentResolver().openOutputStream(dest,"wt")) {
                         if (out == null) throw new IOException("Datoteke ni mogoče shraniti.");
                         out.write(result.getBytes(StandardCharsets.UTF_8));
                     } catch (Exception e) {
                         DocumentsContract.deleteDocument(getContentResolver(),dest);
-                        throw new IOException("Število že shranjenih datotek: " + count + ". " + MediaBatch.message(e),e);
+                        throw new IOException("Število že shranjenih datotek: " + count + ". " + Ui.message(MediaBatch.message(e)),e);
                     }
                     count++;
                 }
-                return "Število shranjenih datotek " + type + ": " + count + ".";
+                return Ui.t("Število shranjenih datotek ") + type + ": " + count + ".";
             });
         } catch (Exception e) { error(e); }
     }
@@ -217,13 +218,13 @@ public final class MediaActivity extends MediaScreen {
         refresh();
         io.execute(() -> {
             String message;
-            try { message = task.call(); } catch (Exception e) { message = MediaBatch.message(e); }
+            try { message = task.call(); } catch (Exception e) { message = Ui.message(MediaBatch.message(e)); }
             MainActivity.FILE_IO.set(false);
             String display = message;
-            handler.post(() -> { if (!isDestroyed()) { notice.setText(display); refresh(); } });
+            handler.post(() -> { if (!isDestroyed()) { notice.setText(Ui.message(display)); refresh(); } });
         });
     }
-    private void error(Exception e) { notice.setText(MediaBatch.message(e)); }
+    private void error(Exception e) { notice.setText(Ui.message(MediaBatch.message(e))); }
     private void refresh() {
         if (notice == null) return;
         try {
@@ -234,13 +235,13 @@ public final class MediaActivity extends MediaScreen {
             int done = (int)q.items.stream().filter(MediaQueue.Item::complete).count();
             int pct = q.items.isEmpty() ? 0 : (100 * done + (live == null || q.byId(live.id()).complete() ? 0 : live.percent())) / q.items.size();
             select.setEnabled(!busy); folder.setEnabled(!busy);
-            folderLabel.setText(q.folder.isEmpty() ? "Mapa še ni izbrana." : "Mapa · " + DocumentsContract.getTreeDocumentId(Uri.parse(q.folder)));
+            folderLabel.setText(q.folder.isEmpty() ? Ui.t("Mapa še ni izbrana.") : Ui.t("Mapa · ") + DocumentsContract.getTreeDocumentId(Uri.parse(q.folder)));
             start.setEnabled(!busy && done < q.items.size()); stop.setVisibility(active ? View.VISIBLE : View.GONE);
             if (extract) { format.setEnabled(!busy); rate.setEnabled(!busy && !"WAV".equals(format.getSelectedItem())); }
             else { export.setEnabled(!busy && done > 0); exportType.setEnabled(!busy); }
-            if (!VideoProcessingService.mediaError.isEmpty()) notice.setText(VideoProcessingService.mediaError);
-            summary.setText(q.items.isEmpty() ? "Izberi datoteke za obdelavo." :
-                "Končano " + done + "/" + q.items.size() + " · " + pct + " %" + (busy && !active && !MainActivity.FILE_IO.get() ? "\nObdelava poteka v drugem modulu." : ""));
+            if (!VideoProcessingService.mediaError.isEmpty()) notice.setText(Ui.message(VideoProcessingService.mediaError));
+            summary.setText(q.items.isEmpty() ? Ui.t("Izberi datoteke za obdelavo.") :
+                Ui.t("Končano ") + done + "/" + q.items.size() + " · " + pct + " %" + (busy && !active && !MainActivity.FILE_IO.get() ? Ui.t("\nObdelava poteka v drugem modulu.") : ""));
             progress.setProgress(pct); progress.setVisibility(q.items.isEmpty() ? View.GONE : View.VISIBLE);
             StringBuilder signature = new StringBuilder().append(busy).append(live);
             for (var i : q.items) signature.append(i.id).append(i.status).append(i.error);
@@ -249,10 +250,10 @@ public final class MediaActivity extends MediaScreen {
             for (var i : q.items) {
                 text(items,i.name,16,true);
                 if (!extract) text(items,TargetLanguage.pair(i.source,i.target),15,false);
-                String state = i.status.equals("V obdelavi") && !active ? "Prekinjeno · lahko nadaljuješ" : i.status;
-                text(items,live != null && live.id().equals(i.id) && !i.complete() ? live.phase() + " · " + live.percent() + " %" :
-                    state + (i.complete() ? " · 100 %" : "") + (i.error.isEmpty() ? "" : "\n" + i.error),15,false);
-                if (!extract && i.complete()) button(items,"Predogled in urejanje",() ->
+                String state = i.status.equals("V obdelavi") && !active ? Ui.t("Prekinjeno · lahko nadaljuješ") : i.status;
+                text(items,live != null && live.id().equals(i.id) && !i.complete() ? Ui.message(live.phase()) + " · " + live.percent() + " %" :
+                    Ui.message(state) + (i.complete() ? " · 100 %" : "") + (i.error.isEmpty() ? "" : "\n" + Ui.message(i.error)),15,false);
+                if (!extract && i.complete()) button(items,Ui.t("Predogled in urejanje"),() ->
                     startActivity(new Intent(this,CaptionEditorActivity.class).putExtra("id",i.id))).setEnabled(!busy);
             }
         } catch (Exception e) { error(e); }

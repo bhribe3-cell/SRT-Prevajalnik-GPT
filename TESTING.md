@@ -85,3 +85,10 @@ Prvi preizkus po namestitvi:
 2. Prevedi ga, shrani v mapo Prenosi in odpri rezultat. Primerjaj število podnapisov, številke in časovne vrstice z izvirnikom ter preglej slovenski prevod.
 3. Izberi 25 datotek, med prevajanjem zamenjaj aplikacijo oziroma zavrti telefon, nato preveri napredek in ZIP.
 4. Ustavi in nadaljuj; že potrjene vrstice morajo ostati ohranjene. Ob prekinitvi omrežja preveri opis napake in ponoven poskus.
+
+## Različica 1.6.0
+
+- Testi preverijo vse štiri velikosti in časovne oznake v ASS, ohranitev dolžine zvočne sledi pri odstranjevanju ponavljajoče se spremljave ter zadnji vzorec časovno prilagojenega dialoga. Instrumentacijski test primerja zgornji rob dejansko vrisanih črk pri štirih velikostih.
+- Test petega modula uporablja kratki film, dejanske kodeke naprave ter nadomestne odgovore za plačljive klice. Preveri vseh pet vrst rezultata, premore med dialogi v izvoženem zvoku, obe sledi izvoženega MP4 ter ponovno uporabo potrjenih prepisov, prevodov in sintetičnega govora.
+- Prepis uporablja model `gpt-4o-transcribe-diarize` in ob težavi s časovnimi oznakami `whisper-1`. Vseh dvanajst zahtevanih jezikov in katalonščina ima jezikovno oznako v [Whisperjevem seznamu](https://github.com/openai/whisper/blob/main/whisper/tokenizer.py). Preverjanje vseh parov prevoda preizkusi sestavo zahtev in popolnost podnapisov. Za sintezo se uporablja `gpt-4o-mini-tts` in glasova Onyx ter Coral. Vseh trinajst jezikov je navedenih v [dokumentaciji sinteze](https://developers.openai.com/api/docs/guides/text-to-speech). Glasovi so optimizirani za angleščino. Točnost prepoznave, prevoda in izgovorjave je odvisna od posnetka in jezika.
+- Peti modul za časovno usklajevanje uporablja 24 kHz mono PCM, obdeluje omejeno velike dele in sproti hrani potrjene rezultate. Za lokalno kopijo in vmesni zvok mora biti na telefonu dovolj prostora. Ob omejitvi izvajanja storitve zadnje nedokončano opravilo nadaljuj z gumbom **Začni / nadaljuj**.

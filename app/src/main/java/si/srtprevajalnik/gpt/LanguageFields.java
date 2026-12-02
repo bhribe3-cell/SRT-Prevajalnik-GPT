@@ -10,15 +10,16 @@ final class LanguageFields {
     LanguageFields(LinearLayout parent, String module) {
         Context c = parent.getContext();
         var prefs = c.getSharedPreferences("language-"+module, Context.MODE_PRIVATE);
-        List<Object> sources = new ArrayList<>(); sources.add("Samodejno zaznaj"); sources.addAll(List.of(TargetLanguage.values()));
-        source = field(parent,"Izvorni jezik",sources, prefs, "source");
-        target = field(parent,"Ciljni jezik",List.of(TargetLanguage.values()), prefs, "target");
+        List<Object> sources = new ArrayList<>(); sources.add(Ui.t("Samodejno zaznaj")); sources.addAll(List.of(TargetLanguage.values()));
+        source = field(parent,Ui.t("Izvorni jezik"),sources, prefs, "source");
+        target = field(parent,Ui.t("Ciljni jezik"),List.of(TargetLanguage.values()), prefs, "target");
+        SubtitleStyle.controls(parent);
     }
     private Spinner field(LinearLayout parent,String name,List<?> values,SharedPreferences prefs,String key) {
         Context c = parent.getContext();
-        TextView label = new TextView(c); label.setText(name); label.setTextSize(16); label.setTextColor(c.getColor(R.color.ink)); parent.addView(label);
+        TextView label = new TextView(c); label.setText(Ui.t(name)); label.setTextSize(16); label.setTextColor(c.getColor(R.color.ink)); parent.addView(label);
         Spinner field = new Spinner(c); field.setId(View.generateViewId()); label.setLabelFor(field.getId());
-        field.setContentDescription(name); field.setMinimumHeight(Math.round(56*c.getResources().getDisplayMetrics().density));
+        field.setContentDescription(Ui.t(name)); field.setMinimumHeight(Math.round(56*c.getResources().getDisplayMetrics().density));
         var adapter = new ArrayAdapter<>(c,android.R.layout.simple_spinner_item,values);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); field.setAdapter(adapter);
         String code = prefs.getString(key,key.equals("target") ? "sl" : "auto");

@@ -16,7 +16,7 @@ public final class TranslationService extends Service {
     private static final String CHANNEL = "translation";
     @Override public void onCreate() {
         super.onCreate();
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, "Prevajanje podnapisov", NotificationManager.IMPORTANCE_LOW));
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, Ui.t("Prevajanje podnapisov"), NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "cancel".equals(intent.getAction())) { cancelWork(); return START_NOT_STICKY; }
@@ -30,8 +30,8 @@ public final class TranslationService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent cancel = PendingIntent.getService(this, 1, new Intent(this, TranslationService.class).setAction("cancel"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(si.srtprevajalnik.gpt.R.drawable.ic_app)
-            .setContentTitle("SRT Prevajalnik GPT").setContentText(message).setContentIntent(open).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null, "Ustavi", cancel).build()).build();
+            .setContentTitle("SRT Prevajalnik GPT").setContentText(Ui.message(message)).setContentIntent(open).setOngoing(true)
+            .addAction(new Notification.Action.Builder(null, Ui.t("Ustavi"), cancel).build()).build();
     }
     private void checkCancel() throws InterruptedException { if (cancelled || Thread.currentThread().isInterrupted()) throw new InterruptedException(); }
     private void cancelWork() {
