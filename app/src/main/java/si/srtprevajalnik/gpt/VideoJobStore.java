@@ -10,6 +10,7 @@ import java.util.*;
 final class VideoJobStore {
     static final class Job {
         String uri, name, target, status = "Čaka", error = "";
+        String source = "auto";
         String fingerprint = "", sourceLink = "", retrySummary = "";
         long durationMs, sizeBytes, done, total;
         int speechVersion = 1;
@@ -24,6 +25,7 @@ final class VideoJobStore {
     VideoJobStore(Context context, MovieMode mode) { this(new File(context.getFilesDir(), mode.directory)); }
     VideoJobStore(File directory) { this.directory = directory; directory.mkdirs(); }
     File timedTranslationsFile() { return new File(directory, "timed-translations.json"); }
+    File captionsFile() { return new File(directory,"published-captions.json"); }
     File framesFile() { return new File(directory, "frames.json"); }
     File translationsFile() { return new File(directory, "translations.json"); }
     File speechFile() { return new File(directory, "speech.json"); }
@@ -37,6 +39,7 @@ final class VideoJobStore {
         JSONObject json = new JSONObject(JobStore.read(new FileInputStream(index())));
         Job job = new Job(json.getString("uri"), json.getString("name"), json.getString("target"), json.getLong("duration"), json.getLong("size"));
         job.status = json.getString("status"); job.error = json.optString("error", "");
+        job.source = TargetLanguage.sourceCode(json.optString("source","auto"));
         job.sourceLink = json.optString("sourceLink", "");
         job.retrySummary = json.optString("retrySummary", "");
         job.fingerprint = json.optString("fingerprint", "");
@@ -46,7 +49,7 @@ final class VideoJobStore {
     }
     void save(Job job) throws Exception {
         JobStore.write(index(), new JSONObject().put("uri", job.uri).put("name", job.name).put("target", job.target)
-            .put("sourceLink", job.sourceLink).put("duration", job.durationMs).put("size", job.sizeBytes).put("fingerprint", job.fingerprint).put("status", job.status)
+            .put("source", job.source).put("sourceLink", job.sourceLink).put("duration", job.durationMs).put("size", job.sizeBytes).put("fingerprint", job.fingerprint).put("status", job.status)
             .put("error", job.error).put("retrySummary", job.retrySummary).put("speechVersion", job.speechVersion).put("done", job.done).put("total", job.total).toString());
     }
     List<VideoTimeline.Sample> loadFrames() throws Exception {
@@ -106,9 +109,12 @@ final class VideoJobStore {
         return result;
     }
     void saveTranslations(Map<String, String> translations) throws IOException { JobStore.write(translationsFile(), new JSONObject(translations).toString()); }
+    void clearTranslations() {
+        for (File file : List.of(translationsFile(),timedTranslationsFile(),outputFile())) new AtomicFile(file).delete();
+    }
     void clearResults() {
         // Call only after explicitly starting a new movie job, never after a failure.
-        for (File file : List.of(framesFile(), speechFile(), timedSpeechFile(), translationsFile(), timedTranslationsFile(), outputFile())) {
+        for (File file : List.of(captionsFile(), framesFile(), speechFile(), timedSpeechFile(), translationsFile(), timedTranslationsFile(), outputFile())) {
             new AtomicFile(file).delete();
         }
     }

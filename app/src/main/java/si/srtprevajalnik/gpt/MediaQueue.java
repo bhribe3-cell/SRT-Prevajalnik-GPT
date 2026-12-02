@@ -11,6 +11,7 @@ import java.util.*;
 final class MediaQueue {
     static final class Item {
         final String id, name, uri;
+        String source = "auto", target = "sl";
         String status = "Čaka", error = "", pendingOutput = "";
         Item(String id, String name, String uri) {
             this.id = UUID.fromString(id).toString(); this.name = name; this.uri = uri;
@@ -38,6 +39,8 @@ final class MediaQueue {
         for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.getJSONObject(i);
             Item item = new Item(j.getString("id"), j.getString("name"), j.getString("uri"));
+            item.source = TargetLanguage.sourceCode(j.optString("source","auto"));
+            item.target = TargetLanguage.fromCode(j.optString("target","sl")).code;
             item.status = j.getString("status"); item.error = j.optString("error"); item.pendingOutput = j.optString("pending");
             q.items.add(item);
         }
@@ -46,7 +49,7 @@ final class MediaQueue {
     void save() throws Exception {
         JSONArray array = new JSONArray();
         for (Item i : items) array.put(new JSONObject().put("id", i.id).put("name", i.name).put("uri", i.uri)
-            .put("status", i.status).put("error", i.error).put("pending", i.pendingOutput));
+            .put("source",i.source).put("target",i.target).put("status", i.status).put("error", i.error).put("pending", i.pendingOutput));
         synchronized (MediaQueue.class) {
             JobStore.write(new File(root, "queue.json"), new JSONObject().put("folder", folder).put("format", format)
                 .put("bitrate", bitrate).put("items", array).toString());

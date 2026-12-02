@@ -24,6 +24,9 @@ final class VideoFrameReader implements AutoCloseable {
     private boolean closed;
     final long durationMs, sizeBytes;
     VideoFrameReader(Context context, Uri uri) throws IOException {
+        this(context,uri,true);
+    }
+    VideoFrameReader(Context context, Uri uri, boolean requireVideo) throws IOException {
         this.context = context.getApplicationContext(); this.uri = uri;
         long size = -1;
         try (Cursor cursor = context.getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
@@ -35,7 +38,7 @@ final class VideoFrameReader implements AutoCloseable {
             String duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             durationMs = Long.parseLong(duration == null ? "" : duration);
             if (durationMs <= 0) throw new IOException("Ni mogoče določiti trajanja filma.");
-            if (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == null)
+            if (requireVideo && retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == null)
                 throw new IOException("Izbrana datoteka nima video posnetka.");
             try { width = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
                   height = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)); }

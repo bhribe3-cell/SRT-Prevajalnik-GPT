@@ -20,7 +20,7 @@ public final class CaptionEditorActivity extends MediaScreen {
         super.onCreate(state);
         LinearLayout outer = column(); insets(outer); setContentView(outer);
         LinearLayout content = column(); outer.addView(content, -1, -1);
-        content.setBackgroundColor(Color.rgb(244,247,245)); content.setPadding(dp(16),dp(10),dp(16),dp(8));
+        content.setBackgroundColor(getColor(R.color.canvas)); content.setPadding(dp(16),dp(10),dp(16),dp(8));
         try {
             var queue = MediaQueue.load(this, false);
             var item = queue.byId(getIntent().getStringExtra("id")); result = queue.subtitles(item);
@@ -50,7 +50,7 @@ public final class CaptionEditorActivity extends MediaScreen {
         LinearLayout fields = column(); fields.setPadding(dp(20),0,dp(20),0);
         text(fields, "Začetek in konec", 14, true);
         timing = new EditText(this); timing.setSingleLine(true); timing.setText(draftTiming == null ? parts[0] : draftTiming); fields.addView(timing);
-        text(fields, "Slovensko besedilo", 14, true);
+        text(fields, "Besedilo podnapisa", 14, true);
         dialogue = new EditText(this); dialogue.setMinLines(2); dialogue.setText(draftDialogue == null ? parts[1] : draftDialogue); fields.addView(dialogue);
         ScrollView scroll = new ScrollView(this); scroll.addView(fields);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Podnapis " + (index + 1)).setView(scroll)

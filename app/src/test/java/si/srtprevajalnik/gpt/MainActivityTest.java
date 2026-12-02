@@ -26,8 +26,8 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = 35)
 public class MainActivityTest {
     @Test public void importedSelectionRetainsItsTargetEvenIfSpinnerChanges() throws Exception {
-        Field target = MainActivity.class.getDeclaredField("targetLanguage"); target.setAccessible(true);
-        android.widget.Spinner spinner = (android.widget.Spinner) target.get(activity);
+        Field target = MainActivity.class.getDeclaredField("languages"); target.setAccessible(true);
+        android.widget.Spinner spinner = ((LanguageFields) target.get(activity)).target;
         spinner.setSelection(TargetLanguage.CROATIAN.ordinal());
         activity.onActivityResult(100, Activity.RESULT_OK, files(1, SrtDocumentTest.SOURCE)); awaitIo();
         spinner.setSelection(TargetLanguage.GERMAN.ordinal());

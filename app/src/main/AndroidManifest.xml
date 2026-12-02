@@ -7,12 +7,13 @@
     <application android:theme="@style/AppTheme" android:label="SRT Prevajalnik GPT"
         android:icon="@drawable/ic_app" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".HomeActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".TranslationService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".VideoProcessingService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".MediaActivity" android:exported="false" />

@@ -257,7 +257,7 @@ public class MediaConversionDeviceTest {
                 MediaExtractor probe = new MediaExtractor();
                 try {
                     probe.setDataSource(output.getPath()); assertEquals(1,probe.getTrackCount());
-                    assertEquals(format.equals("MP3") ? "audio/mpeg" : "audio/mp4a-latm", probe.getTrackFormat(0).getString(MediaFormat.KEY_MIME));
+                    assertEquals(format.equals("WAV") ? "audio/raw" : format.equals("MP3") ? "audio/mpeg" : "audio/mp4a-latm", probe.getTrackFormat(0).getString(MediaFormat.KEY_MIME));
                 } finally { probe.release(); }
             }
         } finally { MediaQueue.remove(folder); }

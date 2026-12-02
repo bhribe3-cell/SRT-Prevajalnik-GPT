@@ -62,7 +62,7 @@ final class MediaBatch {
         }
         try {
             String key = extract ? "" : KeyVault.load(context);
-            if (!extract && key.isEmpty()) throw new IOException("V zavihku SRT shrani OpenAI API-ključ.");
+            if (!extract && key.isEmpty()) throw new IOException("V modulu Prevod SRT podnapisov shrani OpenAI API-ključ.");
             if (!extract && q.subtitles(item).isFile()) return;
             if (extract || !pcm.exists()) {
                 if (audio == null) audio = new MediaAudio(context);
@@ -72,7 +72,7 @@ final class MediaBatch {
                 MediaDocuments.copy(context.getContentResolver().openInputStream(source), new FileOutputStream(input),
                     size, check, n -> update(item, "Berem datoteko", n * 12 / 100));
                 long duration = audio.duration(input, check);
-                long expected = duration * (extract ? q.bitrate : 256) / 8;
+                long expected = duration * (extract ? ("WAV".equals(q.format) ? 1536 : q.bitrate) : 256) / 8;
                 if (expected > work.getUsableSpace()) throw new IOException("Za pripravo zvoka ni dovolj prostega prostora na telefonu.");
                 int span = extract ? 76 : 18;
                 update(item, "Pretvarjam zvok", 12);
@@ -87,17 +87,17 @@ final class MediaBatch {
                 Files.move(output.toPath(), pcm.toPath(), StandardCopyOption.ATOMIC_MOVE);
             }
             update(item, "Prepisujem govor in petje", 30);
-            speech = new TimedSpeechTranscriber(key);
+            speech = new TimedSpeechTranscriber(key, item.source, null);
             var intervals = MediaCaptions.scan(pcm, work, part -> speech.transcribe(part, check::check), check,
                 n -> update(item, "Prepisujem govor in petje", 30 + n / 2));
             SrtDocument doc = SrtDocument.parse(VideoTimeline.toSrt(intervals));
             var store = new VideoJobStore(work);
             String model = context.getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
-            translator = new OpenAiTranslator(key, model, TargetLanguage.SLOVENIAN, null);
-            update(item, "Prevajam v slovenščino", 80);
+            translator = new OpenAiTranslator(key, model, item.source, TargetLanguage.fromCode(item.target), null);
+            update(item, "Pripravljam podnapise · " + TargetLanguage.fromCode(item.target).display, 80);
             String result = TranslationEngine.translate(doc, store.loadTranslations(doc), translator, check, lines -> {
                 store.saveTranslations(lines);
-                update(item, "Prevajam v slovenščino", 80 + 19 * lines.size() / doc.lines.size());
+                update(item, "Pripravljam podnapise · " + TargetLanguage.fromCode(item.target).display, 80 + 19 * lines.size() / doc.lines.size());
             });
             check.check(); JobStore.write(q.subtitles(item), result);
         } finally {
@@ -108,7 +108,7 @@ final class MediaBatch {
     private void saveAudio(MediaQueue q, MediaQueue.Item item, File output) throws Exception {
         // Android's document provider assigns .m4a to audio/mp4. Use the container MIME for the .mp4 filename.
         String mime = switch (q.format) {
-            case "MP3" -> "audio/mpeg";
+            case "WAV" -> "audio/wav"; case "MP3" -> "audio/mpeg";
             case "MP4" -> "video/mp4";
             default -> "audio/mp4";
         };

@@ -41,6 +41,27 @@ final class YoutubeMovie {
         return new File(new File(context.getFilesDir(), "youtube-media/" + videoId(link)), "film.mp4");
     }
 
+    static File sound(Context context, String link, OpenAiTranslator.Cancel cancel, IntConsumer progress) throws Exception {
+        File movie = file(context, link);
+        if (movie.isFile()) return movie;
+        File dir = movie.getParentFile();
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Mape za prenos ni mogoče ustvariti.");
+        File sound = new File(dir,"sound.m4a");
+        if (!sound.isFile()) {
+            var client = YoutubeDL.getInstance(); client.init(context); FFmpeg.getInstance().init(context); cancel.check();
+            var request = new YoutubeDLRequest(link(videoId(link))).addOption("--ignore-config").addOption("--no-playlist")
+                .addOption("--match-filter","!is_live").addOption("--max-filesize",String.valueOf(VideoTimeline.MAX_VIDEO_BYTES))
+                .addOption("--socket-timeout","30").addOption("--retries","3").addOption("-f","bestaudio[ext=m4a]/bestaudio/best")
+                .addOption("--extract-audio").addOption("--audio-format","m4a").addOption("-o",new File(dir,"sound.%(ext)s").getPath());
+            try {
+                client.execute(request,"youtube-movie",(percent,eta,line) -> { progress.accept(percent.intValue()); return Unit.INSTANCE; });
+            } catch (YoutubeDLException e) { cancel.check(); throw new IOException(downloadError(e.getMessage()),e); }
+        }
+        cancel.check();
+        if (!sound.isFile()) throw new IOException("Za ta video ni dostopne zvočne sledi.");
+        VideoTimeline.checkVideoSize(sound.length()); return sound;
+    }
+
     static void download(Context context, String link, OpenAiTranslator.Cancel cancel, IntConsumer progress) throws Exception {
         File movie = file(context, link);
         File directory = movie.getParentFile();
@@ -94,9 +115,9 @@ final class YoutubeMovie {
         if (lower.contains("no space left") || lower.contains("enospc"))
             return "Na telefonu je zmanjkalo prostora za prenos. Sprosti prostor in tapni Začni / nadaljuj.";
         if (lower.contains("private video") || lower.contains("members-only") || lower.contains("sign in") || lower.contains("login required"))
-            return "YouTube zahteva prijavo ali dovoljenje za ta videoposnetek. Če imaš film že na telefonu, ga izberi v zavihku Govor.";
+            return "YouTube zahteva prijavo ali dovoljenje za ta videoposnetek. Če imaš film že na telefonu, ga izberi v modulu Convert Video to SRT.";
         if (lower.contains("http error 403") || lower.contains("403 forbidden"))
-            return "Strežnik je zavrnil dostop do videa (HTTP 403). Če imaš film na telefonu, ga lahko obdelaš v zavihku Govor.";
+            return "Strežnik je zavrnil dostop do videa (HTTP 403). Če imaš film na telefonu, ga lahko obdelaš v modulu Convert Video to SRT.";
         if (lower.contains("requested format is not available"))
             return "YouTube ni ponudil združljive kombinacije slike in zvoka za ta videoposnetek.";
         if (lower.contains("video unavailable") || lower.contains("video is unavailable"))

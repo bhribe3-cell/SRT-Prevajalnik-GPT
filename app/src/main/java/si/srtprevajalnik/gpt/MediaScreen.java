@@ -21,21 +21,17 @@ abstract class MediaScreen extends Activity {
         });
     }
     TextView text(LinearLayout parent, String value, int size, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(Color.rgb(26,45,37));
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(getColor(R.color.ink));
         if (bold) t.setTypeface(null, Typeface.BOLD);
         t.setPadding(0, dp(6), 0, dp(4)); parent.addView(t); return t;
     }
     Button button(LinearLayout parent, String value, Runnable action) {
-        Button b = new Button(this); b.setText(value); b.setAllCaps(false); b.setMinHeight(dp(48));
-        b.setOnClickListener(v -> action.run()); parent.addView(b); return b;
-    }
-    void tab(LinearLayout parent, String value, Runnable action) {
-        Button b = button(parent, value, action); b.setPadding(dp(2),0,dp(2),0);
-        b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        Button b = new Button(this); b.setText(value); b.setAllCaps(false); b.setMinHeight(dp(56));
+        b.setOnClickListener(v -> action.run()); var lp = new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin = dp(6); parent.addView(b,lp); return b;
     }
     Spinner spinner(LinearLayout parent, List<?> values, int index, String label) {
         text(parent, label, 15, true);
-        Spinner s = new Spinner(this); s.setContentDescription(label); s.setMinimumHeight(dp(48));
+        Spinner s = new Spinner(this); s.setContentDescription(label); s.setMinimumHeight(dp(56));
         var adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, values);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(adapter); s.setSelection(Math.max(0,index)); parent.addView(s); return s;

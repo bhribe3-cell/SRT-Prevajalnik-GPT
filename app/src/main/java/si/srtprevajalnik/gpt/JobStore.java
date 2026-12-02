@@ -11,7 +11,7 @@ final class JobStore {
     static final int MAX_FILES = 25;
     static final class Job {
         String id, name, status = "Čaka", error = "";
-        String targetLanguage = "sl";
+        String sourceLanguage = "auto", targetLanguage = "sl";
         int done, total;
         Job(String id, String name) { this.id = id; this.name = name; }
         String outputName() { return name.replaceFirst("(?i)\\.srt$", "") + "." + TargetLanguage.fromCode(targetLanguage).code + ".srt"; }
@@ -28,6 +28,7 @@ final class JobStore {
             JSONObject object = array.getJSONObject(i); Job job = new Job(object.getString("id"), object.getString("name"));
             job.status = object.getString("status"); job.error = object.optString("error");
             job.targetLanguage = object.optString("targetLanguage", "sl");
+            job.sourceLanguage = TargetLanguage.sourceCode(object.optString("sourceLanguage","auto"));
             TargetLanguage.fromCode(job.targetLanguage);
             job.done = object.optInt("done"); job.total = object.optInt("total"); jobs.add(job);
         }
@@ -36,7 +37,7 @@ final class JobStore {
     synchronized void save(List<Job> jobs) throws Exception {
         JSONArray array = new JSONArray();
         for (Job job : jobs) array.put(new JSONObject().put("id", job.id).put("name", job.name).put("status", job.status)
-            .put("error", job.error).put("done", job.done).put("total", job.total).put("targetLanguage", job.targetLanguage));
+            .put("error", job.error).put("done", job.done).put("total", job.total).put("sourceLanguage", job.sourceLanguage).put("targetLanguage", job.targetLanguage));
         write(new File(directory, "index.json"), array.toString());
     }
     static void write(File file, String value) throws IOException {

@@ -11,6 +11,11 @@ final class TimedSpeechTranscriber {
     private final OpenAiSpeechTranscriber transport;
     TimedSpeechTranscriber(String key) { this(key, null); }
     TimedSpeechTranscriber(String key, OpenAiSpeechTranscriber.Exchange exchange) { transport = new OpenAiSpeechTranscriber(key, exchange); }
+    private String source = "auto";
+    TimedSpeechTranscriber(String key, String source, OpenAiSpeechTranscriber.Exchange exchange) {
+        this(key, exchange);
+        this.source = TargetLanguage.sourceCode(source);
+    }
     void cancel() { transport.cancel(); }
     List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
         return transcribe(audio, cancel, 1);
@@ -49,6 +54,7 @@ final class TimedSpeechTranscriber {
         String boundary = "srt-" + UUID.randomUUID();
         String fields = field(boundary, "model", useWhisper ? "whisper-1" : "gpt-4o-transcribe-diarize")
             + field(boundary, "response_format", useWhisper ? "verbose_json" : "diarized_json");
+        if (!"auto".equals(source)) fields += field(boundary, "language", source);
         if (useWhisper) fields += field(boundary, "timestamp_granularities[]", "segment");
         else if (audio.endMs() - audio.startMs() > 30_000) fields += field(boundary, "chunking_strategy", "auto");
         String header = fields + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n";

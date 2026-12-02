@@ -30,7 +30,7 @@ public final class MediaBurnActivity extends MediaScreen {
         prefs = MediaBurn.settings(this);
         startAfterFolder = state != null && state.getBoolean("afterFolder");
         ScrollView scroll = new ScrollView(this); insets(scroll);
-        LinearLayout root=column(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); root.setBackgroundColor(Color.rgb(244,247,245));
+        LinearLayout root=column(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); root.setBackgroundColor(getColor(R.color.canvas));
         scroll.addView(root); setContentView(scroll);
         button(root,"‹ Video in zvok",this::finish);
         text(root,"Zapeči podnapise v film",23,true);
@@ -111,7 +111,7 @@ public final class MediaBurnActivity extends MediaScreen {
             List<Saved> choices=new ArrayList<>();
             var media=MediaQueue.load(this,false);
             for (var item:media.items) if (item.complete() && media.subtitles(item).isFile())
-                choices.add(new Saved("Video in zvok · "+item.name,media.subtitles(item),item.id));
+                choices.add(new Saved("Video in zvok · "+item.name+" · "+item.target,media.subtitles(item),item.id));
             for (var mode:List.of(MovieMode.SPEECH,MovieMode.YOUTUBE)) {
                 var store=new VideoJobStore(this,mode); var job=store.load();
                 if (job!=null && store.outputFile().length()>0)
@@ -119,12 +119,12 @@ public final class MediaBurnActivity extends MediaScreen {
                         + ("Končano".equals(job.status) ? "" : " (delni)"),store.outputFile(),""));
             }
             var subtitles=new JobStore(this);
-            for (var job:subtitles.load()) if ("sl".equals(job.targetLanguage) && subtitles.output(job).length()>0)
+            for (var job:subtitles.load()) if (subtitles.output(job).length()>0)
                 choices.add(new Saved("SRT · "+job.outputName(),subtitles.output(job),""));
-            if (choices.isEmpty()) throw new IOException("V aplikaciji še ni shranjenih slovenskih podnapisov. Izberi datoteko SRT.");
+            if (choices.isEmpty()) throw new IOException("V aplikaciji še ni shranjenih podnapisov. Izberi datoteko SRT.");
             handler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                new AlertDialog.Builder(this).setTitle("Izberi slovenske podnapise")
+                new AlertDialog.Builder(this).setTitle("Izberi podnapise")
                     .setItems(choices.stream().map(Saved::label).toArray(String[]::new),
                         (d,i) -> work(() -> selectSaved(choices.get(i)))).setNegativeButton("Prekliči",null).show();
             });

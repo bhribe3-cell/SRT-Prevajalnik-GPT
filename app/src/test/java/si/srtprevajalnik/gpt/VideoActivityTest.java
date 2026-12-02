@@ -35,16 +35,18 @@ public class VideoActivityTest {
         }
         return null;
     }
-    @Test public void speechTabOpensTheNewMediaTab() {
+    @Test public void speechScreenReturnsHome() {
         View root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Govor iz filma"));
-        findText(root, "Video in zvok").performClick();
-        assertEquals(MediaActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
+        assertNotNull(findText(root, HomeActivity.MOVIE));
+        findText(root, "‹ Domov").performClick();
+        assertEquals(HomeActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
     }
     @Test public void youtubeTabSurvivesRotationAndKeepsLocalSpeechJobSeparate() throws Exception {
         VideoJobStore local = new VideoJobStore(activity, MovieMode.SPEECH);
         local.save(new VideoJobStore.Job("content://film", "local.mkv", "sl", 10000, 20_000_000_000L));
-        findText(activity.getWindow().getDecorView(), "YouTube").performClick();
+        controller.pause().stop().destroy();
+        var intent = MovieMode.YOUTUBE.put(new Intent(RuntimeEnvironment.getApplication(),VideoActivity.class));
+        controller = Robolectric.buildActivity(VideoActivity.class,intent).setup(); activity = controller.get();
         View root = activity.getWindow().getDecorView();
         assertTrue(containsText(root, "Čakam na povezavo"));
         VideoJobStore youtube = new VideoJobStore(activity, MovieMode.YOUTUBE);
@@ -55,7 +57,8 @@ public class VideoActivityTest {
         assertNotNull(findText(root, "Prenesi in prevedi"));
         assertTrue(containsText(root, job.sourceLink));
         assertTrue(findText(root, "Začni / nadaljuj").isEnabled());
-        assertFalse(findText(root, "Shrani preneseni film MP4").isEnabled());
+        assertTrue(findText(root, "Shrani preneseni film MP4").isEnabled());
+        assertTrue(findText(root, "Shrani zvok M4A").isEnabled());
         assertEquals("local.mkv", local.load().name);
     }
     @Test public void selectingVideoUsesPersistableAndroidDocumentPicker() {
@@ -84,7 +87,7 @@ public class VideoActivityTest {
             shadowOf(android.os.Looper.getMainLooper()).idle();
             var root = activity.getWindow().getDecorView();
             assertTrue(containsText(root, job.retrySummary));
-            View export = findText(root, "Shrani delne slovenske podnapise SRT");
+            View export = findText(root, "Shrani delne podnapise SRT");
             assertTrue(export.isEnabled());
             export.performClick();
             var picker = shadowOf(activity).getNextStartedActivityForResult();
@@ -114,7 +117,7 @@ public class VideoActivityTest {
         try {
             controller.pause().resume(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
             View root = activity.getWindow().getDecorView();
-            assertTrue(containsText(root, "Drug zavihek trenutno obdeluje film"));
+            assertTrue(containsText(root, "Drug modul trenutno obdeluje film"));
             assertFalse(findText(root, "Začni / nadaljuj").isEnabled());
         } finally { VideoProcessingService.RUNNING.set(false); VideoProcessingService.activeMode = null; }
     }

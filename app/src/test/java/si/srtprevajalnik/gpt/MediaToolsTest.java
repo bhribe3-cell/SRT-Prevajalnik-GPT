@@ -163,7 +163,7 @@ public class MediaToolsTest {
             assertEquals(Intent.ACTION_OPEN_DOCUMENT,intent.getAction());
             assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false));
             assertTrue((intent.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
-            find(root,"Slovenski podnapisi iz zvoka ali filma").performClick();
+            find(root,"Podnapisi iz zvoka ali filma").performClick();
             assertNotNull(find(a.getWindow().getDecorView(),"Shrani dokončane podnapise"));
             c.recreate();
             assertNotNull(find(c.get().getWindow().getDecorView(),"Izberi zvok ali filme"));

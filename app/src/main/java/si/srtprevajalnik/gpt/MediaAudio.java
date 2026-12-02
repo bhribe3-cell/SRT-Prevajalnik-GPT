@@ -9,7 +9,7 @@ import java.util.function.IntConsumer;
 
 /** Runs the packaged Android binaries with argument arrays and bounded diagnostic output. */
 final class MediaAudio {
-    static final List<String> FORMATS = List.of("MP3", "M4A", "MP4");
+    static final List<String> FORMATS = List.of("MP3", "M4A", "MP4", "WAV");
     static final List<Integer> RATES = List.of(128, 192, 256, 320);
     private final File binaries;
     private final String libraries;
@@ -31,6 +31,8 @@ final class MediaAudio {
             "-progress", "pipe:1", "-nostats", "-protocol_whitelist", "file", "-i", source.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1"));
         if ("PCM".equals(format)) {
             args.addAll(List.of("-af", "aresample=16000:async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "s16le"));
+        } else if ("WAV".equals(format)) {
+            args.addAll(List.of("-ac","2","-ar","48000","-c:a","pcm_s16le","-rf64","auto","-f","wav"));
         } else {
             if (!FORMATS.contains(format) || !RATES.contains(kbps)) throw new IllegalArgumentException("Neveljavna oblika ali bitna hitrost.");
             boolean mp3 = format.equals("MP3");
