@@ -131,15 +131,29 @@ public class MediaConversionDeviceTest {
         try {
             var input=copy(inst.getContext(),dir,"burn-sync.mp4");
             MediaBurn.installFont(c,dir);
-            var ffmpeg=new MediaAudio(c); int previous=360;
+            var ffmpeg=new MediaAudio(c); int previous=0;
             for(var size:SubtitleStyle.values()) {
                 JobStore.write(new File(dir,"captions.ass"),size.ass("1\n00:00:00,400 --> 00:00:01,100\nč š ž\n"));
                 File output=new File(dir,size.name()+".mp4");
                 MediaBurn.render(ffmpeg,dir,input,null,output,()->{},n->{});
                 var retriever=new android.media.MediaMetadataRetriever();
                 try {
-                    retriever.setDataSource(output.getPath());int top=glyphTops(retriever,700_000,true)[0];
-                    assertTrue(size+" top="+top+" previous="+previous,top<previous);previous=top;
+                    retriever.setDataSource(output.getPath());
+                    var frame=retriever.getFrameAtTime(700_000,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+                    assertNotNull(frame);
+                    try {
+                        int height=frame.getHeight(), width=frame.getWidth();
+                        int[] row=new int[width]; int top=height, bottom=-1;
+                        for(int y=height/2;y<height;y++) {
+                            frame.getPixels(row,0,width,0,y,width,1);
+                            for(int pixel:row) if(android.graphics.Color.red(pixel)>215) {
+                                top=Math.min(y,top);bottom=y;break;
+                            }
+                        }
+                        int glyphHeight=bottom-top+1;
+                        assertTrue(size+" height="+glyphHeight+" previous="+previous,glyphHeight>previous);
+                        previous=glyphHeight;
+                    } finally {frame.recycle();}
                 } finally {retriever.release();}
             }
         } finally {MediaQueue.remove(dir);}
