@@ -70,6 +70,34 @@ public class HomeNavigationDeviceTest {
         return false;
     }
 
+    @Test public void newActivityUsesSavedInterfaceLanguageAndLeavesJobLanguagesAlone() throws Exception {
+        Context c=inst.getTargetContext();
+        var manager=c.getSystemService(android.app.LocaleManager.class);
+        var original=manager.getApplicationLocales();
+        var prefs=c.getSharedPreferences("language-voice",0);
+        String savedSource=prefs.getString("source","auto"), savedTarget=prefs.getString("target","sl");
+        try {
+            for(String code:new String[]{"es","de"}) {
+                manager.setApplicationLocales(android.os.LocaleList.forLanguageTags(code));
+                String title=code.equals("es")?"Idioma de la aplicación":"App-Sprache";
+                long deadline=android.os.SystemClock.elapsedRealtime()+8000;
+                while(!Ui.t("Jezik aplikacije").equals(title) && android.os.SystemClock.elapsedRealtime()<deadline)
+                    Thread.sleep(100);
+                var home=launch();
+                try {
+                    assertEquals(code,manager.getApplicationLocales().get(0).getLanguage());
+                    assertNotNull(find(home.getWindow().getDecorView(),title));
+                    assertNotNull(find(home.getWindow().getDecorView(),Ui.t(HomeActivity.VOICE)));
+                    assertEquals(savedSource,prefs.getString("source","auto"));
+                    assertEquals(savedTarget,prefs.getString("target","sl"));
+                } finally {inst.runOnMainSync(home::finish);}
+            }
+        } finally {
+            manager.setApplicationLocales(original); Ui.load(c,original.isEmpty()?"sl":original.get(0).getLanguage());
+            inst.waitForIdleSync();
+        }
+    }
+
     @Test public void themeSwitchChangesTheApplicationPalette() throws Exception {
         var home=launch(); Context app=inst.getTargetContext();
         int expected = (home.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
