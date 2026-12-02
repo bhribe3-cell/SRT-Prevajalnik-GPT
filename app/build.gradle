@@ -7,8 +7,8 @@ android {
         applicationId 'si.srtprevajalnik.gpt'
         minSdk 33
         targetSdk 35
-        versionCode 9
-        versionName '1.2.0'
+        versionCode 21
+        versionName '1.6.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     compileOptions {
@@ -29,6 +29,13 @@ android {
         release {
             if (System.getenv('SRT_KEYSTORE')) signingConfig signingConfigs.release
             minifyEnabled false
+        }
+        preizkus {
+            initWith release
+            applicationIdSuffix '.preizkus'
+            signingConfig signingConfigs.debug
+            ndk { abiFilters 'arm64-v8a' }
+            matchingFallbacks = ['release']
         }
     }
     packaging {

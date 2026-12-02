@@ -69,7 +69,7 @@ final class VideoTimeline {
             throw new IllegalArgumentException("Besedilo vsebuje neveljaven prelom.");
         return value;
     }
-    private static String timestamp(long milliseconds) {
+    static String timestamp(long milliseconds) {
         long hours = milliseconds / 3_600_000;
         long minutes = milliseconds / 60_000 % 60, seconds = milliseconds / 1_000 % 60, millis = milliseconds % 1_000;
         return String.format(Locale.ROOT, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis);

@@ -2,30 +2,33 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.1.3](downloads/SRT-Prevajalnik-GPT-1.1.3.apk?raw=true)** · [Kontrolne vsote SHA-256](downloads/SHA256SUMS.txt)
+**[Prenesi podpisani APK 1.6.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.6.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.6.0-preizkus-arm64.apk)**
 
-Različica 1.1.3 skuša obnoviti dekoder, ko se posamezna sličica filma ne prebere, in najprej znova zahteva isto časovno točko. Če to ne uspe, lahko uporabi sličico največ 0,1 sekunde prej ali pozneje. To lahko vpliva na zelo kratke podnapise; pred izvozom avtomatsko ne zagotavlja popolnosti. Če vseh poskusov ni mogoče izvesti, se delo ustavi in potrjene sličice ostanejo shranjene. Film nadaljuješ z **Začni / nadaljuj**, brez ponovnega izbiranja.
+Na začetnem zaslonu izberi enega od petih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
-Različica 1.1.2 upošteva dejanski izhod zvočnega dekoderja pri večkanalnih posnetkih, tudi če se število kanalov ali PCM oblika razlikuje od izvorne sledi. Pri 4K filmu poskuša pridobiti zmanjšano sličico že pri dekodiranju. Če branje sličice ali zahteva OpenAI predolgo obstane, prikaže napako; potrjeni napredek ostane in delo je mogoče nadaljevati. Film in uporabniški ključ niso vključeni v preizkusne datoteke.
+- **Prevod SRT podnapisov** sprejme do 25 datotek. Lahko jih izbereš hkrati ali postopoma dodajaš po eno. Dokončano datoteko shrani posamično, vse skupaj v mapo ali v ZIP.
+- **Convert Video to Audio & Audio to SRT** lokalno pretvori prvo zvočno sled v MP3, M4A, zvočni MP4 ali WAV. Iz zvoka ali videa lahko izdelaš podnapise, urediš besedilo in čase ter izvoziš SRT, VTT ali TXT. **Zapeči podnapise v film** lokalno izdela nov MP4.
+- **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 20 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
+- **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
 
-Posodobitev namesti čez prejšnjo različico, brez odstranitve aplikacije. Ohrani shranjeni ključ, izbor SRT in že potrjene prevode. V izvorni različici 1.2.0 so na voljo štirje zavihki:
+- **Video v zvok (samo govor)** sprejme film ali zvočno datoteko. Na telefonu poudari dialog, z nevronskim filtrom zmanjša šum in s primerjavo ponavljajočih se zvočnih vzorcev oslabi glasbeno spremljavo. Kakovost ločevanja je odvisna od posnetka, zlasti kadar se glas in glasba prekrivata. Izvirni govor lahko izvoziš brez ključa API. Za prepis aplikacija uporabi izvirno sled, da filtriranje tišjih glasov ne vpliva na prepoznavo. Prevedeni govor lahko poslušaš in izvoziš kot MP3, M4A, WAV ali kot nov sinhroniziran MP4. Izbereš lahko umetni glas in hitrost. Časovno usklajeni način ohrani začetek vsakega dialoga ter daljšo repliko pospeši, da se konča pravočasno.
 
-- **SRT:** izbira do 25 datotek in prevod v slovenščino, angleščino, hrvaščino, srbščino ali nemščino. Stare čakalne vrste še naprej uporabljajo slovenščino.
-- **Slika:** aplikacija bere podnapise, zapečene v sliko izbranega filma do 20 GB, in jih prevede v izbrani jezik. Pregleda eno sličico na pol sekunde, zato lahko kratke podnapise zgreši; časovne oznake so približne.
-- **Govor:** aplikacija prepiše zvok iz filma do 20 GB in izdela slovenski SRT. Prepoznavanje vrne časovne oznake govornih odsekov, s prekrivanjem zvoka ob mejah zaradi konteksta; čas in prepis sta še vedno lahko netočna. Uporabi prvi zvočni posnetek.
+V vseh modulih za podnapise lahko izbereš med štirimi velikostmi. Sprememba je vidna v predogledu in se shrani za naslednje opravilo. Izvoz ASS zapiše velikost in slog. Pri izvozu SRT velikost določi predvajalnik. Možnost **Zapeči podnapise v film** shrani novo datoteko MP4 z izbrano velikostjo.
 
-- **YouTube (1.2.0):** prilepi povezavo do posameznega videoposnetka in tapni **Prenesi in prevedi**. Aplikacija v zasebno mapo telefona prenese film MP4, po odsekih izloči zvok ter samodejno izdela slovenske podnapise. Film in SRT lahko shraniš v izbrano mapo. Za prenos in začasne sledi potrebuješ dovolj prostora. Napredek tega zavihka se hrani ločeno. Razpoložljivost je odvisna od dostopnosti videoposnetka na YouTubu. Prenosi v živo niso podprti.
+Na začetnem zaslonu ali v nastavitvah modula SRT tapni **Jezik aplikacije**. Android shrani izbiro za naslednji zagon. Vmesnik podpira slovenščino, angleščino, nemščino, francoščino, bosanščino, španščino in italijanščino. Jezik vira in prevoda izbereš posebej za vsako opravilo.
+
+V vseh petih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
 
 Različica 1.2.0 za prenos uporablja Androidovo knjižnico youtubedl-android 0.18.1 in uradni [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23). Datoteka `app/src/main/res/raw/ytdlp` je izdani program `yt-dlp` s SHA-256 `e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256`.
 
-Naenkrat se izvaja eno opravilo: če je dejaven drug zavihek, počakaj ali tam tapni **Ustavi**. Pri filmskih zavihkih preveri rezultat in časovno usklajenost. Podprti so formati, ki jih telefon zna prebrati in dekodirati. Dolgi filmi zahtevajo veliko zahtev API-ja in lahko povzročijo znatne stroške; aplikacija pred začetkom prikaže število zahtev. Začasni napredek se shrani in ga je mogoče nadaljevati, vendar zadnja nedokončana zahteva lahko nastane ponovno. Med delom izvorne datoteke ne spreminjaj. Film ostane na telefonu, izbrane sličice oziroma zvočni odseki pa se pošljejo OpenAI. Nov prepis govora uporablja model `gpt-4o-transcribe-diarize`, ki mora biti dostopen tvojemu računu API. Prej začeto govorno opravilo nadaljuje po starem postopku z modelom `gpt-transcribe`.
+Naenkrat se izvaja eno opravilo: če je dejaven drug modul, počakaj ali tam tapni **Ustavi**. Pri filmskih zavihkih preveri rezultat in časovno usklajenost. Podprti so formati, ki jih telefon zna prebrati in dekodirati. Dolgi filmi zahtevajo veliko zahtev API-ja in lahko povzročijo znatne stroške; modul Convert Video to SRT prikaže število zvočnih odsekov. Začasni napredek se shrani in ga je mogoče nadaljevati, vendar zadnja nedokončana zahteva lahko nastane ponovno. Med delom izvorne datoteke ne spreminjaj. Film ostane na telefonu, zvočni odseki pa se pošljejo OpenAI. Nov prepis govora uporablja model `gpt-4o-transcribe-diarize`, ki mora biti dostopen tvojemu računu API. Prej začeto govorno opravilo nadaljuje po starem postopku z modelom `gpt-transcribe`.
 
 ## Uporaba
 
 1. Namesti podpisani APK na telefon. Ob namestitvi po potrebi dovoli nameščanje aplikacij za brskalnik oziroma upravitelja datotek, s katerim si odprl APK.
 2. V aplikacijo vnesi svoj **OpenAI API-ključ** in tapni **Shrani ključ**. Ključ pridobiš na https://platform.openai.com/api-keys. API potrebuje svoje dobroimetje; naročnina ChatGPT ne vključuje porabe API-ja. Ključa ne objavljaj na GitHubu ali v pogovoru.
 3. Izberi model: privzeti `gpt-4.1-mini` ali `gpt-4.1`.
-4. V zavihku **SRT** izberi ciljni jezik in tapni **Izberi SRT datoteke (do 25)**. V Androidovem izbirniku pridrži prvo datoteko in označi druge. Izbor nad 25 je zavrnjen v celoti; obstoječi izbor ostane ohranjen.
+4. V modulu **Prevod SRT podnapisov** izberi izvorni in ciljni jezik in tapni **Izberi SRT datoteke (do 25)**. V Androidovem izbirniku pridrži prvo datoteko in označi druge. Izbor nad 25 je zavrnjen v celoti; obstoječi izbor ostane ohranjen.
 5. Začni prevajanje. Aplikacija pokaže napredek po datotekah in vrsticah. Omogoči obvestila za prikaz napredka tudi zunaj aplikacije. Internet mora ostati na voljo.
 6. Po potrebi tapni **Ustavi prevajanje**, nato **Nadaljuj / ponovi**. Že potrjeni paketi so shranjeni na telefonu. Zadnja nedokončana zahteva se lahko ponovi in povzroči dodatno porabo API-ja.
 7. Tapni gumb za shranjevanje SRT v mapo in izberi izhodno mapo ali **Shrani vse prevedene kot ZIP** ter izberi ime in mesto shranjevanja. Izvoz vsebuje samo v celoti zaključene in preverjene prevode. Če so nekatere datoteke neuspešne, jih lahko ponovno obdelaš.
@@ -43,7 +46,7 @@ Naenkrat se izvaja eno opravilo: če je dejaven drug zavihek, počakaj ali tam t
 
 ## Ključ in podatki
 
-Aplikacija se poveže neposredno z OpenAI API; lasten strežnik ni potreben. Pri prevajanju pošilja dialoge in njihove interne ID-je, pri filmskih zavihkih pa tudi sličice oziroma zvočne odseke. API-ključ je šifriran z AES-GCM in Android Keystore. Ni v APK-ju, dnevnikih, izvornem repozitoriju ali varnostni kopiji aplikacije. Odstraniš ga z **Pozabi ključ**. Varnostno kopiranje aplikacije je izključeno.
+Aplikacija se poveže neposredno z OpenAI API; lasten strežnik ni potreben. Pri prevajanju pošilja dialoge in njihove interne ID-je, pri filmskih zavihkih pa tudi zvočne odseke. API-ključ je šifriran z AES-GCM in Android Keystore. Ni v APK-ju, dnevnikih, izvornem repozitoriju ali varnostni kopiji aplikacije. Odstraniš ga z **Pozabi ključ**. Varnostno kopiranje aplikacije je izključeno.
 
 Izbrane datoteke SRT se kopirajo v zasebni prostor aplikacije; filmi ostanejo na svojem mestu in aplikacija hrani dovoljenje za njihov dostop. Potrjeni prevodi in napredek ostanejo do novega izbora oziroma odstranitve aplikacije. Nov izbor zamenja staro čakalno vrsto po potrditvi. Izvožene datoteke ostanejo v izbrani mapi. Izvorni SRT-ji se ne spreminjajo. Android lahko dolgo delo prekine; aplikacija ga nadaljuje na zahtevo. Pri Androidu 15 in novejšem velja sistemska časovna omejitev storitve `dataSync`.
 

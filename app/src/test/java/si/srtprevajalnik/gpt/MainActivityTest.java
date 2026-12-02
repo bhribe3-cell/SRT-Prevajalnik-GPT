@@ -25,9 +25,26 @@ import static org.robolectric.Shadows.shadowOf;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class MainActivityTest {
+    @Test public void appendingOneSrtRetainsConfirmedWorkAndItsIndividualExport() throws Exception {
+        activity.onActivityResult(100,Activity.RESULT_OK,files(1,SrtDocumentTest.SOURCE)); awaitIo();
+        JobStore store=new JobStore(activity);
+        var jobs=store.load(); var first=jobs.get(0);
+        String rendered="7\n00:00:02,000 --> 00:00:04,000\nČrke č, š in ž.\n\n";
+        JobStore.write(store.output(first),rendered); first.status="Končano"; store.save(jobs);
+        activity.onActivityResult(104,Activity.RESULT_OK,files(1,SrtDocumentTest.SOURCE)); awaitIo();
+        assertEquals(2,store.load().size()); assertEquals(first.id,store.load().get(0).id);
+        var row=new ArrayList<android.view.View>();
+        activity.getWindow().getDecorView().findViewsWithText(row,"Shrani "+first.outputName(),android.view.View.FIND_VIEWS_WITH_TEXT);
+        assertFalse(row.isEmpty()); row.get(0).performClick();
+        var picker=shadowOf(activity).getNextStartedActivityForResult();
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT,picker.intent.getAction());
+        File output=new File(activity.getCacheDir(),"saved-one.srt");
+        activity.onActivityResult(picker.requestCode,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(output))); awaitIo();
+        assertEquals(rendered,JobStore.read(new FileInputStream(output)));
+    }
     @Test public void importedSelectionRetainsItsTargetEvenIfSpinnerChanges() throws Exception {
-        Field target = MainActivity.class.getDeclaredField("targetLanguage"); target.setAccessible(true);
-        android.widget.Spinner spinner = (android.widget.Spinner) target.get(activity);
+        Field target = MainActivity.class.getDeclaredField("languages"); target.setAccessible(true);
+        android.widget.Spinner spinner = ((LanguageFields) target.get(activity)).target;
         spinner.setSelection(TargetLanguage.CROATIAN.ordinal());
         activity.onActivityResult(100, Activity.RESULT_OK, files(1, SrtDocumentTest.SOURCE)); awaitIo();
         spinner.setSelection(TargetLanguage.GERMAN.ordinal());

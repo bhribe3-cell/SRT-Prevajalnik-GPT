@@ -7,6 +7,33 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.Assert.*;
 
 public class OpenAiSpeechTranscriberTest {
+    @Test public void persistentNetworkFailureIsBoundedAndReportedInSlovenian() {
+        var calls = new AtomicInteger();
+        var api = new OpenAiSpeechTranscriber("fake", body -> {
+            calls.incrementAndGet();
+            throw new IOException("Software caused connection abort");
+        });
+        var audio = new SpeechTranscriptionEngine.Audio(0, 100, new PcmWindow(0, 100, 8000, 1).wav());
+        var error = assertThrows(IOException.class, () -> api.transcribe(audio, () -> {}));
+        assertEquals(3, calls.get());
+        assertTrue(error.getMessage().contains("Potrjeni odseki so shranjeni"));
+    }
+
+    @Test public void permanentFailureAndCancellationDoNotReplayTheUpload() {
+        var calls = new AtomicInteger();
+        var audio = new SpeechTranscriptionEngine.Audio(0, 100, new PcmWindow(0, 100, 8000, 1).wav());
+        var denied = new IOException("OpenAI API-ključ ni veljaven ali nima dovoljenja.");
+        var api = new OpenAiSpeechTranscriber("fake", body -> { calls.incrementAndGet(); throw denied; });
+        assertSame(denied, assertThrows(IOException.class, () -> api.transcribe(audio, () -> {})));
+        assertEquals(1, calls.get());
+        var cancelled = new TimedSpeechTranscriber("fake", body -> {
+            calls.incrementAndGet(); throw new java.net.SocketException("Socket closed");
+        });
+        assertThrows(InterruptedException.class, () -> cancelled.transcribe(audio, () -> {
+            if (calls.get() == 2) throw new InterruptedException();
+        }));
+        assertEquals(2, calls.get());
+    }
     @Test public void streamsWavWithCurrentTranscriptionModelAndRetainsFullSpeech() throws Exception {
         byte[] wav = new PcmWindow(0, 100, 8000, 1).wav();
         OpenAiSpeechTranscriber api = new OpenAiSpeechTranscriber("fake", body -> {

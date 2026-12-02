@@ -4,6 +4,7 @@ import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.UUID;
 import javax.net.ssl.HttpsURLConnection;
 
@@ -16,6 +17,7 @@ final class OpenAiSpeechTranscriber {
     interface Exchange { String complete(Multipart body) throws Exception; }
     interface Cancel { void check() throws InterruptedException; }
     private final String apiKey;
+    private static final int MAX_ATTEMPTS = 3;
     private final Exchange exchange;
     private volatile HttpsURLConnection active;
     OpenAiSpeechTranscriber(String apiKey) { this(apiKey, null); }
@@ -34,16 +36,58 @@ final class OpenAiSpeechTranscriber {
             + "Content-Type: audio/wav\r\n\r\n";
         Multipart multipart = new Multipart("multipart/form-data; boundary=" + boundary,
             prefix.getBytes(StandardCharsets.US_ASCII), wave, ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII));
-        cancel.check(); String response = exchange == null ? request(multipart) : exchange.complete(multipart); cancel.check();
+        String response = request(multipart, cancel);
         JSONObject json = new JSONObject(response); Object text = json.opt("text");
         if (!(text instanceof String)) throw new IOException("OpenAI ni vrnil prepisa zvočnega odseka.");
         String result = VideoTimeline.normalizeText((String)text);
         if (result.length() > 20_000) throw new IOException("Prepis zvočnega odseka je predolg.");
         return result;
     }
-    String request(Multipart multipart) throws Exception {
+    static final class UploadBudget {
+        final int limit;
+        int sent;
+        UploadBudget(int limit) { this.limit = limit; }
+    }
+
+    String request(Multipart multipart, Cancel cancel) throws Exception {
+        return request(multipart, cancel, new UploadBudget(MAX_ATTEMPTS));
+    }
+
+    String request(Multipart multipart, Cancel cancel, UploadBudget budget) throws Exception {
+        for (int attempt = 1; ; attempt++) {
+            cancel.check();
+            try {
+                budget.sent++;
+                return exchange == null ? post(multipart, cancel) : exchange.complete(multipart);
+            } catch (IOException e) {
+                cancel.check();
+                if (!connectionLost(e)) throw e;
+                if (attempt == MAX_ATTEMPTS || budget.sent >= budget.limit)
+                    throw new IOException("Povezava z OpenAI je prekinjena. Potrjeni odseki so shranjeni. Preveri omrežje in nadaljuj obdelavo.", e);
+                Thread.sleep(2_000L * attempt);
+            }
+        }
+    }
+
+    private static boolean connectionLost(IOException error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketException || cause instanceof SocketTimeoutException
+                || cause instanceof UnknownHostException || cause instanceof EOFException) return true;
+            // Some Android HTTP/TLS providers surface a plain IOException with the OS error text.
+            if (cause instanceof IOException && cause.getMessage() != null) {
+                String message = cause.getMessage().toLowerCase(Locale.ROOT);
+                if (message.contains("software caused connection abort") || message.contains("econnaborted")
+                    || message.contains("connection reset") || message.contains("broken pipe")
+                    || message.contains("unexpected end of stream")) return true;
+            }
+        }
+        return false;
+    }
+
+    private String post(Multipart multipart, Cancel cancel) throws Exception {
         HttpsURLConnection connection = (HttpsURLConnection)new URL("https://api.openai.com/v1/audio/transcriptions").openConnection(); active = connection;
         try {
+            cancel.check();
             connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(120000);
             connection.setInstanceFollowRedirects(false); connection.setDoOutput(true);
             connection.setRequestProperty("Authorization", "Bearer " + apiKey);

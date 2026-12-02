@@ -12,6 +12,9 @@ public final class SrtDocument {
     private static final Pattern TOKEN = Pattern.compile("⟦T\\d+⟧");
     public record Cue(String number, String timing, List<Line> lines) {}
     public record Line(String id, String source, String prompt, String prefix, List<String> tags) {
+        boolean needsTranslation() {
+            return TOKEN.matcher(prompt).replaceAll("").matches("(?s).*\\p{L}.*");
+        }
         public String restore(String translated) {
             if (translated == null || (translated.isBlank() && !prompt.isBlank()))
                 throw new IllegalArgumentException("Manjka prevod dialoga: " + id);
@@ -97,7 +100,6 @@ public final class SrtDocument {
             if (!current.isEmpty() && (current.size() >= 40 || chars + line.prompt().length() > 4500)) {
                 batches.add(List.copyOf(current)); current.clear(); chars = 0;
             }
-            if (line.prompt().length() > 12000) throw new IllegalArgumentException("Posamezna vrstica je predolga za zanesljiv prevod.");
             current.add(line); chars += line.prompt().length();
         }
         if (!current.isEmpty()) batches.add(List.copyOf(current));

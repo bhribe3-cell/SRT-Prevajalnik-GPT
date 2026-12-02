@@ -17,7 +17,7 @@ public class VideoActivityTest {
     private ActivityController<VideoActivity> controller;
     private VideoActivity activity;
     @Before public void setup() throws Exception {
-        Intent intent = new Intent(RuntimeEnvironment.getApplication(), VideoActivity.class).putExtra("target", "hr");
+        Intent intent = new Intent(RuntimeEnvironment.getApplication(), VideoActivity.class).putExtra("speech", true);
         controller = Robolectric.buildActivity(VideoActivity.class, intent).setup(); activity = controller.get();
     }
     @After public void tearDown() { controller.pause().stop().destroy(); }
@@ -35,22 +35,18 @@ public class VideoActivityTest {
         }
         return null;
     }
-    @Test public void videoTabsShowExpectedLanguageAndPersistModeOnRecreation() {
+    @Test public void speechScreenReturnsHome() {
         View root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Podnapisi v sliki filma"));
-        assertEquals(TargetLanguage.CROATIAN, findSpinner(root).getSelectedItem());
-        findText(root, "Govor").performClick(); root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Govor iz filma")); assertNull(findSpinner(root));
-        controller.recreate(); activity = controller.get(); root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Govor iz filma"));
-        findText(root, "Slika").performClick(); root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, "Podnapisi v sliki filma"));
-        assertEquals(TargetLanguage.CROATIAN, findSpinner(root).getSelectedItem());
+        assertNotNull(findText(root, HomeActivity.MOVIE));
+        findText(root, "‹ Domov").performClick();
+        assertEquals(HomeActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
     }
     @Test public void youtubeTabSurvivesRotationAndKeepsLocalSpeechJobSeparate() throws Exception {
         VideoJobStore local = new VideoJobStore(activity, MovieMode.SPEECH);
         local.save(new VideoJobStore.Job("content://film", "local.mkv", "sl", 10000, 20_000_000_000L));
-        findText(activity.getWindow().getDecorView(), "YouTube").performClick();
+        controller.pause().stop().destroy();
+        var intent = MovieMode.YOUTUBE.put(new Intent(RuntimeEnvironment.getApplication(),VideoActivity.class));
+        controller = Robolectric.buildActivity(VideoActivity.class,intent).setup(); activity = controller.get();
         View root = activity.getWindow().getDecorView();
         assertTrue(containsText(root, "Čakam na povezavo"));
         VideoJobStore youtube = new VideoJobStore(activity, MovieMode.YOUTUBE);
@@ -61,7 +57,8 @@ public class VideoActivityTest {
         assertNotNull(findText(root, "Prenesi in prevedi"));
         assertTrue(containsText(root, job.sourceLink));
         assertTrue(findText(root, "Začni / nadaljuj").isEnabled());
-        assertFalse(findText(root, "Shrani preneseni film MP4").isEnabled());
+        assertTrue(findText(root, "Shrani preneseni film MP4").isEnabled());
+        assertTrue(findText(root, "Shrani zvok M4A").isEnabled());
         assertEquals("local.mkv", local.load().name);
     }
     @Test public void selectingVideoUsesPersistableAndroidDocumentPicker() {
@@ -72,19 +69,55 @@ public class VideoActivityTest {
         assertTrue((intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
         assertTrue((intent.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
     }
+
+    @Test public void exportsPartialSlovenianSrtWhileMovieContinues() throws Exception {
+        var store = new VideoJobStore(activity, MovieMode.SPEECH);
+        var job = new VideoJobStore.Job("content://movie", "film.mkv", "sl", 30000, 100);
+        job.speechVersion = 2;
+        job.status = "Prepisujem govor";
+        job.fingerprint = "film";
+        job.retrySummary = "Odsek 2 pri 00:00:10,000";
+        store.save(job);
+        String srt = "1\n00:00:01,000 --> 00:00:02,000\nPrvi\n\n";
+        JobStore.write(store.outputFile(), srt);
+        VideoProcessingService.activeMode = MovieMode.SPEECH;
+        VideoProcessingService.RUNNING.set(true);
+        try {
+            controller.pause().resume();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            var root = activity.getWindow().getDecorView();
+            assertTrue(containsText(root, job.retrySummary));
+            View export = findText(root, "Shrani delne podnapise SRT");
+            assertTrue(export.isEnabled());
+            export.performClick();
+            var picker = shadowOf(activity).getNextStartedActivityForResult();
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.intent.getAction());
+            assertEquals("film.delno.sl.srt", picker.intent.getStringExtra(Intent.EXTRA_TITLE));
+            var target = new java.io.File(activity.getCacheDir(), "film.delno.sl.srt");
+            activity.onActivityResult(picker.requestCode, android.app.Activity.RESULT_OK,
+                new Intent().setData(android.net.Uri.fromFile(target)));
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (MainActivity.FILE_IO.get() && System.nanoTime() < deadline) Thread.sleep(10);
+            assertFalse(MainActivity.FILE_IO.get());
+            assertEquals(srt, JobStore.read(new java.io.FileInputStream(target)));
+        } finally {
+            VideoProcessingService.RUNNING.set(false);
+            VideoProcessingService.activeMode = null;
+        }
+    }
     private boolean containsText(View view, String fragment) {
         if (view instanceof TextView text && text.getText().toString().contains(fragment)) return true;
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) if (containsText(group.getChildAt(i), fragment)) return true;
         return false;
     }
-    @Test public void explainsWhySpeechButtonsAreDisabledWhileImageTabIsRunning() throws Exception {
+    @Test public void explainsWhySpeechButtonsAreDisabledWhileMediaTabIsRunning() throws Exception {
         VideoJobStore store = new VideoJobStore(RuntimeEnvironment.getApplication(), true);
         store.save(new VideoJobStore.Job("content://movie", "film.mkv", "sl", 10000, 100));
-        VideoProcessingService.activeMode = MovieMode.IMAGE; VideoProcessingService.RUNNING.set(true);
+        VideoProcessingService.activeMode = MovieMode.MEDIA; VideoProcessingService.RUNNING.set(true);
         try {
-            findText(activity.getWindow().getDecorView(), "Govor").performClick();
+            controller.pause().resume(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
             View root = activity.getWindow().getDecorView();
-            assertTrue(containsText(root, "Drug zavihek trenutno obdeluje film"));
+            assertTrue(containsText(root, "Drug modul trenutno obdeluje film"));
             assertFalse(findText(root, "Začni / nadaljuj").isEnabled());
         } finally { VideoProcessingService.RUNNING.set(false); VideoProcessingService.activeMode = null; }
     }
