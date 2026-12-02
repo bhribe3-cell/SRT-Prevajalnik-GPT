@@ -60,7 +60,13 @@ public class MainActivity extends Activity {
         model = new Spinner(this);
         model.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"gpt-4.1-mini", "gpt-4.1"}));
         model.setSelection("gpt-4.1".equals(getSharedPreferences("settings", 0).getString("model", "")) ? 1 : 0); settings.addView(model);
-        Button saveKey = button(settings, "Shrani ključ", v -> saveKey());
+        model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onNothingSelected(AdapterView<?> v) {}
+            public void onItemSelected(AdapterView<?> v,View row,int pos,long id) {
+                getSharedPreferences("settings",0).edit().putString("model",model.getSelectedItem().toString()).apply();
+            }
+        });
+        button(settings, "Shrani ključ", v -> saveKey());
         Button forget = button(settings, "Pozabi ključ", v -> {
             if (TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get()) { message("Najprej ustavi prevajanje."); return; }
             KeyVault.clear(this); keySaved = false; apiKey.setText(""); apiKey.setHint("OpenAI API-ključ"); message("API-ključ je odstranjen s telefona.");

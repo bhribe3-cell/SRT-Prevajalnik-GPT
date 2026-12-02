@@ -179,15 +179,15 @@ public final class VideoProcessingService extends Service {
     }
     private void translateDocument(VideoJobStore store, VideoJobStore.Job job, SrtDocument document,
             String key,String model,String source,MovieMode mode) throws Exception {
-            Map<String, String> checkpoint = store.loadTranslations(document);
-            job.status = "Prevajam"; job.done = checkpoint.size(); job.total = document.lines.size(); store.save(job);
-            translator = new OpenAiTranslator(key, model, source, TargetLanguage.fromCode(job.target), null);
-            String output = TranslationEngine.translate(document, checkpoint, translator, this::check, translated -> {
-                store.saveTranslations(translated); job.done = translated.size(); store.save(job);
-                getSystemService(NotificationManager.class).notify(2, notification("Prevajam · " + job.done + "/" + job.total, mode));
-            });
-            check(); JobStore.write(store.outputFile(), output);
-            job.status = "Končano"; job.done = job.total; store.save(job);
+        Map<String, String> checkpoint = store.loadTranslations(document);
+        job.status = "Prevajam"; job.done = checkpoint.size(); job.total = document.lines.size(); store.save(job);
+        translator = new OpenAiTranslator(key, model, source, TargetLanguage.fromCode(job.target), null);
+        String output = TranslationEngine.translate(document, checkpoint, translator, this::check, translated -> {
+            store.saveTranslations(translated); job.done = translated.size(); store.save(job);
+            getSystemService(NotificationManager.class).notify(2, notification("Prevajam · " + job.done + "/" + job.total, mode));
+        });
+        check(); JobStore.write(store.outputFile(), output);
+        job.status = "Končano"; job.done = job.total; store.save(job);
     }
     @Override public void onTimeout(int startId, int fgsType) { cancelWork(); stopSelf(); }
     @Override public void onDestroy() { cancelWork(); super.onDestroy(); }

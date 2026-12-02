@@ -46,10 +46,12 @@ final class YoutubeCaptions {
     }
     static Captions fetch(Context context,String link,String source,String target,OpenAiTranslator.Cancel cancel) throws Exception {
         File dir = Files.createTempDirectory(context.getCacheDir().toPath(),"yt-captions-").toFile();
+        boolean gotMetadata = false;
         try {
             var client = YoutubeDL.getInstance(); client.init(context);
             cancel.check();
             String info = client.execute(request(link).addOption("--dump-single-json"),"youtube-captions").getOut();
+            gotMetadata = true;
             Track track = select(new JSONObject(info),source,target);
             if (track == null) return null;
             cancel.check();
@@ -71,7 +73,11 @@ final class YoutubeCaptions {
             String text = SrtDocument.decode(JobStore.readSource(new FileInputStream(srt)));
             SrtDocument.parse(text);
             return new Captions(track.language(),text);
-        } catch (YoutubeDLException | IOException | JSONException | IllegalArgumentException unavailable) {
+        } catch (YoutubeDLException failure) {
+            cancel.check();
+            if (!gotMetadata) throw new IOException(YoutubeMovie.downloadError(failure.getMessage()),failure);
+            return null;
+        } catch (JSONException | IllegalArgumentException unavailable) {
             cancel.check();
             return null;
         } finally { MediaQueue.remove(dir); }

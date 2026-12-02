@@ -13,6 +13,33 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MediaConversionDeviceTest {
+    @Test public void exportsAPlayableM4aFromAnAvailableYoutubeMovie() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File dir=java.nio.file.Files.createTempDirectory(app.getCacheDir().toPath(),"export-audio").toFile();
+        Context context=new MediaBurnDocuments(dir).attach(app);
+        String link=YoutubeMovie.link("Aabc_456-90");
+        File cached=YoutubeMovie.file(app,link);
+        cached.getParentFile().mkdirs();
+        try {
+            java.nio.file.Files.copy(copy(inst.getContext(),dir,"sample.mp4").toPath(),cached.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            var store=new VideoJobStore(app,MovieMode.YOUTUBE);
+            var job=new VideoJobStore.Job("","film.mp4","hr",0,-1);
+            job.sourceLink=link; job.source="en"; store.save(job);
+            var tree=android.provider.DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root");
+            var request=new android.content.Intent().putExtra("link",link).putExtra("audio",true).putExtra("folder",tree.toString());
+            new YoutubeExport(context).run(request,()->{},msg->{});
+            var extractor=new MediaExtractor();
+            try {
+                extractor.setDataSource(new File(dir,"film.m4a").getPath());
+                assertEquals(1,extractor.getTrackCount());
+                assertEquals("audio/mp4a-latm",extractor.getTrackFormat(0).getString(MediaFormat.KEY_MIME));
+            } finally { extractor.release(); }
+            assertTrue(cached.length()>0);
+        } finally { cached.delete(); MediaQueue.remove(dir); }
+    }
+
     @Test public void savesEditedCaptionsToANewSafDocumentAndRemovesCancelledCopy() throws Exception {
         var inst=InstrumentationRegistry.getInstrumentation();
         var app=inst.getTargetContext();

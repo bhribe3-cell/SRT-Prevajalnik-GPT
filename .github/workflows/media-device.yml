@@ -1,5 +1,11 @@
 name: Media conversion on Android
 on:
+  push:
+    branches-ignore: ['downloads/**', 'verify/**']
+    paths:
+      - 'app/src/main/**'
+      - 'app/src/androidTest/**'
+      - '.github/workflows/media-device.yml'
   pull_request:
     paths:
       - 'app/src/main/**'
@@ -10,6 +16,7 @@ permissions:
   contents: read
 jobs:
   conversion:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

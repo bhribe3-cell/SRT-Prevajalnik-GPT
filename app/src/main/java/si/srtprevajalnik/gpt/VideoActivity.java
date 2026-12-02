@@ -24,7 +24,7 @@ public final class VideoActivity extends Activity {
     private MovieMode mode, exportMode;
     private String exportFingerprint = "";
     private boolean partialExport;
-    private String mediaLink = "";
+    private String mediaLink = "", lastExportStatus = "";
     private EditText link;
     private Button saveMovie, saveAudio;
     private LanguageFields languages;
@@ -289,7 +289,10 @@ public final class VideoActivity extends Activity {
             if (saveMovie != null) {
                 saveMovie.setEnabled(!busy && job != null);
                 saveAudio.setEnabled(!busy && job != null);
-                if (!VideoProcessingService.exportStatus.isEmpty()) notice.setText(VideoProcessingService.exportStatus);
+                if (!lastExportStatus.equals(VideoProcessingService.exportStatus)) {
+                    lastExportStatus = VideoProcessingService.exportStatus;
+                    notice.setText(lastExportStatus);
+                }
             }
             if (job == null) { status.setText(mode == MovieMode.YOUTUBE ? "Čakam na povezavo." : "Film še ni izbran."); detail.setText(""); progress.setProgress(0); return; }
             String current = !activeHere && (job.status.startsWith("Prenašam") || job.status.startsWith("Iščem") || job.status.startsWith("Prepoznavam") || job.status.startsWith("Prepisujem") || "Prevajam".equals(job.status)) ? "Prekinjeno – nadaljuj" : job.status;
