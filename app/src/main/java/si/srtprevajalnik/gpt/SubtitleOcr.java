@@ -62,13 +62,13 @@ final class SubtitleOcr implements AutoCloseable {
         if(brightEdges<0)return "";
         String text=brightEdges<12?"":recognize(outlined,width,height,y,h,region,62);
         if(text.isEmpty())text=recognize(gray,width,height,y,h,region,45);
-            if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
-                previous=text; sample.append(text).append(' ');
-                if(sample.length()>=65) {
-                    var guess=detector.classify(sample,true);
-                    if(guess.confidence>.85 || sample.length()>400) detected=guess.langCode;
-                }
+        if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
+            previous=text; sample.append(text).append(' ');
+            if(sample.length()>=65) {
+                var guess=detector.classify(sample,true);
+                if(guess.confidence>.85 || sample.length()>400) detected=guess.langCode;
             }
+        }
         return text;
 
     }
