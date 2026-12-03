@@ -15,8 +15,11 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class InpaintingDeviceTest {
     private static Bitmap frame(UnburnVideo film,File dir,String name)throws Exception{
+        return frame(film,dir,name,"0.25");
+    }
+    private static Bitmap frame(UnburnVideo film,File dir,String name,String seconds)throws Exception{
         File png=new File(dir,name+".png");
-        var p=film.movieCommand(List.of("-nostdin","-loglevel","error","-y","-ss","0.25"),
+        var p=film.movieCommand(List.of("-nostdin","-loglevel","error","-y","-ss",seconds),
             List.of("-map","0:V:0","-frames:v","1","-threads:v","1",png.getPath()),null,true);
         try{String err=JobStore.read(p.getInputStream());assertEquals(err,0,p.waitFor());return BitmapFactory.decodeFile(png.getPath());}
         finally{p.destroy();}
@@ -115,5 +118,44 @@ public class InpaintingDeviceTest {
                 }finally{MediaQueue.remove(UnburnWork.job(c,id));}
             }
         }finally{prefs.edit().clear().commit();MediaQueue.remove(docs);}
+    }
+
+    @Test public void resumesReconstructionAndCleansTheFinalCaptionOfANinetyMinuteMovie()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();var app=inst.getTargetContext();
+        File docs=Files.createTempDirectory(app.getCacheDir().toPath(),"paint-feature").toFile();
+        Context c=new MediaBurnDocuments(docs).attach(app);String id=UUID.randomUUID().toString();
+        var prefs=UnburnWork.settings(c);File job=UnburnWork.job(c,id);
+        String filename="feature.mp4";
+        try{
+            try(var in=inst.getContext().getAssets().open("unburn/"+filename)){Files.copy(in,new File(docs,filename).toPath());}
+            prefs.edit().putString("id",id).putString("name",filename).putString("uri",uri(filename).toString()).commit();
+            var spec=new Intent().setAction("both").putExtra("id",id).putExtra("source","en").putExtra("target","en")
+                .putExtra("folder",DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString())
+                .putExtra("mask","auto").putExtra("container","MP4");
+            boolean[] stop={false};
+            var first=new UnburnWork(c,()->{if(stop[0])throw new InterruptedException();},progress->{
+                if(progress.phase().equals("Obnavljam sliko") && progress.percent()>=40)stop[0]=true;
+            });
+            assertThrows(InterruptedException.class,()->first.run(spec));
+            try(var files=Files.walk(job.toPath())){
+                File checkpoint=files.filter(path->path.endsWith("patch-checkpoint.json")).findFirst().orElseThrow().toFile();
+                var saved=new org.json.JSONObject(JobStore.read(new FileInputStream(checkpoint)));
+                assertTrue(saved.toString(),saved.getLong("pts")>600_000);
+            }
+            String captions=JobStore.read(new FileInputStream(new File(docs,"feature.en.srt")));
+            assertTrue(captions,captions.contains("01:29:51,000 --> 01:29:57,000"));
+            new UnburnWork(c,()->{},progress->{}).run(spec);
+            try(var source=new UnburnVideo(c,uri(filename),docs,new MediaAudio(c),()->{},n->{});
+                var out=new UnburnVideo(c,uri("feature.clean.mp4"),docs,new MediaAudio(c),()->{},n->{})){
+                assertEquals(5_400_000L,out.duration);
+                var a=frame(source,docs,"late-before","5393");var b=frame(out,docs,"late-after","5393");
+                int white=0,remaining=0;
+                for(int y=0;y<a.getHeight();y++)for(int x=0;x<a.getWidth();x++)if(Color.red(a.getPixel(x,y))>200){
+                    white++;if(Color.red(b.getPixel(x,y))>180)remaining++;
+                }
+                assertTrue(white+" white pixels in source",white>100);
+                assertTrue(remaining+" / "+white+" white pixels remain after resume",remaining<white/4);
+            }
+        }finally{prefs.edit().clear().commit();MediaQueue.remove(job);MediaQueue.remove(docs);}
     }
 }
