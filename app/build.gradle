@@ -7,8 +7,8 @@ android {
         applicationId 'si.srtprevajalnik.gpt'
         minSdk 33
         targetSdk 35
-        versionCode 21
-        versionName '1.6.0'
+        versionCode 22
+        versionName '1.7.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     compileOptions {
@@ -46,6 +46,8 @@ android {
     lint { abortOnError true }
 }
 dependencies {
+    implementation files('libs/tesseract4android-4.9.0.aar')
+    implementation files('libs/langid-java-1.0.0.jar')
     implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
     implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
     testImplementation 'junit:junit:4.13.2'

@@ -69,3 +69,9 @@ Za podpisano izdajo nastavi `SRT_KEYSTORE`, `SRT_KEYSTORE_PASSWORD` in uporabi k
 Izdaja nastane v `app/build/outputs/apk/release/app-release.apk`. Brez nastavitve podpisnega ključa Gradle izdela nepodpisano izdajo. Podpisni ključ hrani ločeno: za nadgradnjo iste namestitve bo potreben isti ključ. Ključev ne dodajaj v repozitorij.
 
 Preizkusi vključujejo obdelavo in izvoz 25 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
+
+### Unburn Subtitles – Odpeči podnapise iz videa (1.7.0)
+
+Izberi film. **Samodejno** poišče ločeno podnapisno sled in pri izbiri upošteva izvorni jezik. Posamezno sled lahko izbereš po številki, jeziku in kodeku. Za besedilo, ki je del slike, izberi **Vrisani podnapisi (OCR)**. Območje lahko omejiš na spodnjo ali zgornjo polovico, če so v sliki tudi napisi ali logotipi.
+
+Telefon z lokalnim Tesseractom prebere podnapise brez računa OpenAI. Preveri štiri slike na sekundo in vsakih 30 sekund filma shrani napredek. Pri izbiri **Prevedi pridobljene podnapise** se ponudniku OpenAI pošlje pridobljeno besedilo. Podnapise lahko pregledaš, popraviš in izvoziš v SRT, ASS ali TXT. Ločeno sled (tudi slikovno) lahko brez prepoznave kopiraš v MKS. Vklopljen OCR slikovno sled prebere na ločenem ozadju. Časovne oznake besedilnih sledi se ohranijo, pri OCR pa so približne. Zelo kratki, zabrisani ali stilizirani napisi lahko zahtevajo popravek.

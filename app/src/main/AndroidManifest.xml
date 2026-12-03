@@ -19,6 +19,7 @@
         <activity android:name=".MediaActivity" android:exported="false" />
         <activity android:name=".MediaBurnActivity" android:exported="false" />
         <activity android:name=".CaptionEditorActivity" android:exported="false" />
+        <activity android:name=".UnburnActivity" android:exported="false" />
         <activity android:name=".VoiceActivity" android:exported="false" />
         <activity android:name=".VideoActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>

@@ -15,6 +15,7 @@ public final class HomeActivity extends MediaScreen {
     static final String MEDIA = "Video v zvok in zvok v SRT";
     static final String MOVIE = "Video v podnapise SRT";
     static final String VOICE = "Video v zvok (samo govor)";
+    static final String UNBURN = "Unburn Subtitles – Odpeči podnapise iz videa";
     static final String YOUTUBE = "Pretvorba videa YouTube";
 
     static void open(Activity from) {
@@ -36,14 +37,16 @@ public final class HomeActivity extends MediaScreen {
         theme.setChecked(dark); content.addView(theme);
         theme.setOnCheckedChangeListener((b,on) -> getSystemService(UiModeManager.class)
             .setApplicationNightMode(on ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
-        button(content,Ui.t("Jezik aplikacije"),()->Ui.choose(this));
+        button(content,Ui.languageLabel(),()->Ui.choose(this));
         LinearLayout top = row(content);
         tile(top,SRT,R.drawable.ic_srt,0xff146153,() -> startActivity(new Intent(this,MainActivity.class)));
         tile(top,MEDIA,R.drawable.ic_audio,0xff284f85,() -> startActivity(new Intent(this,MediaActivity.class)));
         LinearLayout bottom = row(content);
         tile(bottom,MOVIE,R.drawable.ic_movie,0xff654175,() -> movie(MovieMode.SPEECH));
         tile(bottom,YOUTUBE,R.drawable.ic_youtube,0xff8a3c31,() -> movie(MovieMode.YOUTUBE));
-        tile(row(content),VOICE,R.drawable.ic_voice,0xff31535c,()->startActivity(new Intent(this,VoiceActivity.class)));
+        LinearLayout last = row(content);
+        tile(last,VOICE,R.drawable.ic_voice,0xff31535c,()->startActivity(new Intent(this,VoiceActivity.class)));
+        tile(last,UNBURN,R.drawable.ic_unburn,0xff695128,()->startActivity(new Intent(this,UnburnActivity.class)));
     }
     private void movie(MovieMode mode) { startActivity(mode.put(new Intent(this,VideoActivity.class))); }
     private LinearLayout row(LinearLayout content) {
