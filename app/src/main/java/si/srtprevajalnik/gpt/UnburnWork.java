@@ -17,6 +17,7 @@ final class UnburnWork {
     private final OpenAiTranslator.Cancel check;
     private final MediaBatch.Listener listener;
     private volatile MediaAudio tools;
+    private int progressBase=0,progressSpan=100;
     private volatile OpenAiTranslator translator;
     UnburnWork(Context c, OpenAiTranslator.Cancel check,MediaBatch.Listener listener) {this.c=c;this.check=check;this.listener=listener;}
     static SharedPreferences settings(Context c){return c.getSharedPreferences("unburn-selection",0);}
@@ -30,7 +31,7 @@ final class UnburnWork {
         return f;
     }
     void cancel(){var ff=tools;if(ff!=null)ff.cancel();var t=translator;if(t!=null)t.cancelActive();}
-    private void update(String phase,int n){listener.update(new MediaBatch.Progress("unburn",phase,Math.max(0,Math.min(n,100))));}
+    private void update(String phase,int n){listener.update(new MediaBatch.Progress("unburn",phase,Math.max(0,Math.min(progressBase+n*progressSpan/100,100))));}
     void run(Intent spec) throws Exception {
         var p=settings(c);
         String id=spec.getStringExtra("id");
@@ -54,7 +55,9 @@ final class UnburnWork {
                 if(!"probe".equals(action)) {
                     String source=TargetLanguage.sourceCode(spec.getStringExtra("source"));
                     var track=video.choose(spec.getIntExtra("track",AUTO),source);
-                    if("track-export".equals(action)) {
+                    if("remove".equals(action) || "both".equals(action)) {
+                        clean(root,video,source,spec);
+                    } else if("track-export".equals(action)) {
                         if(track==null)throw new IOException("Izbrana podnapisna sled ni več na voljo.");
                         File out=new File(root,"track.mks");
                         try {
@@ -100,6 +103,9 @@ final class UnburnWork {
             } else srt=scan(video,dir,track,source,region);
             check.check(); JobStore.write(original,srt);
         }
+        finishCaptions(root,dir,original,source,track,spec);
+    }
+    private void finishCaptions(File root,File dir,File original,String source,UnburnVideo.Track track,Intent spec)throws Exception {
         String srt=JobStore.read(new FileInputStream(original));
         File output=original;
         var doc=SrtDocument.parse(srt);
@@ -131,6 +137,56 @@ final class UnburnWork {
             }
         }
         prefs.edit().putString("resultLanguage",output.equals(original)?actual:spec.getStringExtra("target")).putString("result",root.toPath().relativize(output.toPath()).toString()).commit();
+    }
+
+    private void clean(File root,UnburnVideo video,String source,Intent spec)throws Exception{
+        String area=spec.getStringExtra("mask"),format=spec.getStringExtra("container"),folder=spec.getStringExtra("folder");
+        if(!List.of("MP4","MKV").contains(format))throw new IOException("Neznana oblika videa.");
+        RemovalMap.region(area,video.width,video.height);
+        boolean both="both".equals(spec.getAction()),manual=!area.equals("auto");
+        File work=new File(root,video.fingerprint+"-repair-v1-"+source+"-"+area);
+        Files.createDirectories(work.toPath());
+        var map=RemovalMap.load(c,video,work,source,area,both,check,n->update("Iščem položaj podnapisov",n*20/100));
+        if(both){
+            File original=new File(work,"original.srt");
+            if(!original.exists())JobStore.write(original,map.srt(video.duration));
+            progressBase=20;progressSpan=8;
+            try{finishCaptions(root,work,original,source,null,spec);}finally{progressBase=0;progressSpan=100;}
+            String lang=settings(c).getString("resultLanguage","auto");
+            publish(result(c),folder,"."+lang+".srt","application/x-subrip",28,2);
+        }
+        check.check();var painter=new VideoClean(c,video,work,map,manual,check);
+        int start=both?30:20;
+        File patches=painter.patches(n->update("Obnavljam sliko",start+n*(76-start)/100));
+        File film=painter.render(patches,format,n->update("Kodiram očiščeni video",76+n*18/100));
+        check.check();
+        settings(c).edit().putString("cleanResult",root.toPath().relativize(film.toPath()).toString()).commit();
+        publish(film,folder,".clean."+format.toLowerCase(Locale.ROOT),format.equals("MP4")?"video/mp4":"video/x-matroska",94,5);
+    }
+    private void publish(File file,String folder,String suffix,String mime,int base,int span)throws Exception{
+        var prefs=settings(c);
+        String name=SubtitleFiles.safeName(prefs.getString("name","Film")).replaceFirst("[.][^.]+$","")+suffix;
+        // A retry after video cancellation reuses a complete SRT already delivered to this folder.
+        String identity=file.getPath()+"|"+file.length()+"|"+file.lastModified()+"|"+folder+"|"+suffix;
+        String id="export-"+UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
+        String old=prefs.getString(id,"");
+        if(!old.isEmpty()){
+            try{if(MediaDocuments.info(c,Uri.parse(old)).size()==file.length())return;}catch(Exception ignored){}
+        }
+        Uri out=MediaDocuments.create(c,folder,mime,name),source=Uri.parse(prefs.getString("uri",""));
+        if(out.equals(source) || (Objects.equals(out.getAuthority(),source.getAuthority())
+            && DocumentsContract.getDocumentId(out).equals(DocumentsContract.getDocumentId(source))))
+            throw new IOException("Ponudnik ni ustvaril nove datoteke. Izberi drugo mapo.");
+        try{
+            MediaDocuments.copy(new FileInputStream(file),c.getContentResolver().openOutputStream(out,"wt"),file.length(),check,n->update("Shranjujem",base+n*span/100));
+            prefs.edit().putString(id,out.toString()).commit();
+        }catch(Exception e){try{DocumentsContract.deleteDocument(c.getContentResolver(),out);}catch(Exception cleanup){e.addSuppressed(cleanup);}throw e;}
+    }
+    static File cleanResult(Context c)throws IOException{
+        var p=settings(c);
+        if(!p.contains("id") || !p.contains("cleanResult"))throw new IOException("Izbrani rezultat ni več na voljo.");
+        File f=new File(job(c,p.getString("id","")),p.getString("cleanResult",""));
+        if(!f.isFile())throw new IOException("Izbrani rezultat ni več na voljo.");return f;
     }
 
     private String scan(UnburnVideo video,File dir,UnburnVideo.Track overlay,String source,String region) throws Exception {

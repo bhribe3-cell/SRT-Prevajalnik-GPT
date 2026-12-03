@@ -3,7 +3,7 @@ import re
 import subprocess
 
 package = "si.srtprevajalnik.gpt"
-classes = ["HomeNavigationDeviceTest", "MediaConversionDeviceTest", "VoiceDeviceTest", "UnburnDeviceTest"]
+classes = ["HomeNavigationDeviceTest", "MediaConversionDeviceTest", "VoiceDeviceTest", "UnburnDeviceTest", "InpaintingDeviceTest"]
 selected = ",".join(package + "." + cls for cls in classes)
 result = subprocess.run(
     ["adb", "shell", "am", "instrument", "-w", "-e", "class", selected,

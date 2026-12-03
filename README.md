@@ -75,3 +75,13 @@ Preizkusi vključujejo obdelavo in izvoz 25 SRT, filmska postopka z nadomestnimi
 Izberi film. **Samodejno** poišče ločeno podnapisno sled in pri izbiri upošteva izvorni jezik. Posamezno sled lahko izbereš po številki, jeziku in kodeku. Za besedilo, ki je del slike, izberi **Vrisani podnapisi (OCR)**. Območje lahko omejiš na spodnjo ali zgornjo polovico, če so v sliki tudi napisi ali logotipi.
 
 Telefon z lokalnim Tesseractom prebere podnapise brez računa OpenAI. Preveri štiri slike na sekundo in vsakih 30 sekund filma shrani napredek. Pri izbiri **Prevedi pridobljene podnapise** se ponudniku OpenAI pošlje pridobljeno besedilo. Podnapise lahko pregledaš, popraviš in izvoziš v SRT, ASS ali TXT. Ločeno sled (tudi slikovno) lahko brez prepoznave kopiraš v MKS. Vklopljen OCR slikovno sled prebere na ločenem ozadju. Časovne oznake besedilnih sledi se ohranijo, pri OCR pa so približne. Zelo kratki, zabrisani ali stilizirani napisi lahko zahtevajo popravek.
+
+### Pridobivanje in odstranjevanje zapečenih podnapisov
+
+V modulu **Unburn Subtitles** izberi pridobivanje podnapisov, odstranitev iz slike ali oboje. Pri združeni obdelavi aplikacija najprej shrani SRT v izbrano mapo, nato vanjo izvozi nov MP4 ali MKV. Za primerjavo odpri **Predogled videoposnetka** in predvajaj isti odsek izvirnika in očiščenega filma. Za majhne ali nenavadno postavljene napise lahko območje označiš na sličici ali vneseš njegove meje v odstotkih. Ročna maska deluje na celotnem trajanju videa.
+
+Za zaznavo aplikacija uporabi lokalni OCR štirikrat na sekundo. Za rekonstrukcijo uporabi [MI-GAN za LiteRT](https://huggingface.co/litert-community/MI-GAN-512-Places2-LiteRT/tree/179a35d8e8a518f6253f9c42fc9b412c6438cf7c) ter prenos obnovljenih delov med sosednjimi sličicami. Model je priložen aplikaciji. Odstranjevanje deluje brez strežnika, prijave in plačila na minuto. Izbirni prevod besedila uporablja uporabnikov OpenAI API. Model oceni zakrito ozadje. Pri premikih, velikih maskah ali bliskih so možni vidni artefakti. Zelo kratki napisi lahko padejo med dva vzorca OCR.
+
+Za obdelavo celovečernega filma je potreben prostor za delno obnovljene sličice, novo kodirano datoteko in njeno kopijo v izbrani mapi. Potreben čas je odvisen od ločljivosti, gibanja in hitrosti telefona. Aplikacija ohrani potrjene 30-sekundne bloke in omogoča preklic. Pri združljivem vsebniku kopira zvočne sledi, pri zvoku, ki ga MP4 ne more vsebovati, uporabi AAC. Za ohranitev takšne zvočne sledi izberi MKV. Nov video se kodira v H.264.
+
+Model MI-GAN je distribuiran pod licenco MIT (app/src/main/assets/licenses/migan.txt). SHA-256 datoteke migan.tflite je ef53f8dca69e5ce29629441128322c4d9a0a527b2a043703e0ab497f2463c25f.
