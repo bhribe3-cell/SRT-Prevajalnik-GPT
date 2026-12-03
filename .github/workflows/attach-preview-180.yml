@@ -1,0 +1,72 @@
+name: Attach signed 1.8.0 preview
+on:
+  push:
+    branches: [downloads/v1.8.0-preizkus-arm64]
+    paths:
+      - 'downloads/SRT-Prevajalnik-GPT-1.8.0-preizkus-arm64.apk'
+      - '.github/tests/update-180.py'
+      - '.github/workflows/attach-preview-180.yml'
+permissions:
+  contents: write
+jobs:
+  verify-update:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify published installers
+        run: |
+          curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.7.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.7.0-preizkus-arm64.apk -o old.apk
+          ln downloads/SRT-Prevajalnik-GPT-1.8.0-preizkus-arm64.apk new.apk
+          echo "742169b901e4485a04082eb97e9ee898a54825cb907f81a7c2b20f0d8bf56ef7  old.apk" | sha256sum -c
+          echo "d6bbbee42b603345ce3e1b1a4341729ea8387744778ac5c3c22b8abf177c5b3e  new.apk" | sha256sum -c
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: python3 .github/tests/update-180.py
+  source-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    timeout-minutes: 42
+    steps:
+      - name: Require the Android 15 and 16 device tests for the release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch 47225284821 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+  publish:
+    needs: [verify-update, source-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish and verify the signed release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          asset=SRT-Prevajalnik-GPT-1.8.0-preizkus-arm64.apk
+          tag=v1.8.0-preizkus-arm64
+          echo "d6bbbee42b603345ce3e1b1a4341729ea8387744778ac5c3c22b8abf177c5b3e  $asset" | sha256sum -c
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 9f273bbec58a377d97ea6e71b3fbdebd0efcfc86 --prerelease --title "SRT Prevajalnik GPT 1.8.0 – Unburn Subtitles (ARM64)" --notes-file release-180.md
+          fi
+          assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$asset" <<< "$assets"; then
+            gh release upload "$tag" "$asset" -R "$GITHUB_REPOSITORY"
+          fi
+          mkdir published
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$asset" -D published
+          cmp "$asset" "published/$asset"
