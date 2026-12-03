@@ -27,9 +27,9 @@ public class HomeNavigationDeviceTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         inst.waitForIdleSync(); return activity;
     }
-    @Test public void opensAllFiveModulesFromDistinctUnclippedTouchTargets() {
-        String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE,HomeActivity.VOICE};
-        Class<?>[] classes={MainActivity.class,MediaActivity.class,VideoActivity.class,VideoActivity.class,VoiceActivity.class};
+    @Test public void opensAllSixModulesFromDistinctUnclippedTouchTargets() {
+        String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE,HomeActivity.VOICE,HomeActivity.UNBURN};
+        Class<?>[] classes={MainActivity.class,MediaActivity.class,VideoActivity.class,VideoActivity.class,VoiceActivity.class,UnburnActivity.class};
         var home=launch();
         try {
             for (int i=0;i<titles.length;i++) {
@@ -40,9 +40,8 @@ public class HomeNavigationDeviceTest {
                     assertNotNull(tile); assertNotNull(tile.getCompoundDrawables()[1]);
                     assertTrue(tile.getHeight()>=48*home.getResources().getDisplayMetrics().density);
                     assertEquals(0,tile.getLayout().getEllipsisCount(tile.getLineCount()-1));
-                    if (!title.equals(HomeActivity.VOICE)) assertSame(tile.getParent(),find(home.getWindow().getDecorView(),
-                        title.equals(HomeActivity.SRT) ? HomeActivity.MEDIA : title.equals(HomeActivity.MEDIA) ? HomeActivity.SRT :
-                        title.equals(HomeActivity.MOVIE) ? HomeActivity.YOUTUBE : HomeActivity.MOVIE).getParent());
+                    assertSame(tile.getParent(),find(home.getWindow().getDecorView(),
+                        titles[java.util.Arrays.asList(titles).indexOf(title)^1]).getParent());
                     tile.performClick();
                 });
                 Activity child=inst.waitForMonitorWithTimeout(monitor,8000); inst.removeMonitor(monitor); assertNotNull(child);
@@ -86,7 +85,7 @@ public class HomeNavigationDeviceTest {
                 var home=launch();
                 try {
                     assertEquals(code,manager.getApplicationLocales().get(0).getLanguage());
-                    assertNotNull(find(home.getWindow().getDecorView(),title));
+                    assertNotNull(find(home.getWindow().getDecorView(),title+" (Language)"));
                     assertNotNull(find(home.getWindow().getDecorView(),Ui.t(HomeActivity.VOICE)));
                     assertEquals(savedSource,prefs.getString("source","auto"));
                     assertEquals(savedTarget,prefs.getString("target","sl"));

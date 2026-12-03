@@ -1,0 +1,132 @@
+package si.srtprevajalnik.gpt;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+import java.util.function.IntConsumer;
+import java.nio.charset.StandardCharsets;
+
+final class UnburnVideo implements AutoCloseable {
+    private static final Set<String> BITMAP=Set.of("hdmv_pgs_subtitle","dvd_subtitle","dvb_subtitle","xsub");
+    record Track(int index,String codec,String language,boolean preferred) {
+        boolean bitmap() {return BITMAP.contains(codec);}
+        JSONObject json() throws JSONException {return new JSONObject().put("index",index).put("codec",codec).put("language",language).put("default",preferred);}
+        static Track from(JSONObject o) throws JSONException {return new Track(o.getInt("index"),o.getString("codec"),o.getString("language"),o.getBoolean("default"));}
+    }
+    final List<Track> tracks=new ArrayList<>();
+    final long duration;
+    final boolean videoDurationKnown;
+    final String fingerprint;
+    final int width,height,video;
+    private ParcelFileDescriptor fd;
+    private File stdin,copy;
+    private final MediaAudio tools;
+    private final File dir;
+    private final OpenAiTranslator.Cancel check;
+    private String source;
+
+    UnburnVideo(Context context,Uri uri,File dir,MediaAudio tools,OpenAiTranslator.Cancel check,IntConsumer progress) throws Exception {
+        this.tools=tools; this.dir=dir; this.check=check;
+        try {
+            fd=context.getContentResolver().openFileDescriptor(uri,"r");
+            if(fd==null)throw new IOException("Filma ni mogoče odpreti.");
+            long size=fd.getStatSize(); VideoTimeline.checkVideoSize(size);
+            if(size>0) {
+                var descriptor=new File("/proc/self/fd/"+fd.getFd());
+                try(var in=new FileInputStream(descriptor)){in.getChannel().position(0);stdin=descriptor;}
+                catch(IOException ignored){ /* stream-only document provider */ }
+            }
+            source="fd:";
+            if(stdin==null) {
+                long reported=MediaDocuments.info(context,uri).size(); VideoTimeline.checkVideoSize(reported);
+                if(reported>dir.getUsableSpace())throw new IOException("Za branje filma iz tega vira ni dovolj prostega prostora.");
+                copy=new File(dir,"input.part");
+                MediaDocuments.copy(context.getContentResolver().openInputStream(uri),new FileOutputStream(copy),reported,VideoTimeline.MAX_VIDEO_BYTES,check,progress);
+                source=copy.getAbsolutePath();
+            }
+            try(var in=new FileInputStream(stdin!=null?stdin:copy)) { fingerprint=VideoFingerprint.read(in.getChannel()); }
+            var p=tools.start("libffprobe.so",List.of("-v","error","-protocol_whitelist","file,fd","-show_streams","-show_format","-of","json",source),dir,stdin,check);
+            JSONObject meta;
+            try {
+                String raw=JobStore.read(p.getInputStream()); check.check();
+                if(p.waitFor()!=0) throw new IOException("Filmske datoteke ni mogoče prebrati.");
+                meta=new JSONObject(raw);
+            } finally { p.destroy(); }
+            JSONObject film=null;
+            JSONArray streams=meta.getJSONArray("streams");
+            for(int i=0;i<streams.length();i++) {
+                var s=streams.getJSONObject(i); var disposition=s.optJSONObject("disposition");
+                if(s.optString("codec_type").equals("video") && film==null &&
+                    (disposition==null || disposition.optInt("attached_pic")==0)) film=s;
+                if(s.optString("codec_type").equals("subtitle")) {
+                    JSONObject tags=s.optJSONObject("tags");
+                    tracks.add(new Track(s.getInt("index"),s.getString("codec_name"),
+                        tags==null?"und":tags.optString("language","und"),disposition!=null && disposition.optInt("default")>0));
+                }
+            }
+            if(film==null)throw new IOException("Izbrana datoteka nima video posnetka.");
+            video=film.getInt("index");
+            long ms=Math.round(1000*film.optDouble("duration",0));
+            if(ms<=0 && film.optJSONObject("tags")!=null) {
+                String stamp=film.getJSONObject("tags").optString("DURATION","");
+                if(stamp.matches("[0-9]+:[0-5][0-9]:[0-5][0-9][.][0-9]{3,9}"))
+                    ms=SubtitleStyle.millis(stamp.substring(0,stamp.indexOf('.')+4));
+            }
+            videoDurationKnown=ms>0;
+            if(ms<=0)ms=Math.round(1000*meta.getJSONObject("format").optDouble("duration",0));
+            if(ms<=0)throw new IOException("Ni mogoče določiti trajanja filma.");
+            duration=ms;
+            int w=film.getInt("width"),h=film.getInt("height");
+            var sides=film.optJSONArray("side_data_list");
+            if(sides!=null)for(int i=0;i<sides.length();i++)if(Math.abs(sides.getJSONObject(i).optInt("rotation"))%180==90){int t=w;w=h;h=t;break;}
+            if(w<=0 || h<=0)throw new IOException("Filmske datoteke ni mogoče prebrati.");
+            double factor=Math.min(1280.0/Math.max(w,h),Math.max(1,720.0/Math.max(w,h)));
+            width=2*Math.max(1,(int)Math.round(w*factor/2));height=2*Math.max(1,(int)Math.round(h*factor/2));
+        } catch(Exception e){close();throw e;}
+    }
+    Track choose(int index,String lang) {
+        if(index==-2)return null; // user explicitly requested pixels
+        if(index>=0)return tracks.stream().filter(t->t.index==index).findFirst().orElseThrow(()->new IllegalArgumentException("Izbrana podnapisna sled ni več na voljo."));
+        return tracks.stream().max(Comparator.comparingInt(t->
+            (matches(t.language,lang)?8:0)+(t.bitmap()?0:4)+(t.preferred?1:0))).orElse(null);
+    }
+    static boolean matches(String tag,String lang) {
+        if(lang.equals("auto"))return false;
+        String t=tag.toLowerCase(Locale.ROOT);
+        if(t.equals("fre"))t="fra"; if(t.equals("ger"))t="deu"; if(t.equals("chi"))t="zho";
+        return t.equals(lang)||t.equals(Locale.forLanguageTag(lang).getISO3Language());
+    }
+    private List<String> args() {return new ArrayList<>(List.of("-hide_banner","-nostdin","-loglevel","error","-xerror","-y","-protocol_whitelist","fd,file,pipe"));}
+    void extract(Track track,File dest,boolean raw,IntConsumer progress) throws Exception {
+        var a=args(); a.addAll(List.of("-i",source,"-map","0:"+track.index,"-c:s",raw && !track.codec.equals("mov_text")?"copy":"srt","-progress","pipe:1","-nostats","-f",raw?"matroska":"srt",dest.getPath()));
+        Process p=tools.start("libffmpeg.so",a,dir,stdin,check);
+        try(var r=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))) {
+            String line,diagnostic="";
+            while((line=r.readLine())!=null) {
+                check.check();
+                if(line.startsWith("out_time_us="))try {progress.accept((int)Math.min(99,Long.parseLong(line.substring(12))/10/duration));}catch(NumberFormatException ignored){}
+                else if(!line.contains("=") && !line.isBlank())diagnostic=line;
+            }
+            if(p.waitFor()!=0)throw new IOException("Pridobivanje podnapisne sledi ni uspelo. "+diagnostic);
+        } finally {p.destroy();}
+    }
+    Process frames(long from,Track overlay) throws Exception {
+        var a=args();
+        // Bitmap display events can remain active across a seek. Decode their history before trimming.
+        long seek=overlay==null?Math.max(0,from-2000):0;
+        if(seek>0)a.addAll(List.of("-ss",String.format(Locale.ROOT,"%.3f",seek/1000.0)));
+        a.addAll(List.of("-i",source));
+        String trim=from==seek?"":String.format(Locale.ROOT,"trim=start=%.3f,setpts=PTS-STARTPTS,",(from-seek)/1000.0);
+        String filters="fps=4:start_time=0:round=up:eof_action=pass,"+trim+"scale="+width+":"+height+",format=gray";
+        if(overlay==null)a.addAll(List.of("-map","0:"+video,"-vf",filters));
+        else a.addAll(List.of("-filter_complex","[0:"+video+"]drawbox=color=black:t=fill[bg];[bg][0:"+overlay.index+"]overlay=eof_action=pass,"+filters+"[img]","-map","[img]"));
+        // fps has already sampled the timeline. Rawvideo must emit one buffer per filter frame,
+        // even when trim/setpts no longer advertises a nominal frame rate to the muxer.
+        a.addAll(List.of("-an","-sn","-threads","1","-fps_mode","passthrough","-f","rawvideo","pipe:1"));
+        return tools.start("libffmpeg.so",a,dir,stdin,new File(dir,"decoder.log"),check);
+    }
+    @Override public void close() {if(fd!=null)try{fd.close();}catch(IOException ignored){} if(copy!=null)copy.delete();}
+}

@@ -6,11 +6,13 @@ on:
       - 'app/src/main/**'
       - 'app/src/androidTest/**'
       - '.github/workflows/media-device.yml'
+      - '.github/tests/device-instrumentation.py'
   pull_request:
     paths:
       - 'app/src/main/**'
       - 'app/src/androidTest/**'
       - '.github/workflows/media-device.yml'
+      - '.github/tests/device-instrumentation.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,8 +44,10 @@ jobs:
             adb shell wm size 1080x2340
             adb shell wm density 420
             adb shell settings put system font_scale 1.3
-            bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=si.srtprevajalnik.gpt.HomeNavigationDeviceTest,si.srtprevajalnik.gpt.MediaConversionDeviceTest,si.srtprevajalnik.gpt.VoiceDeviceTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            bash gradlew assembleDebug assembleDebugAndroidTest
+            adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            python3 .github/tests/device-instrumentation.py
             adb shell cmd uimode night no
             adb shell am start -W -n si.srtprevajalnik.gpt/.HomeActivity
             adb shell uiautomator dump /data/local/tmp/home.xml
@@ -55,12 +59,3 @@ jobs:
         with:
           name: home-android-${{ matrix.api }}
           path: 'home-*.png'
-      - name: Show failed device assertions
-        if: failure()
-        run: |
-          python3 - <<'PY'
-          import pathlib, xml.etree.ElementTree as ET
-          for result in pathlib.Path('app/build/outputs/androidTest-results').rglob('TEST-*.xml'):
-              for failure in ET.parse(result).iter('failure'):
-                  print(failure.text)
-          PY

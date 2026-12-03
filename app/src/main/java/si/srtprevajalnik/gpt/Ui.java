@@ -65,9 +65,10 @@ final class Ui {
         while(match.find()) match.appendReplacement(out,Matcher.quoteReplacement(catalog.words.get(match.group())));
         match.appendTail(out); return out.toString();
     }
+    static String languageLabel() { return t("Jezik aplikacije") + " (Language)"; }
     static void choose(Activity activity) {
         var names=new String[]{"Slovenščina","English","Deutsch","Français","Bosanski","Español","Italiano"};
-        new AlertDialog.Builder(activity).setTitle(t("Jezik aplikacije")).setSingleChoiceItems(names,codes.indexOf(locale),(dialog,pos)->{
+        new AlertDialog.Builder(activity).setTitle(languageLabel()).setSingleChoiceItems(names,codes.indexOf(locale),(dialog,pos)->{
             dialog.dismiss();
             String code=codes.get(pos); load(activity,code);
             activity.getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.forLanguageTags(code));
