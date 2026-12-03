@@ -19,6 +19,7 @@ final class SubtitleOcr implements AutoCloseable {
     private final LangIdV3 detector;
     private final StringBuilder sample = new StringBuilder();
     private final TessBaseAPI api = new TessBaseAPI();
+    private byte[] outlined=new byte[0];
     private String loaded="", previous="", detected="";
     private record Line(String text, int left, int top, int right, int bottom, float confidence) {}
 
@@ -56,7 +57,50 @@ final class SubtitleOcr implements AutoCloseable {
         if(!detected.isEmpty()) configure(detected);
         int y=region.equals("bottom") ? height/2 : 0;
         int h=region.equals("auto") ? height : height/2;
-        api.setImage(gray,width,height,1,width);
+        if(outlined.length!=gray.length)outlined=new byte[gray.length];
+        int brightEdges=outlineMask(gray,outlined,width,height,y,h);
+        if(brightEdges<0)return "";
+        String text=brightEdges<12?"":recognize(outlined,width,height,y,h,region,62);
+        if(text.isEmpty())text=recognize(gray,width,height,y,h,region,45);
+            if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
+                previous=text; sample.append(text).append(' ');
+                if(sample.length()>=65) {
+                    var guess=detector.classify(sample,true);
+                    if(guess.confidence>.85 || sample.length()>400) detected=guess.langCode;
+                }
+            }
+        return text;
+
+    }
+
+    // Isolate bright strokes bordered by darker pixels on opposite sides. The original grayscale
+    // remains available for dark lettering, translucent captions and other subtitle styles.
+    private static int outlineMask(byte[] image,byte[] mask,int w,int h,int top,int rows) {
+        Arrays.fill(mask,(byte)255);
+        int radius=Math.max(3,Math.min(6,(w+119)/200));
+        int count=0,min=255,max=0;
+        int[] axes={1,w,w+1,w-1};
+        for(int y=Math.max(top,radius);y<Math.min(h-radius,top+rows);y++) {
+            for(int x=radius;x<w-radius;x++) {
+                int i=y*w+x,value=image[i]&255;
+                min=Math.min(min,value);max=Math.max(max,value);
+                if(value<185)continue;
+                for(int stride:axes) {
+                    boolean before=false,after=false;
+                    for(int offset=1;offset<=radius;offset++) {
+                        before|=(image[i-stride*offset]&255)<110;
+                        after|=(image[i+stride*offset]&255)<110;
+                        if(before && after){mask[i]=0;count++;break;}
+                    }
+                    if(mask[i]==0)break;
+                }
+            }
+        }
+        return max-min<12?-1:count;
+    }
+
+    private String recognize(byte[] pixels,int width,int height,int y,int h,String region,int minConfidence) throws IOException {
+        api.setImage(pixels,width,height,1,width);
         api.setRectangle(0,y,width,h);
         try {
             String recognized=api.getUTF8Text();
@@ -74,21 +118,13 @@ final class SubtitleOcr implements AutoCloseable {
                     String line=raw.strip().replaceAll("\\s+"," ");
                     int[] box=iterator.getBoundingBox(level);
                     float confidence=iterator.confidence(level);
-                    if(box!=null && !line.isBlank() && confidence>=45 && line.codePoints().anyMatch(Character::isLetterOrDigit))
+                    if(box!=null && !line.isBlank() && confidence>=minConfidence && line.codePoints().anyMatch(Character::isLetterOrDigit))
                         lines.add(new Line(line,box[0],box[1],box[2],box[3],confidence));
                 } while(iterator.next(level));
             } finally { iterator.delete(); }
             if(region.equals("auto"))lines.removeIf(l -> (l.right<width*.20 || l.left>width*.80)
                 && (l.bottom<height*.20 || l.top>height*.80));
-            String text=caption(lines,width,height);
-            if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
-                previous=text; sample.append(text).append(' ');
-                if(sample.length()>=65) {
-                    var guess=detector.classify(sample,true);
-                    if(guess.confidence>.85 || sample.length()>400) detected=guess.langCode;
-                }
-            }
-            return text;
+            return caption(lines,width,height);
         } finally { api.clear(); }
     }
 

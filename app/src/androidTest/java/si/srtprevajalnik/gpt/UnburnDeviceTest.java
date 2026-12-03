@@ -25,7 +25,7 @@ public class UnburnDeviceTest {
         Intent spec=new Intent().setAction("scan").putExtra("id",id).putExtra("track",UnburnWork.AUTO).putExtra("region","auto")
             .putExtra("source","sl").putExtra("target","en");
         try {
-            for(String asset:List.of("burned.mp4","tracks.mkv","bitmap.mkv")) {
+            for(String asset:List.of("burned.mp4","flowers.mp4","tracks.mkv","bitmap.mkv")) {
                 try(var in=inst.getContext().getAssets().open("unburn/"+asset)){Files.copy(in,new File(docs,asset).toPath());}
                 var uri=DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,asset);
                 prefs.edit().putString("id",id).putString("uri",uri.toString()).commit();
@@ -34,11 +34,13 @@ public class UnburnDeviceTest {
                 assertEquals(Integer.valueOf(100),progress.get(progress.size()-1));
                 var file=UnburnWork.result(c);
                 String srt=JobStore.read(new FileInputStream(file));var parsed=SrtDocument.parse(srt);
-                if(asset.endsWith(".mp4")){
+                if(asset.equals("burned.mp4")){
                     assertEquals(srt,3,parsed.cues.size());assertEquals(srt,"Vlak pride v četrtek.",parsed.lines.get(0).source());
                     assertEquals(srt,"Še malo časa.",parsed.lines.get(1).source());assertEquals(parsed.lines.get(0).source(),parsed.lines.get(2).source());
                     assertEquals(srt,"00:00:00,500 --> 00:00:02,000",parsed.cues.get(0).timing());
                     assertEquals(srt,"00:00:03,500 --> 00:00:04,500",parsed.cues.get(2).timing());
+                }else if(asset.equals("flowers.mp4")){
+                    assertEquals(srt,1,parsed.cues.size());assertEquals(srt,"Vlak pride v četrtek.",parsed.lines.get(0).source());
                 }else if(asset.equals("bitmap.mkv")){
                     assertEquals(srt,2,parsed.cues.size());assertEquals(srt,"Separate image track.",parsed.lines.get(0).source());
                     assertEquals(srt,"Last image.",parsed.lines.get(1).source());
