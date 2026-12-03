@@ -53,7 +53,10 @@ final class SubtitleOcr implements AutoCloseable {
         return new LangIdV3(Model.detectOnly(MODELS.keySet())).classify(text,false).langCode;
     }
 
+    List<android.graphics.Rect> boxes=List.of();
+
     String read(byte[] gray,int width,int height,String region) throws Exception {
+        boxes=List.of();
         if(!detected.isEmpty()) configure(detected);
         int y=region.equals("bottom") ? height/2 : 0;
         int h=region.equals("auto") ? height : height/2;
@@ -129,7 +132,7 @@ final class SubtitleOcr implements AutoCloseable {
     }
 
     // Prefer a centered dialogue block near a frame edge. Retain neighboring lines in reading order.
-    private static String caption(List<Line> lines,int width,int height) {
+    private String caption(List<Line> lines,int width,int height) {
         if(lines.isEmpty())return "";
         Line best=null; double high=Double.NEGATIVE_INFINITY;
         for(var l:lines) {
@@ -142,6 +145,7 @@ final class SubtitleOcr implements AutoCloseable {
         lines.removeIf(l -> Math.abs((l.top+l.bottom)-(anchor.top+anchor.bottom)) >
             Math.max(lineHeight,l.bottom-l.top)*7 || Math.abs((l.left+l.right)-(anchor.left+anchor.right))>width*.85);
         lines.sort(Comparator.comparingInt(Line::top).thenComparingInt(Line::left));
+        boxes=lines.stream().map(l->new android.graphics.Rect(l.left,l.top,l.right,l.bottom)).collect(java.util.stream.Collectors.toList());
         StringJoiner joined=new StringJoiner("\n");
         for(var line:lines) joined.add(line.text);
         return joined.toString();

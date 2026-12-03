@@ -49,11 +49,14 @@ final class MediaAudio {
         return start(executable,args,directory,stdin,null,cancel);
     }
     Process start(String executable, List<String> args, File directory, File stdin, File diagnostics, OpenAiTranslator.Cancel cancel) throws Exception {
+        return spawn(executable,args,directory,stdin,diagnostics,diagnostics==null,cancel);
+    }
+    Process spawn(String executable,List<String> args,File directory,File stdin,File diagnostics,boolean mergeErrors,OpenAiTranslator.Cancel cancel) throws Exception {
         cancel.check();
         List<String> command = new ArrayList<>(); command.add(new File(binaries, executable).getPath()); command.addAll(args);
         ProcessBuilder pb = new ProcessBuilder(command);
-        if (diagnostics == null) pb.redirectErrorStream(true);
-        else pb.redirectError(diagnostics);
+        pb.redirectErrorStream(mergeErrors);
+        if (diagnostics != null) pb.redirectError(diagnostics);
         if (directory != null) {
             pb.directory(directory);
             pb.environment().put("FONTCONFIG_FILE",new File(directory,"fonts.conf").getAbsolutePath());

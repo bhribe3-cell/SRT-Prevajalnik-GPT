@@ -19,8 +19,9 @@ final class UnburnVideo implements AutoCloseable {
     final List<Track> tracks=new ArrayList<>();
     final long duration;
     final boolean videoDurationKnown;
-    final String fingerprint;
-    final int width,height,video;
+    final String fingerprint,timeBase;
+    final int width,height,video,displayWidth,displayHeight;
+    final List<String> audioCodecs=new ArrayList<>();
     private ParcelFileDescriptor fd;
     private File stdin,copy;
     private final MediaAudio tools;
@@ -61,6 +62,7 @@ final class UnburnVideo implements AutoCloseable {
                 var s=streams.getJSONObject(i); var disposition=s.optJSONObject("disposition");
                 if(s.optString("codec_type").equals("video") && film==null &&
                     (disposition==null || disposition.optInt("attached_pic")==0)) film=s;
+                if(s.optString("codec_type").equals("audio"))audioCodecs.add(s.getString("codec_name"));
                 if(s.optString("codec_type").equals("subtitle")) {
                     JSONObject tags=s.optJSONObject("tags");
                     tracks.add(new Track(s.getInt("index"),s.getString("codec_name"),
@@ -69,6 +71,7 @@ final class UnburnVideo implements AutoCloseable {
             }
             if(film==null)throw new IOException("Izbrana datoteka nima video posnetka.");
             video=film.getInt("index");
+            String base=film.optString("time_base","");timeBase=base.matches("[1-9][0-9]*/[1-9][0-9]*")?base:"1/90000";
             long ms=Math.round(1000*film.optDouble("duration",0));
             if(ms<=0 && film.optJSONObject("tags")!=null) {
                 String stamp=film.getJSONObject("tags").optString("DURATION","");
@@ -83,6 +86,7 @@ final class UnburnVideo implements AutoCloseable {
             var sides=film.optJSONArray("side_data_list");
             if(sides!=null)for(int i=0;i<sides.length();i++)if(Math.abs(sides.getJSONObject(i).optInt("rotation"))%180==90){int t=w;w=h;h=t;break;}
             if(w<=0 || h<=0)throw new IOException("Filmske datoteke ni mogoče prebrati.");
+            displayWidth=w;displayHeight=h;
             double factor=Math.min(1280.0/Math.max(w,h),Math.max(1,720.0/Math.max(w,h)));
             width=2*Math.max(1,(int)Math.round(w*factor/2));height=2*Math.max(1,(int)Math.round(h*factor/2));
         } catch(Exception e){close();throw e;}
@@ -98,6 +102,10 @@ final class UnburnVideo implements AutoCloseable {
         String t=tag.toLowerCase(Locale.ROOT);
         if(t.equals("fre"))t="fra"; if(t.equals("ger"))t="deu"; if(t.equals("chi"))t="zho";
         return t.equals(lang)||t.equals(Locale.forLanguageTag(lang).getISO3Language());
+    }
+    Process movieCommand(List<String> before,List<String> after,File log,boolean merge) throws Exception {
+        List<String> a=new ArrayList<>(before);a.add("-i");a.add(source);a.addAll(after);
+        return tools.spawn("libffmpeg.so",a,dir,stdin,log,merge,check);
     }
     private List<String> args() {return new ArrayList<>(List.of("-hide_banner","-nostdin","-loglevel","error","-xerror","-y","-protocol_whitelist","fd,file,pipe"));}
     void extract(Track track,File dest,boolean raw,IntConsumer progress) throws Exception {
