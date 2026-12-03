@@ -82,7 +82,7 @@ final class UnburnWork {
         String region=spec.getStringExtra("region");
         if(!List.of("auto","bottom","top").contains(region)) throw new IllegalArgumentException("Neveljavno območje slike.");
         String key=track==null?"image":("track-"+track.index());
-        if(track==null || track.bitmap())key+="-"+source+"-"+region;
+        if(track==null || track.bitmap())key+="-4fps-"+source+"-"+region;
         File dir=new File(root,video.fingerprint+"-"+key);Files.createDirectories(dir.toPath());
         File original=new File(dir,"original.srt");
         if(!original.exists()) {
@@ -155,9 +155,12 @@ final class UnburnWork {
                     while(count<gray.length && (n=input.read(gray,count,gray.length-count))!=-1)count+=n;
                     if(count==0)break;
                     if(count!=gray.length)throw new IOException("Dekoder je vrnil nepopolno sličico.");
+                    if(video.videoDurationKnown && frame*STEP>=video.duration+STEP)
+                        throw new IOException("Časi sličic se ne ujemajo s trajanjem filma.");
                     if(!Arrays.equals(gray,previous))text=engine.read(gray,video.width,video.height,region);
                     check.check();
-                    ExtractedCaptions.append(all,frame*STEP,(frame+1)*STEP,text);
+                    long end=(frame+1)*STEP;
+                    ExtractedCaptions.append(all,frame*STEP,video.videoDurationKnown?Math.min(end,video.duration):end,text);
                     block.put(text);frame++;
                     if(block.length()==BLOCK){JobStore.write(new File(dir,"frames-"+(frame-BLOCK)+".json"),block.toString());block=new JSONArray();}
                     update("Prepoznavam podnapise v sliki",10+(int)Math.min(69,frame*STEP*70/video.duration));

@@ -123,7 +123,9 @@ final class UnburnVideo implements AutoCloseable {
         String filters="fps=4:start_time=0:round=up:eof_action=pass,"+trim+"scale="+width+":"+height+",format=gray";
         if(overlay==null)a.addAll(List.of("-map","0:"+video,"-vf",filters));
         else a.addAll(List.of("-filter_complex","[0:"+video+"]drawbox=color=black:t=fill[bg];[bg][0:"+overlay.index+"]overlay=eof_action=pass,"+filters+"[img]","-map","[img]"));
-        a.addAll(List.of("-an","-sn","-threads","1","-f","rawvideo","pipe:1"));
+        // fps has already sampled the timeline. Rawvideo must emit one buffer per filter frame,
+        // even when trim/setpts no longer advertises a nominal frame rate to the muxer.
+        a.addAll(List.of("-an","-sn","-threads","1","-fps_mode","passthrough","-f","rawvideo","pipe:1"));
         return tools.start("libffmpeg.so",a,dir,stdin,new File(dir,"decoder.log"),check);
     }
     @Override public void close() {if(fd!=null)try{fd.close();}catch(IOException ignored){} if(copy!=null)copy.delete();}

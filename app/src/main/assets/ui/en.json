@@ -488,6 +488,7 @@
   "Čakalne vrste ni mogoče prebrati:": "Cannot read the queue:",
   "Čakam na povezavo.": "Waiting for a link.",
   "Čas govora je prekratek.": "The time for the speech is too short.",
+  "Časi sličic se ne ujemajo s trajanjem filma.": "Frame timestamps do not match the video duration.",
   "Časovno označeni odseki ne pokrijejo vrnjenega prepisa.": "The timed segments do not cover the returned transcript.",
   "Španščina": "Spanish",
   "Število shranjenih datotek": "Number of files stored",
