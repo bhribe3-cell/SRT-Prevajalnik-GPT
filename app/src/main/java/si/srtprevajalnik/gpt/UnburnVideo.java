@@ -18,6 +18,7 @@ final class UnburnVideo implements AutoCloseable {
     }
     final List<Track> tracks=new ArrayList<>();
     final long duration;
+    final boolean videoDurationKnown;
     final String fingerprint;
     final int width,height,video;
     private ParcelFileDescriptor fd;
@@ -69,6 +70,12 @@ final class UnburnVideo implements AutoCloseable {
             if(film==null)throw new IOException("Izbrana datoteka nima video posnetka.");
             video=film.getInt("index");
             long ms=Math.round(1000*film.optDouble("duration",0));
+            if(ms<=0 && film.optJSONObject("tags")!=null) {
+                String stamp=film.getJSONObject("tags").optString("DURATION","");
+                if(stamp.matches("[0-9]+:[0-5][0-9]:[0-5][0-9][.][0-9]{3,9}"))
+                    ms=SubtitleStyle.millis(stamp.substring(0,stamp.indexOf('.')+4));
+            }
+            videoDurationKnown=ms>0;
             if(ms<=0)ms=Math.round(1000*meta.getJSONObject("format").optDouble("duration",0));
             if(ms<=0)throw new IOException("Ni mogoče določiti trajanja filma.");
             duration=ms;
@@ -94,7 +101,7 @@ final class UnburnVideo implements AutoCloseable {
     }
     private List<String> args() {return new ArrayList<>(List.of("-hide_banner","-nostdin","-loglevel","error","-xerror","-y","-protocol_whitelist","fd,file,pipe"));}
     void extract(Track track,File dest,boolean raw,IntConsumer progress) throws Exception {
-        var a=args(); a.addAll(List.of("-i",source,"-map","0:"+track.index,"-c:s",raw?"copy":"srt","-progress","pipe:1","-nostats","-f",raw?"matroska":"srt",dest.getPath()));
+        var a=args(); a.addAll(List.of("-i",source,"-map","0:"+track.index,"-c:s",raw && !track.codec.equals("mov_text")?"copy":"srt","-progress","pipe:1","-nostats","-f",raw?"matroska":"srt",dest.getPath()));
         Process p=tools.start("libffmpeg.so",a,dir,stdin,check);
         try(var r=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))) {
             String line,diagnostic="";
@@ -108,9 +115,12 @@ final class UnburnVideo implements AutoCloseable {
     }
     Process frames(long from,Track overlay) throws Exception {
         var a=args();
-        if(from>0)a.addAll(List.of("-ss",String.format(Locale.ROOT,"%.3f",from/1000.0)));
+        // Bitmap display events can remain active across a seek. Decode their history before trimming.
+        long seek=overlay==null?Math.max(0,from-2000):0;
+        if(seek>0)a.addAll(List.of("-ss",String.format(Locale.ROOT,"%.3f",seek/1000.0)));
         a.addAll(List.of("-i",source));
-        String filters="fps=4:start_time=0:round=up:eof_action=pass,scale="+width+":"+height+",format=gray";
+        String trim=from==seek?"":String.format(Locale.ROOT,"trim=start=%.3f,setpts=PTS-STARTPTS,",(from-seek)/1000.0);
+        String filters="fps=4:start_time=0:round=up:eof_action=pass,"+trim+"scale="+width+":"+height+",format=gray";
         if(overlay==null)a.addAll(List.of("-map","0:"+video,"-vf",filters));
         else a.addAll(List.of("-filter_complex","[0:"+video+"]drawbox=color=black:t=fill[bg];[bg][0:"+overlay.index+"]overlay=eof_action=pass,"+filters+"[img]","-map","[img]"));
         a.addAll(List.of("-an","-sn","-threads","1","-f","rawvideo","pipe:1"));

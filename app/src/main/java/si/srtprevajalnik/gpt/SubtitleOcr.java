@@ -78,6 +78,8 @@ final class SubtitleOcr implements AutoCloseable {
                         lines.add(new Line(line,box[0],box[1],box[2],box[3],confidence));
                 } while(iterator.next(level));
             } finally { iterator.delete(); }
+            if(region.equals("auto"))lines.removeIf(l -> (l.right<width*.20 || l.left>width*.80)
+                && (l.bottom<height*.20 || l.top>height*.80));
             String text=caption(lines,width,height);
             if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
                 previous=text; sample.append(text).append(' ');

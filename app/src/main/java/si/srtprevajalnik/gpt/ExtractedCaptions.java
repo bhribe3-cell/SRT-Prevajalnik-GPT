@@ -27,6 +27,32 @@ final class ExtractedCaptions {
         }
         return VideoTimeline.toSrt(result);
     }
+    // A one-frame OCR spelling fluctuation inside the same visible caption is not a new dialogue.
+    static List<Interval> stabilize(List<Interval> observations) {
+        List<Interval> output=new ArrayList<>();
+        for(int i=0;i<observations.size();i++) {
+            var current=observations.get(i);
+            String text=current.text();
+            if(i>0 && i+1<observations.size() && current.endMs()-current.startMs()<=250) {
+                var before=observations.get(i-1);var after=observations.get(i+1);
+                if(before.endMs()==current.startMs() && current.endMs()==after.startMs()
+                    && before.text().equals(after.text()) && oneLetterApart(before.text(),text)) text=before.text();
+            }
+            append(output,current.startMs(),current.endMs(),text);
+        }
+        return output;
+    }
+    private static boolean oneLetterApart(String a,String b) {
+        if(Math.min(a.length(),b.length())<12 || Math.abs(a.length()-b.length())>1)return false;
+        int i=0,j=0,errors=0;
+        while(i<a.length() && j<b.length()) {
+            if(a.charAt(i)==b.charAt(j)){i++;j++;continue;}
+            if(++errors>1)return false;
+            if(a.length()>=b.length())i++;
+            if(b.length()>=a.length())j++;
+        }
+        return errors+a.length()-i+b.length()-j<=1;
+    }
     static void append(List<Interval> result,long start,long end,String text) {
         if(text.isBlank() || end<=start)return;
         if(!result.isEmpty()) {

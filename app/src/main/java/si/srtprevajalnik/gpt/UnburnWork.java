@@ -168,12 +168,14 @@ final class UnburnWork {
                     File log=new File(dir.getParentFile(),"decoder.log");
                     throw new IOException("Dekodiranje filma ni uspelo. "+(log.isFile()?JobStore.read(new FileInputStream(log)).strip():""));
                 }
+                if(video.videoDurationKnown && video.duration-frame*STEP>STEP)
+                    throw new IOException("Dekoder je vrnil nepopolno sličico. "+VideoTimeline.timestamp(frame*STEP)+" / "+VideoTimeline.timestamp(video.duration));
                 if(!all.isEmpty()) {
                     int i=all.size()-1;var last=all.get(i);
                     if(last.startMs()<video.duration && last.endMs()>video.duration)
                         all.set(i,new VideoTimeline.Interval(last.startMs(),video.duration,last.text()));
                 }
-                return VideoTimeline.toSrt(all);
+                return VideoTimeline.toSrt(ExtractedCaptions.stabilize(all));
             } finally {decoder.destroy();}
         }
     }

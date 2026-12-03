@@ -125,7 +125,9 @@ public final class UnburnActivity extends MediaScreen {
         language.target.setEnabled(!busy && translate.isChecked());translate.setEnabled(!busy);
         preview.setEnabled(!busy && has);save.setEnabled(!busy && has);format.setEnabled(!busy && has);
         raw.setEnabled(!busy && indices.size()>2 && tracks.getSelectedItemPosition()!=1);
-        String msg=prefs.getString("status","");var progress=active?VideoProcessingService.mediaProgress:null;
+        String msg=prefs.getString("status","");
+        if(!busy && msg.equals("V obdelavi"))msg="Prekinjeno – nadaljuj";
+        var progress=active?VideoProcessingService.mediaProgress:null;
         int pct=progress==null?(msg.equals("Končano")?100:0):progress.percent();
         bar.setProgress(pct);String details=progress==null?Ui.message(msg):Ui.message(progress.phase())+" · "+pct+" %";
         if(has) {

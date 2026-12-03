@@ -25,10 +25,11 @@ public class UnburnDeviceTest {
         Intent spec=new Intent().setAction("scan").putExtra("id",id).putExtra("track",UnburnWork.AUTO).putExtra("region","auto")
             .putExtra("source","sl").putExtra("target","en");
         try {
-            for(String asset:List.of("burned.mp4","tracks.mkv")) {
+            for(String asset:List.of("burned.mp4","tracks.mkv","bitmap.mkv")) {
                 try(var in=inst.getContext().getAssets().open("unburn/"+asset)){Files.copy(in,new File(docs,asset).toPath());}
                 var uri=DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,asset);
                 prefs.edit().putString("id",id).putString("uri",uri.toString()).commit();
+                if(asset.equals("bitmap.mkv"))spec.putExtra("source","auto");
                 worker.run(spec);
                 assertEquals(Integer.valueOf(100),progress.get(progress.size()-1));
                 var file=UnburnWork.result(c);
@@ -38,6 +39,9 @@ public class UnburnDeviceTest {
                     assertEquals(srt,"Še malo časa.",parsed.lines.get(1).source());assertEquals(parsed.lines.get(0).source(),parsed.lines.get(2).source());
                     assertEquals(srt,"00:00:00,500 --> 00:00:02,000",parsed.cues.get(0).timing());
                     assertEquals(srt,"00:00:03,500 --> 00:00:04,500",parsed.cues.get(2).timing());
+                }else if(asset.equals("bitmap.mkv")){
+                    assertEquals(srt,2,parsed.cues.size());assertEquals(srt,"Separate image track.",parsed.lines.get(0).source());
+                    assertEquals(srt,"Last image.",parsed.lines.get(1).source());
                 }else{
                     assertEquals(srt,2,parsed.cues.size());assertEquals("Ločena sled.",parsed.lines.get(0).source());
                     assertEquals("00:00:00,125 --> 00:00:01,625",parsed.cues.get(0).timing());
@@ -54,6 +58,38 @@ public class UnburnDeviceTest {
                 }
             }
         }finally{prefs.edit().clear().commit();MediaQueue.remove(UnburnWork.job(c,id));MediaQueue.remove(docs);}
+    }
+
+    @Test public void resumesRealNinetyMinuteMovieAtSavedFrameAndReadsFinalCaption() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File docs=Files.createTempDirectory(app.getCacheDir().toPath(),"unburn-long").toFile();
+        Context c=new MediaBurnDocuments(docs).attach(app);
+        String id=UUID.randomUUID().toString();
+        var prefs=UnburnWork.settings(c);File job=UnburnWork.job(c,id);
+        var uri=DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,"feature.mp4");
+        Intent spec=new Intent().setAction("scan").putExtra("id",id).putExtra("region","auto")
+            .putExtra("source","en").putExtra("target","sl");
+        try {
+            try(var in=inst.getContext().getAssets().open("unburn/feature.mp4")){Files.copy(in,new File(docs,"feature.mp4").toPath());}
+            prefs.edit().putString("id",id).putString("uri",uri.toString()).commit();
+            int[] frames={0};var first=new UnburnWork(c,()->{if(frames[0]>125)throw new InterruptedException();}, p->{
+                if(p.phase().equals("Prepoznavam podnapise v sliki"))frames[0]++;
+            });
+            assertThrows(InterruptedException.class,()->first.run(spec));
+            File checkpoint;
+            try(var entries=Files.walk(job.toPath())){
+                checkpoint=entries.filter(path->path.endsWith("frames-0.json")).findFirst().orElseThrow().toFile();
+            }
+            long saved=checkpoint.lastModified();
+            assertFalse(prefs.contains("result"));
+            var worker=new UnburnWork(c,()->{},p->{});worker.run(spec);
+            String srt=JobStore.read(new FileInputStream(UnburnWork.result(c)));var doc=SrtDocument.parse(srt);
+            assertEquals(srt,2,doc.cues.size());assertEquals("First train.",doc.lines.get(0).source());
+            assertEquals("Last train.",doc.lines.get(1).source());
+            assertEquals("01:29:51,000 --> 01:29:57,000",doc.cues.get(1).timing());
+            assertEquals("Resumed without rewriting a confirmed block",saved,checkpoint.lastModified());
+        } finally {prefs.edit().clear().commit();MediaQueue.remove(job);MediaQueue.remove(docs);}
     }
 
     @Test public void readsLatinCyrillicAndChineseFromRealImages() throws Exception {
