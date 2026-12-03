@@ -51,7 +51,15 @@ public class InpaintingDeviceTest {
             for(String file:List.of("clean.mp4","burn.mp4"))copy(file,docs);
             File input=new File(docs,"burn.mp4");byte[] before=Files.readAllBytes(input.toPath());
             prefs.edit().putString("uri",uri("burn.mp4").toString()).putString("name","burn.mp4").putString("id",id).commit();
+            // Cancel during the first decoded film frame, after the separate SRT has been delivered.
+            boolean[] stop={false};
+            var first=new UnburnWork(c,()->{if(stop[0])throw new InterruptedException();},
+                progress->{if(progress.phase().equals("Obnavljam sliko"))stop[0]=true;});
+            assertThrows(InterruptedException.class,()->first.run(spec));
+            assertTrue(new File(docs,"burn.sl.srt").isFile());
+            assertFalse(new File(docs,"burn.clean.mp4").exists());
             processor.run(spec);
+            assertFalse(new File(docs,"kopija-burn.sl.srt").exists());
             assertEquals(Integer.valueOf(100),readings.get(readings.size()-1));
             String srt=JobStore.read(new FileInputStream(new File(docs,"burn.sl.srt")));assertTrue(srt,srt.contains("Vlak pride v četrtek."));
             assertArrayEquals(before,Files.readAllBytes(input.toPath()));

@@ -26,7 +26,8 @@ final class VideoClean {
         this.c=c;video=v;this.dir=dir;this.check=check;this.map=map;this.manual=manual;
         Rect bounds=scale(map.extent,map.w,map.h,v.displayWidth,v.displayHeight);
         int pad=Math.max(16,Math.min(v.displayHeight/5,Math.max(bounds.height()/2,bounds.width()/8)));
-        bounds.inset(-pad,-pad);bounds.intersect(0,0,v.displayWidth,v.displayHeight);
+        bounds.inset(-pad,-pad);
+        if(!bounds.intersect(0,0,v.displayWidth,v.displayHeight))throw new IllegalArgumentException("Neveljavno območje slike.");
         crop=bounds;
         double shrink=Math.min(1,Math.min(1024.0/crop.width(),768.0/crop.height()));
         w=Math.max(2,(int)Math.round(crop.width()*shrink));h=Math.max(2,(int)Math.round(crop.height()*shrink));
@@ -62,7 +63,7 @@ final class VideoClean {
             }catch(IOException ignored){}finally{times.add(Long.MIN_VALUE);}
         },"unburn-frame-times");log.start();
         long last=saved,lastCheckpoint=saved;
-        NeuralPatch neural=null;Bitmap blank=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        NeuralPatch neural=null;Bitmap lastPatch=null;Bitmap blank=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         try(PatchTrack track=new PatchTrack(part,w,h,offset);var in=new DataInputStream(new BufferedInputStream(p.getInputStream(),131072))){
 
             byte[] cur=new byte[w*h*3],prev=new byte[cur.length];
@@ -76,10 +77,15 @@ final class VideoClean {
                 if(last<0 && ms>0)track.frame(0,blank);
                 List<Rect> boxes=boxes(ms);
                 if(!boxes.equals(previous) || (!boxes.isEmpty() && !Arrays.equals(cur,prev))){
-                    if(boxes.isEmpty())track.frame(ms,blank);
-                    else{
+                    Bitmap next=blank;
+                    if(!boxes.isEmpty()){
                         if(neural==null)neural=new NeuralPatch(c,w,h);
-                        track.frame(ms,neural.frame(ms,cur,boxes));
+                        next=neural.frame(ms,cur,boxes);
+                    }
+                    if(lastPatch==null || !next.sameAs(lastPatch)){
+                        track.frame(ms,next);
+                        if(lastPatch!=null)lastPatch.recycle();
+                        lastPatch=next.copy(Bitmap.Config.ARGB_8888,false);
                     }
                 }
                 previous=boxes;byte[] swap=prev;prev=cur;cur=swap;last=ms;
@@ -93,7 +99,7 @@ final class VideoClean {
             }
             check.check();if(p.waitFor()!=0 || last<0)throw new IOException("Dekodiranje filma ni uspelo. "+diagnostic);
             track.frame(Math.max(last+1,video.duration),blank);
-        }finally{p.destroyForcibly();if(neural!=null)neural.close();blank.recycle();log.join(2000);}
+        }finally{p.destroyForcibly();if(neural!=null)neural.close();blank.recycle();if(lastPatch!=null)lastPatch.recycle();log.join(2000);}
         check.check();Files.move(part.toPath(),ready.toPath(),StandardCopyOption.ATOMIC_MOVE);state.delete();progress.accept(100);return ready;
     }
     File render(File patches,String format,IntConsumer progress)throws Exception{

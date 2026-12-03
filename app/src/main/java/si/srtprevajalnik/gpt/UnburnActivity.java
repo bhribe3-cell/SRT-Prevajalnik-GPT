@@ -107,7 +107,7 @@ public final class UnburnActivity extends MediaScreen {
         Uri uri=data.getData();
         try{
             if(request==FOLDER || request==FOLDER_START){
-                getContentResolver().takePersistableUriPermission(uri,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 prefs.edit().putString("folder",uri.toString()).commit();
                 if(request==FOLDER_START)runSelection();
             }else if(request==PICK){
