@@ -23,7 +23,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.6.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.6.0-preizkus-arm64.apk -o old.apk
           ln downloads/SRT-Prevajalnik-GPT-1.7.0-preizkus-arm64.apk new.apk
           echo "0feca146891ca4ba90fb0517a01be9e873d9c44c395b65d5882ff080c4b11769  old.apk" | sha256sum -c
-          echo "eb451a75398a80b8e6cff63d55839d5f337b1c2412ebfaadb3e1bc22e4e244dc  new.apk" | sha256sum -c
+          echo "742169b901e4485a04082eb97e9ee898a54825cb907f81a7c2b20f0d8bf56ef7  new.apk" | sha256sum -c
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -43,7 +43,7 @@ jobs:
       - name: Require the Android 15 and 16 device tests for the release source
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run watch 47171654390 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+        run: gh run watch 47172773467 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
   publish:
     needs: [verify-update, source-tests]
     runs-on: ubuntu-latest
@@ -59,9 +59,9 @@ jobs:
           set -euo pipefail
           asset=SRT-Prevajalnik-GPT-1.7.0-preizkus-arm64.apk
           tag=v1.7.0-preizkus-arm64
-          echo "eb451a75398a80b8e6cff63d55839d5f337b1c2412ebfaadb3e1bc22e4e244dc  $asset" | sha256sum -c
+          echo "742169b901e4485a04082eb97e9ee898a54825cb907f81a7c2b20f0d8bf56ef7  $asset" | sha256sum -c
           if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 52b587a9d48b5e07d4b6cd45e7cb102e5bd19813 --prerelease --title "SRT Prevajalnik GPT 1.7.0 – Unburn Subtitles (ARM64)" --notes-file release-170.md
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 0147351c62395ef9f86e3393d75bc2064835ff7c --prerelease --title "SRT Prevajalnik GPT 1.7.0 – Unburn Subtitles (ARM64)" --notes-file release-170.md
           fi
           assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           if ! grep -Fxq "$asset" <<< "$assets"; then
