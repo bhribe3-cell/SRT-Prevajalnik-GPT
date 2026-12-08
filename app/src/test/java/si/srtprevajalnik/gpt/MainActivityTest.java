@@ -117,9 +117,9 @@ public class MainActivityTest {
         }
         Intent intent = new Intent(); intent.setClipData(clip); return intent;
     }
-    @Test public void imports25TranslatesWithFakeApiAndExportsReadableZip() throws Exception {
-        activity.onActivityResult(100, Activity.RESULT_OK, files(25, SrtDocumentTest.SOURCE)); awaitIo();
-        JobStore store = new JobStore(activity); List<JobStore.Job> jobs = store.load(); assertEquals(25, jobs.size());
+    @Test public void imports30TranslatesWithFakeApiAndExportsReadableZip() throws Exception {
+        activity.onActivityResult(100, Activity.RESULT_OK, files(30, SrtDocumentTest.SOURCE)); awaitIo();
+        JobStore store = new JobStore(activity); List<JobStore.Job> jobs = store.load(); assertEquals(30, jobs.size());
         AtomicInteger calls = new AtomicInteger();
         for (JobStore.Job job : jobs) {
             String output = TranslationEngine.translate(SrtDocument.parse(JobStore.read(new FileInputStream(store.source(job)))), Map.of(), SrtDocumentTest.fake(calls), () -> {}, p -> {});
@@ -127,22 +127,34 @@ public class MainActivityTest {
         }
         store.save(jobs);
         activity.onActivityResult(102, Activity.RESULT_OK, new Intent().setData(Uri.parse("content://srt.test/results.zip"))); awaitIo();
-        int count = 0;
+        Set<String> names = new HashSet<>();
+        String expected = SrtDocumentTest.SOURCE.replace("Hello!", "Živjo!")
+            .replace("How are you?", "Kako si?").replace("Good morning.", "Dobro jutro.");
         try (ZipInputStream zip = new ZipInputStream(new FileInputStream(new File(provider.directory, "results.zip")), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                assertTrue(entry.getName().endsWith(".sl.srt"));
-                String output = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
-                assertTrue(output.contains("Živjo!")); assertTrue(output.contains("Kako si?")); assertTrue(output.contains("Dobro jutro."));
-                assertEquals(3, SrtDocument.parse(output).lines.size()); count++;
+                assertTrue(names.add(entry.getName()));
+                assertEquals(expected, new String(zip.readAllBytes(), StandardCharsets.UTF_8));
             }
         }
-        assertEquals(25, calls.get()); assertEquals(25, count);
+        for (JobStore.Job job : jobs) assertTrue(names.contains(job.outputName()));
+        assertEquals(30, calls.get()); assertEquals(30, names.size());
     }
-    @Test public void rejects26FilesAndPreservesPreviousQueue() throws Exception {
+    @Test public void appendingTheThirtiethFileRetainsTheQueueAndRefusesAnExtraFile() throws Exception {
+        activity.onActivityResult(100, Activity.RESULT_OK, files(29,SrtDocumentTest.SOURCE)); awaitIo();
+        activity.onActivityResult(104, Activity.RESULT_OK, files(1,SrtDocumentTest.SOURCE)); awaitIo();
+        JobStore store = new JobStore(activity);
+        var full = store.load();
+        assertEquals(30, full.size());
+        activity.onActivityResult(104, Activity.RESULT_OK, files(1,SrtDocumentTest.SOURCE)); awaitIo();
+        var after = store.load();
+        assertEquals(full.size(),after.size());
+        for (int i=0;i<full.size();i++) assertEquals(full.get(i).id,after.get(i).id);
+    }
+    @Test public void rejects31FilesAndPreservesPreviousQueue() throws Exception {
         activity.onActivityResult(100, Activity.RESULT_OK, files(1, SrtDocumentTest.SOURCE)); awaitIo();
         String id = new JobStore(activity).load().get(0).id;
-        activity.onActivityResult(100, Activity.RESULT_OK, files(26, SrtDocumentTest.SOURCE)); awaitIo();
+        activity.onActivityResult(100, Activity.RESULT_OK, files(31, SrtDocumentTest.SOURCE)); awaitIo();
         assertEquals(id, new JobStore(activity).load().get(0).id);
     }
     @Test public void malformedSelectionPreservesPreviousQueue() throws Exception {

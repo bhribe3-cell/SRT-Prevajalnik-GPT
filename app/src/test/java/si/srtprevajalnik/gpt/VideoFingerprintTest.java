@@ -19,12 +19,12 @@ public class VideoFingerprintTest {
             try (FileInputStream in = new FileInputStream(file)) { assertNotEquals(original, VideoFingerprint.read(in.getChannel())); }
         } finally { file.delete(); }
     }
-    @Test public void twentyGigabyteSparseFileIsFingerprintableWithoutAllocatingItInMemory() throws Exception {
-        File file = File.createTempFile("movie-20gb", ".bin");
+    @Test public void twentyFiveGigabyteSparseFileIsFingerprintableWithoutAllocatingItInMemory() throws Exception {
+        File file = File.createTempFile("movie-25gb", ".bin");
         try {
-            try (RandomAccessFile rw = new RandomAccessFile(file, "rw")) { rw.setLength(20_000_000_000L); rw.seek(19_999_999_999L); rw.write(7); }
+            try (RandomAccessFile rw = new RandomAccessFile(file, "rw")) { rw.setLength(25_000_000_000L); rw.seek(24_999_999_999L); rw.write(7); }
             try (FileInputStream input = new FileInputStream(file)) { assertEquals(64, VideoFingerprint.read(input.getChannel()).length()); }
-            try (RandomAccessFile rw = new RandomAccessFile(file, "rw")) { rw.setLength(20_000_000_001L); }
+            try (RandomAccessFile rw = new RandomAccessFile(file, "rw")) { rw.setLength(25_000_000_001L); }
             try (FileInputStream input = new FileInputStream(file)) { assertThrows(IllegalArgumentException.class, () -> VideoFingerprint.read(input.getChannel())); }
         } finally { file.delete(); }
     }

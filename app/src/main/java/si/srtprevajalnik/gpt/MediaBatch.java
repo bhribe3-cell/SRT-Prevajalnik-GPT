@@ -66,19 +66,20 @@ final class MediaBatch {
             if (!extract && q.subtitles(item).isFile()) return;
             if (extract || !pcm.exists()) {
                 if (audio == null) audio = new MediaAudio(context);
-                long size = MediaDocuments.info(context, source).size();
+                var info = MediaDocuments.info(context, source);
+                long limit = extract || MediaQueue.isVideo(info.name()) || MediaQueue.isVideo(item.name)
+                    ? VideoTimeline.MAX_VIDEO_BYTES : Long.MAX_VALUE;
                 Files.deleteIfExists(input.toPath()); Files.deleteIfExists(output.toPath());
-                if (size > work.getUsableSpace()) throw new IOException("Za začasno kopijo izbrane datoteke na telefonu ni dovolj prostora.");
-                MediaDocuments.copy(context.getContentResolver().openInputStream(source), new FileOutputStream(input),
-                    size, check, n -> update(item, "Berem datoteko", n * 12 / 100));
-                long duration = audio.duration(input, check);
-                long expected = duration * (extract ? ("WAV".equals(q.format) ? 1536 : q.bitrate) : 256) / 8;
-                if (expected > work.getUsableSpace()) throw new IOException("Za pripravo zvoka ni dovolj prostega prostora na telefonu.");
-                int span = extract ? 76 : 18;
-                update(item, "Pretvarjam zvok", 12);
-                audio.encode(input, output, extract ? q.format : "PCM", q.bitrate, duration,
-                    n -> update(item, "Pretvarjam zvok", 12 + n * span / 100), check);
-                Files.delete(input.toPath());
+                try (var media = MediaInput.open(context, source, input, info.size(), limit, check,
+                        n -> update(item, "Berem datoteko", n * 12 / 100))) {
+                    long duration = audio.duration(media.argument, media.stdin, check);
+                    long expected = duration * (extract ? ("WAV".equals(q.format) ? 1536 : q.bitrate) : 256) / 8;
+                    if (expected > work.getUsableSpace()) throw new IOException("Za pripravo zvoka ni dovolj prostega prostora na telefonu.");
+                    int span = extract ? 76 : 18;
+                    update(item, "Pretvarjam zvok", 12);
+                    audio.encode(media.argument, media.stdin, output, extract ? q.format : "PCM", q.bitrate, duration,
+                        n -> update(item, "Pretvarjam zvok", 12 + n * span / 100), check);
+                }
                 check.check();
                 if (extract) {
                     saveAudio(q, item, output);

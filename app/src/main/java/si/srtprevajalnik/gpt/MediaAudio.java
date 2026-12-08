@@ -26,9 +26,9 @@ final class MediaAudio {
     }
     void cancel() { Process p = active; if (p != null) p.destroyForcibly(); }
 
-    static List<String> encodeArgs(File source, File output, String format, int kbps) {
+    private static List<String> encodeArgs(String source, File output, String format, int kbps) {
         List<String> args = new ArrayList<>(List.of("-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-progress", "pipe:1", "-nostats", "-protocol_whitelist", "file", "-i", source.getPath(), "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1"));
+            "-progress", "pipe:1", "-nostats", "-protocol_whitelist", "fd,file", "-i", source, "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1"));
         if ("PCM".equals(format)) {
             args.addAll(List.of("-af", "aresample=16000:async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "s16le"));
         } else if ("WAV".equals(format)) {
@@ -42,9 +42,6 @@ final class MediaAudio {
         args.add(output.getPath()); return args;
     }
 
-    private Process start(String executable, List<String> args, OpenAiTranslator.Cancel cancel) throws Exception {
-        return start(executable, args, null, null, cancel);
-    }
     Process start(String executable, List<String> args, File directory, File stdin, OpenAiTranslator.Cancel cancel) throws Exception {
         return start(executable,args,directory,stdin,null,cancel);
     }
@@ -68,8 +65,11 @@ final class MediaAudio {
         return active;
     }
     long duration(File source, OpenAiTranslator.Cancel cancel) throws Exception {
-        Process p = start("libffprobe.so", List.of("-v", "error", "-protocol_whitelist", "file", "-select_streams", "a:0", "-show_entries",
-            "stream=codec_type:format=duration", "-of", "default=nw=1", source.getPath()), cancel);
+        return duration(source.getPath(), null, cancel);
+    }
+    long duration(String source, File stdin, OpenAiTranslator.Cancel cancel) throws Exception {
+        Process p = start("libffprobe.so", List.of("-v", "error", "-protocol_whitelist", "fd,file", "-select_streams", "a:0", "-show_entries",
+            "stream=codec_type:format=duration", "-of", "default=nw=1", source), null, stdin, cancel);
         boolean audio = false; long duration = 0;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
@@ -85,7 +85,11 @@ final class MediaAudio {
         } finally { p.destroy(); active = null; }
     }
     void encode(File source, File output, String format, int kbps, long duration, IntConsumer percent, OpenAiTranslator.Cancel cancel) throws Exception {
-        Process p = start("libffmpeg.so", encodeArgs(source, output, format, kbps), cancel);
+        encode(source.getPath(), null, output, format, kbps, duration, percent, cancel);
+    }
+    void encode(String source, File stdin, File output, String format, int kbps, long duration,
+                IntConsumer percent, OpenAiTranslator.Cancel cancel) throws Exception {
+        Process p = start("libffmpeg.so", encodeArgs(source, output, format, kbps), null, stdin, cancel);
         String diagnostic = ""; boolean success = false;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
             String line;

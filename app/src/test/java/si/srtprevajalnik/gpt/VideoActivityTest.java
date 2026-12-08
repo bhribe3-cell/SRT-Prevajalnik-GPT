@@ -63,7 +63,7 @@ public class VideoActivityTest {
     }
     @Test public void selectingVideoUsesPersistableAndroidDocumentPicker() {
         View root = activity.getWindow().getDecorView();
-        findText(root, "Izberi film (do 20 GB)").performClick();
+        findText(root, "Izberi film (do 25 GB)").performClick();
         Intent intent = shadowOf(activity).getNextStartedActivityForResult().intent;
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.getAction());
         assertTrue((intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);

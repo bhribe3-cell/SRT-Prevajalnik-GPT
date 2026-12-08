@@ -9,6 +9,11 @@ import java.io.*;
 import java.util.*;
 
 final class MediaQueue {
+    private static final Set<String> VIDEOS = Set.of("mp4","mkv","avi","mov","webm","mpeg","mpg","m4v");
+    static boolean isVideo(String name) {
+        return VIDEOS.contains(name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+    }
+
     static final class Item {
         final String id, name, uri;
         String source = "auto", target = "sl";

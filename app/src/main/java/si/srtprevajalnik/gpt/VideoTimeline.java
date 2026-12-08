@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Timeline calculations use milliseconds and never load the video into memory. */
 final class VideoTimeline {
-    static final long MAX_VIDEO_BYTES = 20_000_000_000L;
+    static final long MAX_VIDEO_BYTES = 25_000_000_000L;
     static final long MAX_AUDIO_UPLOAD_BYTES = 24_000_000L;
     static final int MAX_FRAME_BATCH = 8;
     static final long FRAME_INTERVAL_MS = 500;
@@ -13,7 +13,7 @@ final class VideoTimeline {
     record Sample(long timeMs, String text) {}
 
     static void checkVideoSize(long size) {
-        if (size > MAX_VIDEO_BYTES) throw new IllegalArgumentException("Film je večji od 20 GB.");
+        if (size > MAX_VIDEO_BYTES) throw new IllegalArgumentException("Film je večji od 25 GB.");
         if (size == 0) throw new IllegalArgumentException("Film je prazen.");
         // A provider is allowed to report -1 when the size is unknown.
         if (size < -1) throw new IllegalArgumentException("Neveljavna velikost filma.");

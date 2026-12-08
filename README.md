@@ -6,9 +6,9 @@ Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov.
 
 Na začetnem zaslonu izberi enega od petih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
-- **Prevod SRT podnapisov** sprejme do 25 datotek. Lahko jih izbereš hkrati ali postopoma dodajaš po eno. Dokončano datoteko shrani posamično, vse skupaj v mapo ali v ZIP.
+- **Prevod SRT podnapisov** sprejme do 30 datotek. Lahko jih izbereš hkrati ali postopoma dodajaš po eno. Dokončano datoteko shrani posamično, vse skupaj v mapo ali v ZIP.
 - **Convert Video to Audio & Audio to SRT** lokalno pretvori prvo zvočno sled v MP3, M4A, zvočni MP4 ali WAV. Iz zvoka ali videa lahko izdelaš podnapise, urediš besedilo in čase ter izvoziš SRT, VTT ali TXT. **Zapeči podnapise v film** lokalno izdela nov MP4.
-- **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 20 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
+- **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 25 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
 
 - **Video v zvok (samo govor)** sprejme film ali zvočno datoteko. Na telefonu poudari dialog, z nevronskim filtrom zmanjša šum in s primerjavo ponavljajočih se zvočnih vzorcev oslabi glasbeno spremljavo. Kakovost ločevanja je odvisna od posnetka, zlasti kadar se glas in glasba prekrivata. Izvirni govor lahko izvoziš brez ključa API. Za prepis aplikacija uporabi izvirno sled, da filtriranje tišjih glasov ne vpliva na prepoznavo. Prevedeni govor lahko poslušaš in izvoziš kot MP3, M4A, WAV ali kot nov sinhroniziran MP4. Izbereš lahko umetni glas in hitrost. Časovno usklajeni način ohrani začetek vsakega dialoga ter daljšo repliko pospeši, da se konča pravočasno.
@@ -28,7 +28,7 @@ Naenkrat se izvaja eno opravilo: če je dejaven drug modul, počakaj ali tam tap
 1. Namesti podpisani APK na telefon. Ob namestitvi po potrebi dovoli nameščanje aplikacij za brskalnik oziroma upravitelja datotek, s katerim si odprl APK.
 2. V aplikacijo vnesi svoj **OpenAI API-ključ** in tapni **Shrani ključ**. Ključ pridobiš na https://platform.openai.com/api-keys. API potrebuje svoje dobroimetje; naročnina ChatGPT ne vključuje porabe API-ja. Ključa ne objavljaj na GitHubu ali v pogovoru.
 3. Izberi model: privzeti `gpt-4.1-mini` ali `gpt-4.1`.
-4. V modulu **Prevod SRT podnapisov** izberi izvorni in ciljni jezik in tapni **Izberi SRT datoteke (do 25)**. V Androidovem izbirniku pridrži prvo datoteko in označi druge. Izbor nad 25 je zavrnjen v celoti; obstoječi izbor ostane ohranjen.
+4. V modulu **Prevod SRT podnapisov** izberi izvorni in ciljni jezik in tapni **Izberi SRT datoteke (do 30)**. V Androidovem izbirniku pridrži prvo datoteko in označi druge. Izbor nad 30 je zavrnjen v celoti; obstoječi izbor ostane ohranjen.
 5. Začni prevajanje. Aplikacija pokaže napredek po datotekah in vrsticah. Omogoči obvestila za prikaz napredka tudi zunaj aplikacije. Internet mora ostati na voljo.
 6. Po potrebi tapni **Ustavi prevajanje**, nato **Nadaljuj / ponovi**. Že potrjeni paketi so shranjeni na telefonu. Zadnja nedokončana zahteva se lahko ponovi in povzroči dodatno porabo API-ja.
 7. Tapni gumb za shranjevanje SRT v mapo in izberi izhodno mapo ali **Shrani vse prevedene kot ZIP** ter izberi ime in mesto shranjevanja. Izvoz vsebuje samo v celoti zaključene in preverjene prevode. Če so nekatere datoteke neuspešne, jih lahko ponovno obdelaš.
@@ -68,7 +68,7 @@ Za podpisano izdajo nastavi `SRT_KEYSTORE`, `SRT_KEYSTORE_PASSWORD` in uporabi k
 
 Izdaja nastane v `app/build/outputs/apk/release/app-release.apk`. Brez nastavitve podpisnega ključa Gradle izdela nepodpisano izdajo. Podpisni ključ hrani ločeno: za nadgradnjo iste namestitve bo potreben isti ključ. Ključev ne dodajaj v repozitorij.
 
-Preizkusi vključujejo obdelavo in izvoz 25 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
+Preizkusi vključujejo obdelavo in izvoz 30 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
 
 ### Unburn Subtitles – Odpeči podnapise iz videa (1.7.0)
 

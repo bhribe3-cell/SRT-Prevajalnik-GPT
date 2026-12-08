@@ -18,7 +18,6 @@ import java.util.concurrent.*;
 
 public final class MediaActivity extends MediaScreen {
     private static final int PICK = 61, FOLDER = 62;
-    private static final Set<String> VIDEOS = Set.of("mp4","mkv","avi","mov","webm","mpeg","mpg","m4v");
     private static final Set<String> AUDIO = Set.of("mp3","m4a","mp4","wav","aac","flac","ogg","oga");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -128,8 +127,9 @@ public final class MediaActivity extends MediaScreen {
             for (Uri uri : uris) {
                 var info = MediaDocuments.info(this, uri);
                 String ext = info.name().substring(info.name().lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
-                if (!VIDEOS.contains(ext) && (sound || !AUDIO.contains(ext)))
+                if (!MediaQueue.isVideo(info.name()) && (sound || !AUDIO.contains(ext)))
                     throw new IOException("Nepodprta oblika datoteke " + info.name());
+                if (MediaQueue.isVideo(info.name())) VideoTimeline.checkVideoSize(info.size());
                 var item = new MediaQueue.Item(UUID.randomUUID().toString(),info.name(),uri.toString());
                 item.source = source; item.target = target; next.add(item);
             }

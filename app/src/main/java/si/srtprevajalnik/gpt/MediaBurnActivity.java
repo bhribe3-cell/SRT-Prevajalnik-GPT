@@ -35,7 +35,7 @@ public final class MediaBurnActivity extends MediaScreen {
         button(root,Ui.t("‹ Video in zvok"),this::finish);
         text(root,Ui.t("Zapeči podnapise v film"),23,true);
         text(root,Ui.t("Telefon vriše podnapise v sliko in shrani nov MP4 v izbrano mapo."),15,false);
-        movie=button(root,Ui.t("Izberi film (do 20 GB)"),() -> pick(MOVIE));
+        movie=button(root,Ui.t("Izberi film (do 25 GB)"),() -> pick(MOVIE));
         movieLabel=text(root,"",15,false);
         srt=button(root,Ui.t("Izberi datoteko SRT"),() -> pick(SRT));
         internal=button(root,Ui.t("Uporabi podnapise iz aplikacije"),this::chooseSaved);
