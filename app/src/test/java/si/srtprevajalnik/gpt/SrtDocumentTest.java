@@ -82,9 +82,9 @@ public class SrtDocumentTest {
         String output = TranslationEngine.translate(SrtDocument.parse(source), Map.of(), fake(new AtomicInteger()), () -> {}, p -> {});
         assertEquals(source.replace("Hello!", "Živjo!").replace("Good morning.", "Dobro jutro."), output);
     }
-    @Test public void acceptsExactlyOneThrough25Files() {
-        SubtitleFiles.validateCount(1); SubtitleFiles.validateCount(25);
-        assertThrows(IllegalArgumentException.class, () -> SubtitleFiles.validateCount(26));
+    @Test public void acceptsExactlyOneThrough30Files() {
+        SubtitleFiles.validateCount(1); SubtitleFiles.validateCount(30);
+        assertThrows(IllegalArgumentException.class, () -> SubtitleFiles.validateCount(31));
         assertThrows(IllegalArgumentException.class, () -> SubtitleFiles.validateCount(0));
     }
     @Test public void exportNamesAreUniqueAndCannotEscapeArchive() {

@@ -7,7 +7,7 @@ import java.util.zip.*;
 
 final class SubtitleFiles {
     static void validateCount(int count) {
-        if (count < 1 || count > 25) throw new IllegalArgumentException("Izberi od 1 do 25 datotek SRT. Izbor ni bil spremenjen.");
+        if (count < 1 || count > JobStore.MAX_FILES) throw new IllegalArgumentException("Izberi od 1 do " + JobStore.MAX_FILES + " datotek SRT. Izbor ni bil spremenjen.");
     }
     static String safeName(String name) {
         String safe = name == null ? "podnapisi.srt" : name.replaceAll("[\\\\/\\p{Cntrl}]", "_").strip();

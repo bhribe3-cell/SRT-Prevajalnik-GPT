@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         LinearLayout work = card(root);
         text(work, Ui.t("Izberi in prevedi"), 20, true);
         languages = new LanguageFields(work,"srt");
-        select = button(work, Ui.t("Izberi SRT datoteke (do 25)"), v -> chooseFiles());
+        select = button(work, Ui.t("Izberi SRT datoteke (do " + JobStore.MAX_FILES + ")"), v -> chooseFiles());
         append = button(work,Ui.t("Dodaj eno datoteko SRT"),v -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),APPEND));
         text(work,Ui.t("Jezika se shranita z vsako izbrano datoteko. Datoteke lahko dodajaš tudi posamično."),15,false);
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
             export.setEnabled(!FILE_IO.get() && !running && !movieRunning && complete > 0); zip.setEnabled(!FILE_IO.get() && !running && !movieRunning && complete > 0);
             model.setEnabled(!FILE_IO.get() && !running && !movieRunning); apiKey.setEnabled(!running && !movieRunning);
             start.setText(jobs.stream().anyMatch(j -> j.done > 0 || "Napaka".equals(j.status)) ? Ui.t("Nadaljuj / ponovi") : Ui.t("Prevedi podnapise"));
-            summary.setText(jobs.isEmpty() ? Ui.t("Izbranih ni še nobenih datotek.") : Ui.t("Datoteke: ") + jobs.size() + Ui.t("/25 · Dokončano: ") + complete + "/" + jobs.size() + (running ? Ui.t(" · Prevajam …") : ""));
+            summary.setText(jobs.isEmpty() ? Ui.t("Izbranih ni še nobenih datotek.") : Ui.t("Datoteke: ") + jobs.size() + Ui.t("/" + JobStore.MAX_FILES + " · Dokončano: ") + complete + "/" + jobs.size() + (running ? Ui.t(" · Prevajam …") : ""));
             sig.append(running);
             if (!signature.equals(sig.toString())) {
                 signature = sig.toString(); fileList.removeAllViews();

@@ -101,6 +101,7 @@ final class VoiceWork {
         update("Berem datoteko",0);
         if (!input.isFile()) {
             var info=MediaDocuments.info(context,uri);
+            VideoTimeline.checkVideoSize(info.size());
             if(info.size()>dir.getUsableSpace()) throw new IOException("Za začasno kopijo izbrane datoteke na telefonu ni dovolj prostora.");
             try {
                 MediaDocuments.copy(context.getContentResolver().openInputStream(uri),new FileOutputStream(tmp),info.size(),
@@ -108,6 +109,7 @@ final class VoiceWork {
                 publish(tmp,input);
             } finally { tmp.delete(); }
         }
+        VideoTimeline.checkVideoSize(input.length());
         tools=new MediaAudio(context); long duration=tools.duration(input,check);
         File pcm=new File(dir,"source.pcm");
         String extension=extension(output,format);

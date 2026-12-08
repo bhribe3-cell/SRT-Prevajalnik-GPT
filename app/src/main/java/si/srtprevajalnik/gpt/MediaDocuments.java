@@ -36,7 +36,7 @@ final class MediaDocuments {
             int n, last = -1;
             while ((n = input.read(buf)) != -1) {
                 cancel.check();
-                if (done > limit - n) throw new IOException("Film je večji od 20 GB.");
+                if (done > limit - n) throw new IOException("Film je večji od 25 GB.");
                 output.write(buf, 0, n); done += n;
                 int value = size > 0 ? (int)Math.min(99, done * 100.0 / size) : 0;
                 if (value != last) { last = value; percent.accept(value); }

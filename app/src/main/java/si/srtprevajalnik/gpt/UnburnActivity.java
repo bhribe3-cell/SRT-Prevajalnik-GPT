@@ -50,7 +50,7 @@ public final class UnburnActivity extends MediaScreen {
             if(mode.equals(radio.getTag()))modes.check(radio.getId());
         }
         modes.setOnCheckedChangeListener((group,id)->{mode=(String)group.findViewById(id).getTag();prefs.edit().putString("operation",mode).apply();refresh();});
-        pick=button(root,"Izberi film (do 20 GB)",this::choose);file=text(root,"",17,true);
+        pick=button(root,"Izberi film (do 25 GB)",this::choose);file=text(root,"",17,true);
         extraction=column();root.addView(extraction);
         tracks=spinner(extraction,List.of(Ui.t("Samodejno")) ,0,"Vir podnapisov");
         region=spinner(extraction,List.of(Ui.t("Celotna slika"),Ui.t("Spodnja polovica"),Ui.t("Zgornja polovica")),Math.max(0,REGIONS.indexOf(prefs.getString("region","auto"))),"Območje OCR");

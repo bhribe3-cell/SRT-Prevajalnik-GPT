@@ -81,7 +81,7 @@ final class YoutubeMovie {
             throw new IOException(downloadError(e.getMessage()), e);
         }
         cancel.check();
-        if (!movie.isFile()) throw new IOException("Prenos ni ustvaril datoteke MP4. Preveri, ali gre za prenos v živo oziroma film nad 20 GB.");
+        if (!movie.isFile()) throw new IOException("Prenos ni ustvaril datoteke MP4. Preveri, ali gre za prenos v živo oziroma film nad 25 GB.");
         VideoTimeline.checkVideoSize(movie.length());
     }
 

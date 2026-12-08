@@ -3,7 +3,6 @@ package si.srtprevajalnik.gpt;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import java.io.*;
 import java.nio.ByteBuffer;
@@ -85,27 +84,11 @@ final class MediaBurn {
             check.check();
             tools = new MediaAudio(context);
             File output = new File(work,"output.mp4");
-            try (ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(movie,"r")) {
-                if (pfd == null) throw new IOException("Filma ni mogoče odpreti.");
-                long size = pfd.getStatSize();
-                VideoTimeline.checkVideoSize(size);
-                File descriptor = new File("/proc/self/fd/" + pfd.getFd());
-                boolean direct = size > 0 && descriptor.canRead();
-                if (direct) {
-                    // Confirm this provider permits reopening the descriptor for the child's stdin.
-                    try (var test = new FileInputStream(descriptor)) { test.getChannel().position(0); }
-                    catch (IOException denied) { direct = false; }
-                }
-                File input = null;
-                if (!direct) {
-                    input = new File(work,"input.movie");
-                    if (reported > work.getUsableSpace()) throw new IOException("Za branje filma iz tega vira ni dovolj prostega prostora.");
-                    MediaDocuments.copy(context.getContentResolver().openInputStream(movie),new FileOutputStream(input),
-                        reported,VideoTimeline.MAX_VIDEO_BYTES,check,n -> update("Berem film",n/10));
-                }
-                final boolean directInput = direct;
-                render(tools,work,input,direct ? descriptor : null,output,check,
-                    n -> update("Vrisujem podnapise",inputPhase(n, directInput)));
+            try (var media = MediaInput.open(context,movie,new File(work,"input.movie"),reported,
+                    VideoTimeline.MAX_VIDEO_BYTES,check,n -> update("Berem film",n/10))) {
+                boolean direct = media.stdin != null;
+                render(tools,work,direct ? null : media.file,media.stdin,output,check,
+                    n -> update("Vrisujem podnapise",inputPhase(n,direct)));
             }
             check.check();
             String name = SubtitleFiles.safeName(prefs.getString("movieName","Film")).replaceFirst("\\.[^.]+$","") + ".podnapisi.mp4";

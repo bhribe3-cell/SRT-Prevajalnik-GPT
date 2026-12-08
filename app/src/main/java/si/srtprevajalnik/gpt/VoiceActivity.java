@@ -65,7 +65,7 @@ public final class VoiceActivity extends MediaScreen {
         try {
             if(request==PICK) {
                 var info=MediaDocuments.info(this,uri);
-                if(info.size()>VideoTimeline.MAX_VIDEO_BYTES) throw new IOException("Film je večji od 20 GB.");
+                VideoTimeline.checkVideoSize(info.size());
                 getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 if(uri.toString().equals(prefs.getString("uri",""))) return;
                 String previous=prefs.getString("id","");

@@ -15,7 +15,7 @@ import java.util.concurrent.Semaphore;
 final class VideoFrameReader implements AutoCloseable {
     private static final long FRAME_TIMEOUT_MS = 60_000;
     private static final Semaphore FRAME_SLOT = new Semaphore(1);
-    private MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+    private MediaMetadataRetriever retriever;
     private final Context context;
     private final Uri uri;
     private int framesSinceReset;
@@ -33,6 +33,7 @@ final class VideoFrameReader implements AutoCloseable {
             if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) size = cursor.getLong(0);
         }
         VideoTimeline.checkVideoSize(size); sizeBytes = size;
+        retriever = new MediaMetadataRetriever();
         try {
             retriever.setDataSource(context, uri);
             String duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);

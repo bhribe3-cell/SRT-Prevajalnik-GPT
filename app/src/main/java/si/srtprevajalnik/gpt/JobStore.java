@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 final class JobStore {
-    static final int MAX_FILES = 25;
+    static final int MAX_FILES = 30;
     static final class Job {
         String id, name, status = "Čaka", error = "";
         String sourceLanguage = "auto", targetLanguage = "sl";

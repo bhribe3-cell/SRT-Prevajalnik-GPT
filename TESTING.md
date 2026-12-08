@@ -1,3 +1,9 @@
+# Preverjanje izdaje 1.8.1
+
+`MainActivityTest` uvozi 30 SRT prek Androidovega izbirnika. Prevajalnik dobi testni odgovor API-ja. Preizkus prebere vseh 30 datotek iz izvoženega ZIP in primerja celotno besedilo, časovne oznake, številčenje in prelome vrstic. Preveri tudi posamični izvoz ter zavrnitev 31. datoteke pri zamenjavi in dodajanju.
+
+`VideoSizeDeviceTest` iz kratkega MP4 z zvokom ustvari redko datoteko z natanko 25.000.000.000 bajti. Indeks MP4 je na koncu te datoteke. Prek ponudnika dokumentov sproži navadno paketno pretvorbo v M4A in preveri trajanje zvoka. Po dodatnem bajtu mora aplikacija zavrniti datoteko. `VideoFingerprintTest` preveri še dostop do konca datoteke prek 64-bitnega odmika.
+
 # Preverjanje izdaje 1.1.3
 
 Uporabnik je prijavil zastoj pri 184/11818 potrjenih sličicah: dekoder ni prebral sličice pri 93500 ms. Uporabnikove datoteke in naprave nismo imeli na voljo. Novi regresijski preizkus s simulirano napako nadaljuje s 184 potrjenih sličic, ponovno prebere isto časovno točko po obnovitvi dekoderja in ob neuspehu preskusi sličico do 100 ms stran. Če noben poskus ne uspe, ne pošlje nepopolnega paketa in ne premakne potrjenega napredka. Ponovni poskus bližnje sličice lahko vpliva na zelo kratke dialoge, zato to ni zagotovilo popolnega prepoznavanja.
@@ -83,7 +89,7 @@ Prvi preizkus po namestitvi:
 
 1. Shrani svoj API-ključ in izberi en kratek angleški SRT.
 2. Prevedi ga, shrani v mapo Prenosi in odpri rezultat. Primerjaj število podnapisov, številke in časovne vrstice z izvirnikom ter preglej slovenski prevod.
-3. Izberi 25 datotek, med prevajanjem zamenjaj aplikacijo oziroma zavrti telefon, nato preveri napredek in ZIP.
+3. Izberi 30 datotek, med prevajanjem zamenjaj aplikacijo oziroma zavrti telefon, nato preveri napredek in ZIP.
 4. Ustavi in nadaljuj; že potrjene vrstice morajo ostati ohranjene. Ob prekinitvi omrežja preveri opis napake in ponoven poskus.
 
 ## Različica 1.6.0

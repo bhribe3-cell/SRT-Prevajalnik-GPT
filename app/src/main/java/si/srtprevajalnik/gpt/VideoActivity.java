@@ -73,7 +73,7 @@ public final class VideoActivity extends Activity {
             link.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
             link.setText(draftLink); root.addView(link);
             choose = button(root, Ui.t("Prenesi in prevedi"), v -> chooseYoutube());
-        } else choose = button(root, Ui.t("Izberi film (do 20 GB)"), v -> chooseMovie());
+        } else choose = button(root, Ui.t("Izberi film (do 25 GB)"), v -> chooseMovie());
         start = button(root, Ui.t("Začni / nadaljuj"), v -> begin());
         stop = button(root, Ui.t("Ustavi"), v -> {
             startService(new Intent(this, VideoProcessingService.class).setAction("cancel")); notice.setText(Ui.t("Ustavljam obdelavo …"));

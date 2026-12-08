@@ -6,8 +6,8 @@ import static org.junit.Assert.*;
 
 public class VideoTimelineTest {
     @Test public void rejectsLargeFilesAndSupportsUnknownProviderSizes() {
-        VideoTimeline.checkVideoSize(20_000_000_000L); VideoTimeline.checkVideoSize(-1);
-        assertThrows(IllegalArgumentException.class, () -> VideoTimeline.checkVideoSize(20_000_000_001L));
+        VideoTimeline.checkVideoSize(25_000_000_000L); VideoTimeline.checkVideoSize(-1);
+        assertThrows(IllegalArgumentException.class, () -> VideoTimeline.checkVideoSize(25_000_000_001L));
         assertThrows(IllegalArgumentException.class, () -> VideoTimeline.checkVideoSize(0));
     }
     @Test public void tracksRepeatedCaptionsGapsAndTheLastPartialFrame() {
