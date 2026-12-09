@@ -180,7 +180,7 @@ public final class MediaActivity extends MediaScreen {
             if (extract) {
                 q.format = (String)format.getSelectedItem(); q.bitrate = (Integer)rate.getSelectedItem(); q.save();
                 if (q.folder.isEmpty()) { tree(true); return; }
-            } else if (KeyVault.load(this).isEmpty()) throw new IOException("V modulu Prevod SRT podnapisov najprej shrani OpenAI API-ključ.");
+            } else if (KeyVault.load(this).isEmpty()) throw new IOException("V razdelku AI API ključ najprej shrani OpenAI API-ključ.");
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},63);
             startForegroundService(MovieMode.MEDIA.put(new Intent(this,VideoProcessingService.class)).putExtra("extract",extract));

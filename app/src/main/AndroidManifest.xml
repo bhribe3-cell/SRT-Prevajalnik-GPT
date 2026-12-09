@@ -13,6 +13,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ApiKeyActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".TranslationService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".VideoProcessingService" android:exported="false" android:foregroundServiceType="dataSync" />

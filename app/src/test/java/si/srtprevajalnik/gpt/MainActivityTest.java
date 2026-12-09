@@ -42,6 +42,35 @@ public class MainActivityTest {
         activity.onActivityResult(picker.requestCode,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(output))); awaitIo();
         assertEquals(rendered,JobStore.read(new FileInputStream(output)));
     }
+    @Test public void conversionRunsOfflineForOneThenAllWithoutTouchingPreviousTranslations() throws Exception {
+        activity.onActivityResult(100,Activity.RESULT_OK,files(1,SrtDocumentTest.SOURCE));awaitIo();
+        String existingId=new JobStore(activity).load().get(0).id;
+        controller.pause().stop().destroy();
+        controller=Robolectric.buildActivity(MainActivity.class,new Intent().putExtra("convert",true)).setup();
+        activity=controller.get();
+        activity.onActivityResult(100,Activity.RESULT_OK,files(2,SrtDocumentTest.SOURCE));awaitIo();
+        var store=new JobStore(activity,true);var jobs=store.load();
+        jobs.get(0).format="ASS";jobs.get(1).format="VTT";store.save(jobs);
+        var service=Robolectric.buildService(TranslationService.class).create();
+        try{
+            for(boolean single:new boolean[]{true,false}){
+                Intent run=new Intent().putExtra("convert",true);
+                if(single)run.putExtra("job",jobs.get(1).id);
+                service.get().onStartCommand(run,0,1);
+                long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+                while(TranslationService.RUNNING.get()&&System.nanoTime()<until)Thread.sleep(10);
+                assertFalse(TranslationService.RUNNING.get());jobs=store.load();
+                assertEquals(jobs.get(1).error,"Končano",jobs.get(1).status);
+                assertEquals(single?"Čaka":"Končano",jobs.get(0).status);
+            }
+            activity.onActivityResult(102,Activity.RESULT_OK,new Intent().setData(Uri.parse("content://srt.test/converted.zip")));awaitIo();
+            try(var zip=new ZipInputStream(new FileInputStream(new File(provider.directory,"converted.zip")))){
+                assertEquals("English-0.ass",zip.getNextEntry().getName());assertTrue(new String(zip.readAllBytes(),StandardCharsets.UTF_8).contains("[Events]"));
+                assertEquals("English-1.vtt",zip.getNextEntry().getName());assertTrue(new String(zip.readAllBytes(),StandardCharsets.UTF_8).startsWith("WEBVTT"));
+            }
+            assertEquals(existingId,new JobStore(activity).load().get(0).id);
+        }finally{service.destroy();}
+    }
     @Test public void importedSelectionRetainsItsTargetEvenIfSpinnerChanges() throws Exception {
         Field target = MainActivity.class.getDeclaredField("languages"); target.setAccessible(true);
         android.widget.Spinner spinner = ((LanguageFields) target.get(activity)).target;

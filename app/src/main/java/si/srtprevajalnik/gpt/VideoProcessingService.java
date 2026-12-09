@@ -121,12 +121,12 @@ public final class VideoProcessingService extends Service {
                 if (captions != null) {
                     if (!store.captionsFile().isFile()) captions.save(store.captionsFile());
                     if (key.isEmpty() && !captions.language().equals(job.target))
-                        throw new IllegalArgumentException("Za prevod shrani OpenAI API-ključ v modulu Prevod SRT podnapisov.");
+                        throw new IllegalArgumentException("Za prevod shrani OpenAI API-ključ v razdelku AI API ključ.");
                     translateDocument(store,job,SrtDocument.parse(captions.srt()),key,model,captions.language(),mode);
                     return;
                 }
             }
-            if (key.isEmpty()) throw new IllegalArgumentException("Za prepis govora shrani OpenAI API-ključ v modulu Prevod SRT podnapisov.");
+            if (key.isEmpty()) throw new IllegalArgumentException("Za prepis govora shrani OpenAI API-ključ v razdelku AI API ključ.");
             if (mode == MovieMode.YOUTUBE && job.fingerprint.isEmpty()) {
                 job.status = "Prenašam zvok"; job.error = ""; store.save(job);
                 getSystemService(NotificationManager.class).notify(2, notification(job.status, mode));

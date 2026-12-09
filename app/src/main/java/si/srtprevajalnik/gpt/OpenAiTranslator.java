@@ -12,6 +12,8 @@ public final class OpenAiTranslator {
     public interface Progress { void confirmed(Map<String, String> translations) throws Exception; }
     interface Exchange { String complete(JSONObject request) throws Exception; }
     private static final int LENGTH_REPAIR = 3;
+    interface Usage { void record(long input,long cached,long output); }
+    Usage usage;
     private final String key, model;
     private final TargetLanguage target;
     private final TargetLanguage source;
@@ -254,7 +256,7 @@ public final class OpenAiTranslator {
             + "previous_line and next_line, when present, are CONTEXT ONLY. Translate only the text field for each requested id. "
             + "Preserve every ⟦Tn⟧ formatting placeholder exactly once in the original order, with translated words between the corresponding placeholders. "
             + "Do not add markup, explanations, markdown or quotes around translations. Translate for subtitles; adjacent entries provide context.";
-        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? 32768 : 12000)
+        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? (model.startsWith("gpt-4o")?16384:32768) : 12000)
             .put("messages", new JSONArray().put(new JSONObject().put("role", "system").put("content", instructions))
                 .put(new JSONObject().put("role", "user").put("content", entries.toString())))
             .put("response_format", new JSONObject().put("type", "json_schema").put("json_schema", new JSONObject()
@@ -277,7 +279,13 @@ public final class OpenAiTranslator {
             }
             if (status >= 400 && status < 500) throw new FatalException("OpenAI je zavrnil zahtevo (HTTP " + status + "). Preveri dostop do izbranega modela.");
             if (status != 200) throw new IOException("Strežnik OpenAI ni dosegljiv (HTTP " + status + ").");
-            return completionText(new JSONObject(read(connection.getInputStream())));
+            JSONObject response=new JSONObject(read(connection.getInputStream()));
+            var tokens=response.optJSONObject("usage");
+            if(usage!=null && tokens!=null){
+                var details=tokens.optJSONObject("prompt_tokens_details");
+                usage.record(tokens.optLong("prompt_tokens"),details==null?0:details.optLong("cached_tokens"),tokens.optLong("completion_tokens"));
+            }
+            return completionText(response);
         } finally { activeConnection = null; connection.disconnect(); }
     }
     static String completionText(JSONObject response) throws JSONException, IOException {

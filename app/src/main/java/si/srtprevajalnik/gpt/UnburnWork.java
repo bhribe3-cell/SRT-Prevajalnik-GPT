@@ -127,7 +127,7 @@ final class UnburnWork {
             var store=new VideoJobStore(translated); output=store.outputFile();
             if(!output.exists()) {
                 String api=KeyVault.load(c);
-                if(api.isEmpty())throw new IOException("Za prevod shrani OpenAI API-ključ v modulu Prevod SRT podnapisov.");
+                if(api.isEmpty())throw new IOException("Za prevod shrani OpenAI API-ključ v razdelku AI API ključ.");
                 translator=new OpenAiTranslator(api,c.getSharedPreferences("settings",0).getString("model","gpt-4.1-mini"),source,target,null);
                 update("Prevajam",80);
                 String complete=TranslationEngine.translate(doc,store.loadTranslations(doc),translator,check,lines->{
