@@ -21,8 +21,10 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private JobStore store;
-    private EditText apiKey;
-    private Spinner model;
+    private Spinner from,to,ocr;
+    private boolean convert;
+    private String singleFormat = "SRT";
+    private Button apply;
     private LanguageFields languages;
     private String singleJob;
     private static final int SINGLE = 103, APPEND = 104, ASS = 105;
@@ -30,12 +32,13 @@ public class MainActivity extends Activity {
     private LinearLayout fileList;
     private TextView summary, notice;
     static final java.util.concurrent.atomic.AtomicBoolean FILE_IO = new java.util.concurrent.atomic.AtomicBoolean(false);
-    private boolean keySaved;
     private String signature = "";
     private final Runnable poll = new Runnable() { public void run() { refresh(); handler.postDelayed(this, 700); } };
 
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state); singleJob = state == null ? null : state.getString("singleJob"); store = new JobStore(this);
+        super.onCreate(state); singleJob = state == null ? null : state.getString("singleJob"); convert=getIntent().getBooleanExtra("convert",false);
+        if(state!=null) singleFormat=state.getString("singleFormat","SRT");
+        store = new JobStore(this,convert);
         getWindow().setStatusBarColor(getColor(R.color.canvas));
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(getColor(R.color.canvas));
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20), dp(12), dp(20), dp(28));
@@ -47,77 +50,85 @@ public class MainActivity extends Activity {
         button(root,Ui.t("‹ Domov"),v -> HomeActivity.open(this));
         text(root,Ui.t(HomeActivity.SRT),26,true).setAccessibilityHeading(true);
 
-        LinearLayout settings = card(root);
-        text(settings, Ui.t("Ključ OpenAI in model"), 20, true);
-        text(settings, Ui.t("Uporabi svoj OpenAI API-ključ. API se obračuna posebej; naročnina ChatGPT ga ne vključuje. Besedilo podnapisov se pošlje neposredno OpenAI."), 14, false);
-        apiKey = new EditText(this); apiKey.setHint(Ui.t("OpenAI API-ključ")); apiKey.setSingleLine(true);
-        apiKey.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        apiKey.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        apiKey.setSaveEnabled(false); settings.addView(apiKey);
-        try { keySaved = !KeyVault.load(this).isEmpty(); } catch (Exception e) { KeyVault.clear(this); }
-        if (keySaved) apiKey.setHint(Ui.t("Ključ je varno shranjen na telefonu"));
-        button(settings, Ui.t("Jezik aplikacije"), v -> Ui.choose(this));
-        text(settings, Ui.t("Model"), 14, true);
-        model = new Spinner(this);
-        model.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"gpt-4.1-mini", "gpt-4.1"}));
-        model.setSelection("gpt-4.1".equals(getSharedPreferences("settings", 0).getString("model", "")) ? 1 : 0); settings.addView(model);
-        model.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onNothingSelected(AdapterView<?> v) {}
-            public void onItemSelected(AdapterView<?> v,View row,int pos,long id) {
-                getSharedPreferences("settings",0).edit().putString("model",model.getSelectedItem().toString()).apply();
+        LinearLayout work = card(root);
+        button(work,Ui.t("Prevod podnapisov"),v->switchSection(false)).setEnabled(convert);
+        button(work,Ui.t("Pretvorba podnapisov"),v->switchSection(true)).setEnabled(!convert);
+        text(work,Ui.t(convert?"Pretvorba podnapisov":"Prevod podnapisov"),20,true).setAccessibilityHeading(true);
+        if(convert){
+            var options=new ArrayList<>(CaptionText.FORMATS);options.add(0,Ui.t("Samodejno zaznaj"));
+            from=selector(work,"Izvorna oblika",options);
+            var langs=new ArrayList<Object>();langs.add(Ui.t("Samodejno zaznaj"));langs.addAll(List.of(TargetLanguage.values()));
+            ocr=selector(work,"Jezik za OCR",langs);
+            SubtitleStyle.controls(work);
+        }else languages=new LanguageFields(work,"srt");
+        to=selector(work,"Oblika izvoza",CaptionText.FORMATS);
+        to.setSelection(Math.max(0,CaptionText.FORMATS.indexOf(getPreferences(0).getString(convert?"convert-format":"export-format","SRT"))));
+        to.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> v){}
+            public void onItemSelected(AdapterView<?> v,View row,int pos,long id){
+                getPreferences(0).edit().putString(convert?"convert-format":"export-format",format()).apply();
+                signature="";refresh();
             }
         });
-        button(settings, Ui.t("Shrani ključ"), v -> saveKey());
-        Button forget = button(settings, Ui.t("Pozabi ključ"), v -> {
-            if (TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get()) { message(Ui.t("Najprej ustavi prevajanje.")); return; }
-            KeyVault.clear(this); keySaved = false; apiKey.setText(""); apiKey.setHint(Ui.t("OpenAI API-ključ")); message(Ui.t("API-ključ je odstranjen s telefona."));
-        });
-        text(settings, Ui.t("Ključ je šifriran s sistemom Android Keystore. Ni v APK-ju in ni vključen v varnostno kopiranje."), 12, false);
-
-        LinearLayout work = card(root);
-        text(work, Ui.t("Izberi in prevedi"), 20, true);
-        languages = new LanguageFields(work,"srt");
-        select = button(work, Ui.t("Izberi SRT datoteke (do " + JobStore.MAX_FILES + ")"), v -> chooseFiles());
-        append = button(work,Ui.t("Dodaj eno datoteko SRT"),v -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),APPEND));
-        text(work,Ui.t("Jezika se shranita z vsako izbrano datoteko. Datoteke lahko dodajaš tudi posamično."),15,false);
-        start = button(work, Ui.t("Prevedi podnapise"), v -> beginTranslation());
-        stop = button(work, Ui.t("Ustavi prevajanje"), v -> {
-            startService(new Intent(this, TranslationService.class).setAction("cancel")); message(Ui.t("Ustavljam prevajanje …"));
-        });
+        if(convert)apply=button(work,Ui.t("Uporabi obliko in velikost za vse"),v->setFormat(null,format()));
+        text(work,Ui.t("Pri menjavi formata se lahko izgubijo slogi in položaji. TXT brez časov dobi tri sekunde na vrstico. Za slikovne podnapise izberi SUP ali obe datoteki IDX in SUB."),14,false);
+        select=button(work,Ui.t("Izberi datoteke podnapisov (do 30)"),v->chooseFiles());
+        append=button(work,Ui.t("Dodaj datoteke"),v->openPicker(APPEND));
+        start=button(work,Ui.t(convert?"Pretvori vse":"Prevedi vse"),v->beginTranslation(null));
+        stop=button(work,Ui.t("Ustavi"),v->startService(new Intent(this,TranslationService.class).setAction("cancel")));
         summary = text(work, Ui.t("Izbranih ni še nobenih datotek."), 15, true);
-        text(work, Ui.t("Potrjeni paketi se shranjujejo sproti. Po prekinitvi tapni »Nadaljuj / ponovi«; lahko se ponovi zadnja nedokončana zahteva API-ja."), 12, false);
+        if(!convert)text(work, Ui.t("Potrjeni paketi se shranjujejo sproti. Po prekinitvi tapni »Nadaljuj / ponovi«; lahko se ponovi zadnja nedokončana zahteva API-ja."), 12, false);
         fileList = new LinearLayout(this); fileList.setOrientation(LinearLayout.VERTICAL); work.addView(fileList);
 
         LinearLayout results = card(root);
         text(results, Ui.t("Izvoz podnapisov"), 20, true);
-        export = button(results, Ui.t("Shrani prevedene SRT v mapo"), v -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION), FOLDER));
-        zip = button(results, Ui.t("Shrani vse prevedene kot ZIP"), v -> launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "Prevedeni-podnapisi.zip"), ZIP));
-        text(results, Ui.t("Ime shranjene datoteke vsebuje oznako ciljnega jezika. Izvoz vključuje samo v celoti preverjene prevode v UTF-8."), 13, false);
-        root.removeView(settings); root.addView(settings);
+        export = button(results, Ui.t("Shrani vse v mapo"), v -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION), FOLDER));
+        zip = button(results, Ui.t("Shrani vse kot ZIP"), v -> launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, convert?"Pretvorjeni-podnapisi.zip":"Prevedeni-podnapisi.zip"), ZIP));
+        button(root,Ui.t(ApiKeyActivity.TITLE),v->startActivity(new Intent(this,ApiKeyActivity.class)));
         notice = text(root, Ui.t("Pripravljeno."), 14, false); notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         refresh();
     }
-    private boolean saveKey() {
-        if (TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get()) { message(Ui.t("Najprej ustavi prevajanje.")); return false; }
-        String value = apiKey.getText().toString().trim();
-        if (value.isEmpty() && keySaved) return true;
-        if (!value.startsWith("sk-") || value.length() < 20 || value.matches(".*\\s.*")) { message(Ui.t("Vnesi veljaven OpenAI API-ključ (začne se s sk-).")); return false; }
-        try {
-            KeyVault.save(this, value); keySaved = true; apiKey.setText(""); apiKey.setHint(Ui.t("Ključ je varno shranjen na telefonu"));
-            message(Ui.t("Ključ je shranjen. OpenAI ga preveri ob prvi zahtevi.")); return true;
-        } catch (Exception e) { message(Ui.t("Ključa ni mogoče varno shraniti. Vnesi ga znova.")); return false; }
+    private Spinner selector(LinearLayout parent,String label,List<?> choices){
+        TextView title=text(parent,Ui.t(label),16,true);
+        Spinner field=new Spinner(this);field.setId(View.generateViewId());title.setLabelFor(field.getId());
+        field.setMinimumHeight(dp(52));field.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,choices));parent.addView(field);
+        return field;
     }
-    private void beginTranslation() {
-        if (FILE_IO.get() || TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get()) return;
+    private String format(){return to.getSelectedItem().toString();}
+    private void switchSection(boolean mode){
+        startActivity(new Intent(this,MainActivity.class).putExtra("convert",mode));finish();
+    }
+    private boolean busy(){return FILE_IO.get() || TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get();}
+    private void setFormat(String id,String type){
+        if(busy())return;
+        try{
+            var jobs=store.load();String size=SubtitleStyle.selected(this).name();
+            for(var j:jobs)if((id==null||j.id.equals(id))&&(!j.format.equals(type)||!j.size.equals(size))){
+                j.format=type;j.size=size;j.done=0;j.total=100;j.status="Čaka";j.error="";
+            }
+            store.save(jobs);refresh();
+        }catch(Exception e){message(TranslationService.friendly(e));}
+    }
+    private void remove(String id){
+        if(busy())return;
+        new AlertDialog.Builder(this).setMessage(Ui.t("Odstrani datoteko iz čakalne vrste?")).setNegativeButton(Ui.t("Prekliči"),null)
+            .setPositiveButton(Ui.t("Odstrani"),(d,w)->{
+                if(busy())return;
+                try{var jobs=store.load();jobs.removeIf(j->j.id.equals(id));store.save(jobs);store.clearOldFiles(jobs);refresh();}
+                catch(Exception e){message(TranslationService.friendly(e));}
+            }).show();
+    }
+    private void beginTranslation(String id) {
+        if(busy())return;
         try {
-            List<JobStore.Job> jobs = store.load(); SubtitleFiles.validateCount(jobs.size());
-            if (jobs.stream().anyMatch(j -> !"Končano".equals(j.status) && !j.sourceLanguage.equals(j.targetLanguage)) && !saveKey()) return;
-            getSharedPreferences("settings", 0).edit().putString("model", model.getSelectedItem().toString()).apply();
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 200);
-            startForegroundService(new Intent(this, TranslationService.class)); message(Ui.t("Prevajanje se začenja. Telefon naj ostane povezan z internetom."));
-        } catch (Exception e) { message(Ui.message(TranslationService.friendly(e))); }
+            var jobs=store.load();SubtitleFiles.validateCount(jobs.size());
+            if(!convert && jobs.stream().anyMatch(j->(id==null||id.equals(j.id))&&!"Končano".equals(j.status)&&!j.sourceLanguage.equals(j.targetLanguage)) && KeyVault.load(this).isEmpty()){
+                message(Ui.t("Najprej vnesi in shrani OpenAI API-ključ."));startActivity(new Intent(this,ApiKeyActivity.class));return;
+            }
+            if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},200);
+            startForegroundService(new Intent(this,TranslationService.class).putExtra("convert",convert).putExtra("job",id));
+        }catch(Exception e){message(TranslationService.friendly(e));}
     }
     private void chooseFiles() {
         if (FILE_IO.get() || TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get()) return;
@@ -125,14 +136,14 @@ public class MainActivity extends Activity {
             if (!store.load().isEmpty()) {
                 new AlertDialog.Builder(this).setTitle(Ui.t("Nov izbor datotek?"))
                     .setMessage(Ui.t("Trenutna čakalna vrsta in lokalni prevodi bodo zamenjani. Že izvožene datoteke ostanejo shranjene."))
-                    .setNegativeButton(Ui.t("Prekliči"), null).setPositiveButton(Ui.t("Izberi nove"), (d, w) -> openPicker()).show();
-            } else openPicker();
+                    .setNegativeButton(Ui.t("Prekliči"), null).setPositiveButton(Ui.t("Izberi nove"), (d, w) -> openPicker(PICK)).show();
+            } else openPicker(PICK);
         } catch (Exception e) { message(Ui.message(TranslationService.friendly(e))); }
     }
-    private void openPicker() {
+    private void openPicker(int code) {
         // Some Android providers label SRT as application/octet-stream or text/plain.
         launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), PICK);
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), code);
     }
     private void launch(Intent intent, int code) {
         try { startActivityForResult(intent, code); }
@@ -145,10 +156,10 @@ public class MainActivity extends Activity {
             LinkedHashSet<Uri> uris = new LinkedHashSet<>();
             if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
             else if (data.getData() != null) uris.add(data.getData());
-            try { SubtitleFiles.validateCount(uris.size()); } catch (Exception e) { message(e.getMessage()); return; }
+            if(uris.isEmpty()||uris.size()>JobStore.MAX_FILES*2){message(Ui.t("Izberi največ 30 datotek."));return;}
             importFiles(new ArrayList<>(uris),requestCode == APPEND);
-        } else if ((requestCode == SINGLE || requestCode == ASS) && data.getData() != null) exportSingle(data.getData(), requestCode == ASS);
-        else if (data.getData() != null && (requestCode == ZIP || requestCode == FOLDER)) exportFiles(data.getData(), requestCode == ZIP);
+        } else if ((requestCode == SINGLE || requestCode == ASS) && data.getData() != null) exportFiles(data.getData(),requestCode);
+        else if (data.getData() != null && (requestCode == ZIP || requestCode == FOLDER)) exportFiles(data.getData(),requestCode);
     }
     private String displayName(Uri uri) {
         try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
@@ -158,108 +169,117 @@ public class MainActivity extends Activity {
     }
     private void importFiles(List<Uri> uris, boolean appendSelection) {
         if (TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get() || !FILE_IO.compareAndSet(false, true)) return; refresh(); message(Ui.t("Preverjam datoteke …"));
-        final String targetCode = languages.target(), sourceCode = languages.source();
+        final String targetCode=convert?"sl":languages.target(), sourceCode=convert?(ocr.getSelectedItem() instanceof TargetLanguage l?l.code:"auto"):languages.source();
+        String forced=convert&&from.getSelectedItemPosition()>0?from.getSelectedItem().toString():"auto";
+        String outputFormat=format(),size=SubtitleStyle.selected(this).name();
         io.execute(() -> {
-            List<JobStore.Job> imported = new ArrayList<>();
             try {
-                List<JobStore.Job> selection = appendSelection ? store.load() : new ArrayList<>();
-                SubtitleFiles.validateCount(selection.size() + uris.size());
-                for (Uri uri : uris) {
-                    String name = displayName(uri);
-                    if (!name.toLowerCase(Locale.ROOT).endsWith(".srt")) throw new IOException("Izbrana datoteka ni SRT: " + name);
-                    String source;
-                    try (InputStream input = getContentResolver().openInputStream(uri)) {
-                        if (input == null) throw new IOException("Datoteke ni mogoče odpreti: " + name);
-                        source = SrtDocument.decode(JobStore.readSource(input));
-                    }
-                    SrtDocument document;
-                    try { document = SrtDocument.parse(source); }
-                    catch (Exception e) { throw new IOException(name + ": " + e.getMessage()); }
-                    JobStore.Job job = new JobStore.Job(UUID.randomUUID().toString(), name); job.total = document.lines.size(); job.targetLanguage = targetCode; job.sourceLanguage = sourceCode; imported.add(job);
-                    JobStore.write(store.source(job), source);
+                var picks=new ArrayList<StudioFiles.Selection>();
+                for(var uri:uris)picks.add(new StudioFiles.Selection(displayName(uri),uri,null));
+                var inputs=StudioFiles.pair(picks);
+                List<JobStore.Job> selection=appendSelection?store.load():new ArrayList<>();
+                SubtitleFiles.validateCount(selection.size()+inputs.size());
+                for(var input:inputs){
+                    var job=new JobStore.Job(UUID.randomUUID().toString(),input.name());
+                    job.targetLanguage=targetCode;job.sourceLanguage=sourceCode;job.format=outputFormat;job.size=size;
+                    showMessage(Ui.t("Preverjam datoteke …")+" "+job.name);
+                    try{StudioFiles.ingest(this,store,job,input,forced);}catch(Exception e){throw new IOException(job.name+" · "+Ui.message(TranslationService.friendly(e)),e);}
+                    if(convert)job.total=100;
+                    selection.add(job);
                 }
-                selection.addAll(imported); store.save(selection); store.clearOldFiles(selection);
-                showMessage(Ui.t("Izbranih datotek: ") + imported.size() + Ui.t(". Pripravljene so za prevajanje."));
+                store.save(selection);store.clearOldFiles(selection);
+                showMessage(Ui.t("Izbranih datotek: ")+inputs.size());
             } catch (Exception e) {
-                for (JobStore.Job job : imported) store.source(job).delete();
-                showMessage(Ui.message(TranslationService.friendly(e)) + Ui.t(" Prejšnji izbor je ohranjen."));
+                try{store.clearOldFiles(store.load());}catch(Exception ignored){}
+                showMessage(Ui.message(TranslationService.friendly(e))+Ui.t(" Prejšnji izbor je ohranjen."));
             } finally { FILE_IO.set(false); handler.post(() -> { signature = ""; refresh(); }); }
         });
     }
-    private void exportFiles(Uri destination, boolean asZip) {
-        if (TranslationService.RUNNING.get() || VideoProcessingService.RUNNING.get() || !FILE_IO.compareAndSet(false, true)) return; refresh(); message(Ui.t("Shranjujem prevode …"));
-        io.execute(() -> {
-            List<Uri> created = new ArrayList<>();
-            try {
-                List<JobStore.Job> completed = new ArrayList<>();
-                for (JobStore.Job job : store.load()) if ("Končano".equals(job.status) && store.output(job).exists()) completed.add(job);
-                if (completed.isEmpty()) throw new IOException("Za shranjevanje še ni dokončanih prevodov.");
-                List<String> names = new ArrayList<>(); List<File> files = new ArrayList<>();
-                for (JobStore.Job job : completed) { names.add(job.outputName()); files.add(store.output(job)); }
-                names = SubtitleFiles.uniqueNames(names);
-                if (asZip) {
-                    created.add(destination);
-                    OutputStream out = getContentResolver().openOutputStream(destination, "wt");
-                    if (out == null) throw new IOException("Datoteke ZIP ni mogoče zapisati.");
-                    SubtitleFiles.zip(out, names, files);
-                } else {
-                    Uri parent = DocumentsContract.buildDocumentUriUsingTree(destination, DocumentsContract.getTreeDocumentId(destination));
-                    for (int i = 0; i < files.size(); i++) {
-                        Uri child = DocumentsContract.createDocument(getContentResolver(), parent, "application/x-subrip", names.get(i));
-                        if (child == null) throw new IOException("Datoteke ni mogoče ustvariti: " + names.get(i));
+    private void chooseOutput(JobStore.Job j) {
+        singleJob=j.id;singleFormat=convert?j.format:format();
+        boolean pair=singleFormat.equals("SUB/IDX");
+        String name=StudioFiles.name(j,singleFormat,convert);
+        launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(pair?"application/zip":StudioFiles.mime(singleFormat))
+            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,pair?name.substring(0,name.length()-3)+"zip":name),SINGLE);
+    }
+    private void exportFiles(Uri destination,int request) {
+        if(busy()||!FILE_IO.compareAndSet(false,true))return;
+        refresh();message(Ui.t("Shranjujem prevode …"));
+        boolean single=request==SINGLE||request==ASS;
+        String id=singleJob,type=request==ASS?"ASS":single?singleFormat:format();
+        var style=SubtitleStyle.selected(this);
+        io.execute(()->{
+            File temp=null;List<Uri> created=new ArrayList<>();
+            try{
+                temp=java.nio.file.Files.createTempDirectory(getCacheDir().toPath(),"studio-export").toFile();
+                List<String> names=new ArrayList<>();List<File> files=new ArrayList<>();List<String> mimes=new ArrayList<>();
+                for(var j:store.load()){
+                    if(single&&!j.id.equals(id)||!"Končano".equals(j.status)||!store.output(j).isFile())continue;
+                    List<StudioFiles.Asset> assets;
+                    if(convert)assets=StudioFiles.completed(store,j);
+                    else if(type.equals("SRT"))assets=List.of(new StudioFiles.Asset(j.outputName(),store.output(j)));
+                    else assets=StudioFiles.render(this,store,j,type,JobStore.read(new FileInputStream(store.output(j))),temp,style,n->{});
+                    for(var asset:assets){names.add(asset.name());files.add(asset.file());mimes.add(StudioFiles.mime(convert?j.format:type));}
+                }
+                if(files.isEmpty())throw new IOException("Za shranjevanje še ni dokončanih prevodov.");
+                names=SubtitleFiles.uniqueNames(names);
+                if(request==ZIP||single){
+                    try(var out=getContentResolver().openOutputStream(destination,"wt")){
+                        if(out==null)throw new IOException("Datoteke ni mogoče zapisati.");
+                        if(request==ZIP||files.size()>1)SubtitleFiles.zip(out,names,files);
+                        else try(var in=new FileInputStream(files.get(0))){in.transferTo(out);}
+                    }
+                }else{
+                    Uri parent=DocumentsContract.buildDocumentUriUsingTree(destination,DocumentsContract.getTreeDocumentId(destination));
+                    for(int i=0;i<files.size();i++){
+                        Uri child=DocumentsContract.createDocument(getContentResolver(),parent,mimes.get(i),names.get(i));
+                        if(child==null)throw new IOException("Datoteke ni mogoče ustvariti: "+names.get(i));
                         created.add(child);
-                        try (OutputStream out = getContentResolver().openOutputStream(child, "wt"); InputStream input = new FileInputStream(files.get(i))) {
-                            if (out == null) throw new IOException("Datoteke ni mogoče zapisati: " + names.get(i));
-                            input.transferTo(out);
+                        try(var out=getContentResolver().openOutputStream(child,"wt");var in=new FileInputStream(files.get(i))){
+                            if(out==null)throw new IOException("Datoteke ni mogoče zapisati.");in.transferTo(out);
                         }
                     }
                 }
-                showMessage(Ui.t("Shranjeno: ") + completed.size() + Ui.t(" prevedenih podnapisov") + (asZip ? Ui.t(" v izbrano datoteko ZIP.") : Ui.t(" v izbrano mapo.")));
-            } catch (Exception e) {
-                for (Uri uri : created) try { DocumentsContract.deleteDocument(getContentResolver(), uri); } catch (Exception ignored) { }
-                showMessage(Ui.t("Shranjevanje ni uspelo: ") + Ui.message(TranslationService.friendly(e)) + Ui.t(" Lokalni prevodi so ohranjeni."));
-            } finally { FILE_IO.set(false); handler.post(this::refresh); }
+                showMessage(Ui.t("Shranjeno · ")+(single?names.get(0):files.size()));
+            }catch(Exception e){
+                for(Uri uri:created)try{DocumentsContract.deleteDocument(getContentResolver(),uri);}catch(Exception ignored){}
+                showMessage(Ui.t("Shranjevanje ni uspelo: ")+Ui.message(TranslationService.friendly(e))+Ui.t(" Lokalni prevodi so ohranjeni."));
+            }finally{if(temp!=null)MediaQueue.remove(temp);FILE_IO.set(false);handler.post(this::refresh);}
         });
     }
     private void refresh() {
-        if (summary == null) return;
-        try {
-            List<JobStore.Job> jobs = store.load(); boolean running = TranslationService.RUNNING.get(); boolean movieRunning = VideoProcessingService.RUNNING.get();
-            int complete = 0; StringBuilder sig = new StringBuilder();
-            for (JobStore.Job job : jobs) { if ("Končano".equals(job.status) && store.output(job).exists()) complete++; sig.append(job.id).append(job.status).append(job.done).append(job.error); }
-            select.setEnabled(!FILE_IO.get() && !running && !movieRunning); start.setEnabled(!FILE_IO.get() && !running && !movieRunning && !jobs.isEmpty() && complete < jobs.size());
-            append.setEnabled(select.isEnabled() && jobs.size()<JobStore.MAX_FILES);
-            stop.setVisibility(running ? View.VISIBLE : View.GONE);
-            export.setEnabled(!FILE_IO.get() && !running && !movieRunning && complete > 0); zip.setEnabled(!FILE_IO.get() && !running && !movieRunning && complete > 0);
-            model.setEnabled(!FILE_IO.get() && !running && !movieRunning); apiKey.setEnabled(!running && !movieRunning);
-            start.setText(jobs.stream().anyMatch(j -> j.done > 0 || "Napaka".equals(j.status)) ? Ui.t("Nadaljuj / ponovi") : Ui.t("Prevedi podnapise"));
-            summary.setText(jobs.isEmpty() ? Ui.t("Izbranih ni še nobenih datotek.") : Ui.t("Datoteke: ") + jobs.size() + Ui.t("/" + JobStore.MAX_FILES + " · Dokončano: ") + complete + "/" + jobs.size() + (running ? Ui.t(" · Prevajam …") : ""));
-            sig.append(running);
-            if (!signature.equals(sig.toString())) {
-                signature = sig.toString(); fileList.removeAllViews();
-                for (JobStore.Job job : jobs) {
-                    String status = "Prevajam".equals(job.status) && !running ? Ui.t("Prekinjeno – nadaljuj") : job.status;
-                    text(fileList, job.name, 15, true);
-                    text(fileList, Ui.message(status) + " · " + TargetLanguage.pair(job.sourceLanguage,job.targetLanguage) + " · " + (job.total == 0 ? 0 : 100L * job.done / job.total) + " % · " + job.done + "/" + job.total + Ui.t(" vrstic") + (job.error.isEmpty() ? "" : "\n" + Ui.message(job.error)), 13, false);
-                    ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-                    progress.setMax(Math.max(1, job.total)); progress.setProgress(job.done); fileList.addView(progress);
-                    if ("Končano".equals(job.status) && store.output(job).isFile()) {
-                        button(fileList,Ui.t("Shrani ") + job.outputName(),v -> {
-                            singleJob = job.id;
-                            launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/x-subrip")
-                                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,job.outputName()), SINGLE);
-                        });
-                        button(fileList,Ui.t("Zapeči podnapise v film"),v -> startActivity(
-                            new Intent(this,MediaBurnActivity.class).putExtra("srtJob",job.id))).setEnabled(!movieRunning && !running);
-                        button(fileList,Ui.t("Shrani ASS"),v -> {
-                            singleJob=job.id;
-                            launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").addCategory(Intent.CATEGORY_OPENABLE)
-                                .putExtra(Intent.EXTRA_TITLE,job.outputName().replaceFirst("[.]srt$",".ass")),ASS);
-                        });
-                    }
-                }
+        if(summary==null||notice==null)return;
+        try{
+            var jobs=store.load();boolean running=TranslationService.RUNNING.get(),busy=busy();
+            int complete=0;long done=0,total=0;var sig=new StringBuilder(format());
+            for(var j:jobs){
+                if("Končano".equals(j.status)&&store.output(j).isFile())complete++;
+                done+=j.done;total+=j.total;sig.append(j.id).append(j.status).append(j.done).append(j.error).append(j.format).append(j.size);
             }
-        } catch (Exception e) { message(Ui.t("Čakalne vrste ni mogoče prebrati: ") + Ui.message(TranslationService.friendly(e))); }
+            select.setEnabled(!busy);append.setEnabled(!busy&&jobs.size()<JobStore.MAX_FILES);
+            start.setEnabled(!busy&&complete<jobs.size());stop.setVisibility(running?View.VISIBLE:View.GONE);
+            export.setEnabled(!busy&&complete>0);zip.setEnabled(!busy&&complete>0);
+            if(apply!=null)apply.setEnabled(!busy&&!jobs.isEmpty());
+            summary.setText(jobs.isEmpty()?Ui.t("Izbranih ni še nobenih datotek."):Ui.t("Datoteke: ")+jobs.size()+Ui.t("/30 · Dokončano: ")+complete+"/"+jobs.size()+" · "+(total==0?0:100*done/total)+" %");
+            sig.append(busy);
+            if(signature.contentEquals(sig))return;
+            signature=sig.toString();fileList.removeAllViews();
+            for(var j:jobs){
+                boolean ready="Končano".equals(j.status)&&store.output(j).isFile();
+                text(fileList,j.name,17,true);
+                String status=!running&&("Prevajam".equals(j.status)||"Pretvarjam podnapise".equals(j.status))?"Prekinjeno – nadaljuj":j.status;
+                text(fileList,Ui.message(status)+" · "+(convert?j.type+" → "+j.format:TargetLanguage.pair(j.sourceLanguage,j.targetLanguage))+" · "+(j.total==0?0:100L*j.done/j.total)+" %"+(j.error.isEmpty()?"":"\n"+Ui.message(j.error)),15,false);
+                ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                progress.setMax(Math.max(1,j.total));progress.setProgress(j.done);fileList.addView(progress);
+                if(convert)button(fileList,Ui.t("Oblika izvoza")+" · "+j.format,v->
+                    new AlertDialog.Builder(this).setTitle(Ui.t("Oblika izvoza")).setItems(CaptionText.FORMATS.toArray(new String[0]),(d,i)->setFormat(j.id,CaptionText.FORMATS.get(i))).show()).setEnabled(!busy);
+                if(ready){
+                    button(fileList,Ui.t("Shrani ")+StudioFiles.name(j,convert?j.format:format(),convert),v->chooseOutput(j)).setEnabled(!busy);
+                    if(!convert)button(fileList,Ui.t("Zapeči podnapise v film"),v->startActivity(new Intent(this,MediaBurnActivity.class).putExtra("srtJob",j.id))).setEnabled(!busy);
+                }else button(fileList,Ui.t(convert?"Pretvori datoteko":"Prevedi datoteko"),v->beginTranslation(j.id)).setEnabled(!busy);
+                button(fileList,Ui.t("Odstrani datoteko"),v->remove(j.id)).setEnabled(!busy);
+            }
+        }catch(Exception e){message(Ui.t("Čakalne vrste ni mogoče prebrati: ")+Ui.message(TranslationService.friendly(e)));}
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private TextView text(LinearLayout parent, String value, int size, boolean bold) {
@@ -277,24 +297,7 @@ public class MainActivity extends Activity {
         var lp = new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin = dp(6); parent.addView(button,lp); return button;
     }
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putString("singleJob",singleJob); super.onSaveInstanceState(state);
-    }
-    private void exportSingle(Uri destination, boolean ass) {
-        String id = singleJob;
-        if (!FILE_IO.compareAndSet(false,true)) return;
-        io.execute(() -> {
-            try {
-                var job = store.load().stream().filter(j -> j.id.equals(id) && "Končano".equals(j.status)).findFirst()
-                    .orElseThrow(() -> new IOException("Izbrani podnapisi niso več na voljo."));
-                try (var in = new FileInputStream(store.output(job)); var out = getContentResolver().openOutputStream(destination,"wt")) {
-                    if (out == null) throw new IOException("Datoteke ni mogoče zapisati.");
-                    if (ass) out.write(SubtitleStyle.selected(this).ass(JobStore.read(in)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    else in.transferTo(out);
-                }
-                showMessage(Ui.t("Shranjeno · ") + (ass ? job.outputName().replaceFirst("[.]srt$",".ass") : job.outputName()));
-            } catch (Exception e) { showMessage(Ui.message(TranslationService.friendly(e))); }
-            finally { FILE_IO.set(false); handler.post(this::refresh); }
-        });
+        state.putString("singleJob",singleJob); state.putString("singleFormat",singleFormat);super.onSaveInstanceState(state);
     }
     private void message(String value) { if (notice != null) notice.setText(Ui.message(value)); }
     private void showMessage(String value) { handler.post(() -> message(value)); }

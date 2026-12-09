@@ -12,6 +12,8 @@ public final class OpenAiTranslator {
     public interface Progress { void confirmed(Map<String, String> translations) throws Exception; }
     interface Exchange { String complete(JSONObject request) throws Exception; }
     private static final int LENGTH_REPAIR = 3;
+    interface Usage { void record(long input,long cached,long output); }
+    Usage usage;
     private final String key, model;
     private final TargetLanguage target;
     private final TargetLanguage source;
@@ -277,7 +279,13 @@ public final class OpenAiTranslator {
             }
             if (status >= 400 && status < 500) throw new FatalException("OpenAI je zavrnil zahtevo (HTTP " + status + "). Preveri dostop do izbranega modela.");
             if (status != 200) throw new IOException("Strežnik OpenAI ni dosegljiv (HTTP " + status + ").");
-            return completionText(new JSONObject(read(connection.getInputStream())));
+            JSONObject response=new JSONObject(read(connection.getInputStream()));
+            var tokens=response.optJSONObject("usage");
+            if(usage!=null && tokens!=null){
+                var details=tokens.optJSONObject("prompt_tokens_details");
+                usage.record(tokens.optLong("prompt_tokens"),details==null?0:details.optLong("cached_tokens"),tokens.optLong("completion_tokens"));
+            }
+            return completionText(response);
         } finally { activeConnection = null; connection.disconnect(); }
     }
     static String completionText(JSONObject response) throws JSONException, IOException {

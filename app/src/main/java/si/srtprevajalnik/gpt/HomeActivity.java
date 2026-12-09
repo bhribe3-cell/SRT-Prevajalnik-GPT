@@ -11,7 +11,7 @@ import android.view.*;
 import android.widget.*;
 
 public final class HomeActivity extends MediaScreen {
-    static final String SRT = "Prevod SRT podnapisov";
+    static final String SRT = "Prevod & Convert podnapisov";
     static final String MEDIA = "Video v zvok in zvok v SRT";
     static final String MOVIE = "Video v podnapise SRT";
     static final String VOICE = "Video v zvok (samo govor)";
@@ -38,6 +38,7 @@ public final class HomeActivity extends MediaScreen {
         theme.setOnCheckedChangeListener((b,on) -> getSystemService(UiModeManager.class)
             .setApplicationNightMode(on ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
         button(content,Ui.languageLabel(),()->Ui.choose(this));
+        button(content,ApiKeyActivity.TITLE,()->startActivity(new Intent(this,ApiKeyActivity.class)));
         LinearLayout top = row(content);
         tile(top,SRT,R.drawable.ic_srt,0xff146153,() -> startActivity(new Intent(this,MainActivity.class)));
         tile(top,MEDIA,R.drawable.ic_audio,0xff284f85,() -> startActivity(new Intent(this,MediaActivity.class)));

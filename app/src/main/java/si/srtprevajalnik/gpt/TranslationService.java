@@ -12,6 +12,7 @@ public final class TranslationService extends Service {
     static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     private volatile boolean cancelled;
     private Thread worker;
+    private boolean conversion;
     private volatile OpenAiTranslator translator;
     private static final String CHANNEL = "translation";
     @Override public void onCreate() {
@@ -20,14 +21,17 @@ public final class TranslationService extends Service {
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "cancel".equals(intent.getAction())) { cancelWork(); return START_NOT_STICKY; }
-        startForeground(1, notification("Pripravljam prevod …"));
+        if(RUNNING.get())return START_NOT_STICKY;
+        conversion=intent!=null && intent.getBooleanExtra("convert",false);
+        startForeground(1, notification(conversion?"Pretvarjam podnapise":"Pripravljam prevod …"));
         if (VideoProcessingService.RUNNING.get()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY; }
         if (!RUNNING.compareAndSet(false, true)) return START_NOT_STICKY;
-        cancelled = false; worker = new Thread(this::runTranslation, "srt-translation"); worker.start();
+        String only=intent==null?null:intent.getStringExtra("job");
+        cancelled = false; worker = new Thread(()->runTranslation(only), "srt-translation"); worker.start();
         return START_NOT_STICKY;
     }
     private Notification notification(String message) {
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).putExtra("convert",conversion), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent cancel = PendingIntent.getService(this, 1, new Intent(this, TranslationService.class).setAction("cancel"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(si.srtprevajalnik.gpt.R.drawable.ic_app)
             .setContentTitle("SRT Prevajalnik GPT").setContentText(Ui.message(message)).setContentIntent(open).setOngoing(true)
@@ -39,21 +43,37 @@ public final class TranslationService extends Service {
         OpenAiTranslator current = translator;
         if (current != null) new Thread(current::cancelActive, "srt-cancel").start();
     }
-    private void runTranslation() {
-        JobStore store = new JobStore(this); List<JobStore.Job> jobs = new ArrayList<>();
+    private void runTranslation(String only) {
+        JobStore store = new JobStore(this,conversion); List<JobStore.Job> jobs = new ArrayList<>();
         PowerManager.WakeLock wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "srt:translation");
         try {
             wakeLock.acquire(6 * 60 * 60 * 1000L);
-            jobs = store.load(); String key = KeyVault.load(this);
+            jobs = store.load(); String key = conversion?"":KeyVault.load(this);
 
             String model = getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
             for (JobStore.Job job : jobs) {
                 checkCancel();
+                if(only!=null&&!only.equals(job.id))continue;
                 if ("Končano".equals(job.status) && store.output(job).exists()) continue;
                 try {
+                    if(conversion){
+                        job.status="Pretvarjam podnapise";job.error="";job.done=0;job.total=100;store.save(jobs);
+                        var dir=java.nio.file.Files.createTempDirectory(getCacheDir().toPath(),"subtitle-export").toFile();
+                        try {
+                            var current=jobs;
+                            var assets=StudioFiles.render(this,store,job,job.format,JobStore.read(new FileInputStream(store.source(job))),dir,SubtitleStyle.valueOf(job.size),n->{
+                                if(n/5!=job.done/5){job.done=Math.min(n,99);try{store.save(current);}catch(Exception e){throw new IllegalStateException(e);}}
+                            });
+                            checkCancel();
+                            if(assets.size()>1)publish(assets.get(1).file(),store.convertedSub(job));
+                            publish(assets.get(0).file(),store.output(job));job.done=100;job.status="Končano";store.save(jobs);
+                        }finally{MediaQueue.remove(dir);}
+                        continue;
+                    }
                     if (key.isEmpty() && !job.sourceLanguage.equals(job.targetLanguage))
                         throw new OpenAiTranslator.FatalException("Najprej vnesi in shrani OpenAI API-ključ.");
                     translator = new OpenAiTranslator(key, model, job.sourceLanguage, TargetLanguage.fromCode(job.targetLanguage), null);
+                    translator.usage=(input,cached,output)->ApiUsage.record(this,model,input,cached,output);
                     job.status = "Prevajam"; job.error = ""; store.save(jobs);
                     SrtDocument document = SrtDocument.parse(JobStore.read(new FileInputStream(store.source(job))));
                     Map<String, String> translations = new LinkedHashMap<>();
@@ -77,7 +97,7 @@ public final class TranslationService extends Service {
                 catch (Exception e) { checkCancel(); job.status = "Napaka"; job.error = friendly(e); store.save(jobs); }
             }
         } catch (InterruptedException e) {
-            for (JobStore.Job job : jobs) if ("Prevajam".equals(job.status)) job.status = "Ustavljeno";
+            for (JobStore.Job job : jobs) if ("Prevajam".equals(job.status)||"Pretvarjam podnapise".equals(job.status)) job.status = "Ustavljeno";
             try { store.save(jobs); } catch (Exception ignored) { }
         } catch (Exception e) {
             for (JobStore.Job job : jobs) if (!"Končano".equals(job.status)) { job.status = "Napaka"; job.error = friendly(e); }
@@ -87,6 +107,9 @@ public final class TranslationService extends Service {
             if (wakeLock.isHeld()) wakeLock.release();
             RUNNING.set(false); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
         }
+    }
+    private static void publish(File source,File target)throws IOException {
+        java.nio.file.Files.move(source.toPath(),target.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
     static String friendly(Exception e) {
         if (e instanceof java.net.UnknownHostException) return "Ni internetne povezave. Preveri omrežje in poskusi znova.";

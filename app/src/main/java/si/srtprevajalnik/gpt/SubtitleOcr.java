@@ -48,6 +48,15 @@ final class SubtitleOcr implements AutoCloseable {
         loaded=models;
     }
 
+    String subtitle(byte[] gray,int width,int height) throws Exception {
+        api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+        api.setImage(gray,width,height,1,width);
+        try {
+            String recognized=api.getUTF8Text();
+            return recognized==null?"":recognized.strip().replaceAll("\\n[ \\t]*\\n+","\n");
+        } finally {api.clear();}
+    }
+
     static String identify(String text) {
         if(text.isBlank()) return "auto";
         return new LangIdV3(Model.detectOnly(MODELS.keySet())).classify(text,false).langCode;

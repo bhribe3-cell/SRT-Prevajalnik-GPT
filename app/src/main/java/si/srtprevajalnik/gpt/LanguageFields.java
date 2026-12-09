@@ -11,8 +11,8 @@ final class LanguageFields {
         Context c = parent.getContext();
         var prefs = c.getSharedPreferences("language-"+module, Context.MODE_PRIVATE);
         List<Object> sources = new ArrayList<>(); sources.add(Ui.t("Samodejno zaznaj")); sources.addAll(List.of(TargetLanguage.values()));
-        source = field(parent,Ui.t("Izvorni jezik"),sources, prefs, "source");
-        target = field(parent,Ui.t("Ciljni jezik"),List.of(TargetLanguage.values()), prefs, "target");
+        source = field(parent,Ui.t(module.equals("srt")?"Prevod iz":"Izvorni jezik"),sources, prefs, "source");
+        target = field(parent,Ui.t(module.equals("srt")?"Prevod v":"Ciljni jezik"),List.of(TargetLanguage.values()), prefs, "target");
         SubtitleStyle.controls(parent);
     }
     private Spinner field(LinearLayout parent,String name,List<?> values,SharedPreferences prefs,String key) {
