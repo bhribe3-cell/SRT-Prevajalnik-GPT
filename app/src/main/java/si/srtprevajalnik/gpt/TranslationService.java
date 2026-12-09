@@ -56,13 +56,26 @@ public final class TranslationService extends Service {
                 if(only!=null&&!only.equals(job.id))continue;
                 if ("Končano".equals(job.status) && store.output(job).exists()) continue;
                 try {
+                    boolean copyBitmap=conversion && job.format.equals(job.type) && job.size.equals("NORMAL") && (job.type.equals("SUP")||job.type.equals("SUB/IDX"));
+                    if(!copyBitmap && !store.source(job).exists() && (job.type.equals("SUP")||job.type.equals("SUB/IDX"))){
+                        job.done=0;job.total=100;job.status="Prepoznavam slikovne podnapise";job.error="";store.save(jobs);
+                        var current=jobs;
+                        var positions=new ArrayList<BitmapCaptions.Placement>();
+                        String srt=BitmapCaptions.read(this,job.type.equals("SUP")?store.original(job):store.indexFile(job),job.sourceLanguage,n->{
+                            int percent=conversion?n/2:n;
+                            if(percent/5!=job.done/5){job.done=percent;try{store.save(current);}catch(Exception e){throw new IllegalStateException(e);}}
+                        },positions);
+                        checkCancel();store.savePositions(job,positions);JobStore.write(store.source(job),srt);
+                    }
                     if(conversion){
-                        job.status="Pretvarjam podnapise";job.error="";job.done=0;job.total=100;store.save(jobs);
+                        int base=job.type.equals("SUP")||job.type.equals("SUB/IDX")?50:0;
+                        job.status="Pretvarjam podnapise";job.error="";job.done=base;job.total=100;store.save(jobs);
                         var dir=java.nio.file.Files.createTempDirectory(getCacheDir().toPath(),"subtitle-export").toFile();
                         try {
                             var current=jobs;
-                            var assets=StudioFiles.render(this,store,job,job.format,JobStore.read(new FileInputStream(store.source(job))),dir,SubtitleStyle.valueOf(job.size),n->{
-                                if(n/5!=job.done/5){job.done=Math.min(n,99);try{store.save(current);}catch(Exception e){throw new IllegalStateException(e);}}
+                            var assets=StudioFiles.render(this,store,job,job.format,copyBitmap?"":JobStore.read(new FileInputStream(store.source(job))),dir,SubtitleStyle.valueOf(job.size),n->{
+                                int percent=base+n*(100-base)/100;
+                                if(percent/5!=job.done/5){job.done=Math.min(percent,99);try{store.save(current);}catch(Exception e){throw new IllegalStateException(e);}}
                             });
                             checkCancel();
                             if(assets.size()>1)publish(assets.get(1).file(),store.convertedSub(job));
@@ -97,7 +110,7 @@ public final class TranslationService extends Service {
                 catch (Exception e) { checkCancel(); job.status = "Napaka"; job.error = friendly(e); store.save(jobs); }
             }
         } catch (InterruptedException e) {
-            for (JobStore.Job job : jobs) if ("Prevajam".equals(job.status)||"Pretvarjam podnapise".equals(job.status)) job.status = "Ustavljeno";
+            for (JobStore.Job job : jobs) if ("Prevajam".equals(job.status)||"Pretvarjam podnapise".equals(job.status)||"Prepoznavam slikovne podnapise".equals(job.status)) job.status = "Ustavljeno";
             try { store.save(jobs); } catch (Exception ignored) { }
         } catch (Exception e) {
             for (JobStore.Job job : jobs) if (!"Končano".equals(job.status)) { job.status = "Napaka"; job.error = friendly(e); }

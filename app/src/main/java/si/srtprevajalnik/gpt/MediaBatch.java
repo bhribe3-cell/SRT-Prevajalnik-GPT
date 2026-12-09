@@ -62,7 +62,7 @@ final class MediaBatch {
         }
         try {
             String key = extract ? "" : KeyVault.load(context);
-            if (!extract && key.isEmpty()) throw new IOException("V modulu Prevod SRT podnapisov shrani OpenAI API-ključ.");
+            if (!extract && key.isEmpty()) throw new IOException("V razdelku AI API ključ shrani OpenAI API-ključ.");
             if (!extract && q.subtitles(item).isFile()) return;
             if (extract || !pcm.exists()) {
                 if (audio == null) audio = new MediaAudio(context);

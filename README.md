@@ -2,11 +2,12 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.6.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.6.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.6.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.9.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.9.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.9.0-preizkus-arm64.apk)**
 
-Na začetnem zaslonu izberi enega od petih opravil. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
+Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
-- **Prevod SRT podnapisov** sprejme do 30 datotek. Lahko jih izbereš hkrati ali postopoma dodajaš po eno. Dokončano datoteko shrani posamično, vse skupaj v mapo ali v ZIP.
+- **Prevod & Convert podnapisov** ima dve čakalni vrsti. **Prevod podnapisov** shrani izvorni in ciljni jezik ob dodajanju vsake datoteke. **Pretvorba podnapisov** dela na telefonu brez ključa API. Izberi obliko vsake datoteke posebej ali uporabi isto obliko in velikost za celotno vrsto. Vsaka vrsta sprejme do 30 datotek, par IDX in SUB šteje kot ena. Rezultate lahko shraniš posamično, v mapo ali v skupni ZIP.
+- **AI API ključ (AI API Key)** odpre obstoječi varni pomnilnik Android Keystore. Tu lahko zamenjaš, prikažeš ali izbrišeš ključ. **Preveri ključ in povezavo** pridobi seznam modelov iz tvojega računa OpenAI in prikaže modele družin GPT-4.1 in GPT-4o, združljive s strukturiranim prevodom. Prikazan je tudi seštevek žetonov, ki ga je od te različice sporočil API za prevode v prvem modulu, z oceno v USD.
 - **Convert Video to Audio & Audio to SRT** lokalno pretvori prvo zvočno sled v MP3, M4A, zvočni MP4 ali WAV. Iz zvoka ali videa lahko izdelaš podnapise, urediš besedilo in čase ter izvoziš SRT, VTT ali TXT. **Zapeči podnapise v film** lokalno izdela nov MP4.
 - **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 25 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
@@ -15,9 +16,9 @@ Na začetnem zaslonu izberi enega od petih opravil. Stikalo **Temni način** spr
 
 V vseh modulih za podnapise lahko izbereš med štirimi velikostmi. Sprememba je vidna v predogledu in se shrani za naslednje opravilo. Izvoz ASS zapiše velikost in slog. Pri izvozu SRT velikost določi predvajalnik. Možnost **Zapeči podnapise v film** shrani novo datoteko MP4 z izbrano velikostjo.
 
-Na začetnem zaslonu ali v nastavitvah modula SRT tapni **Jezik aplikacije**. Android shrani izbiro za naslednji zagon. Vmesnik podpira slovenščino, angleščino, nemščino, francoščino, bosanščino, španščino in italijanščino. Jezik vira in prevoda izbereš posebej za vsako opravilo.
+Na začetnem zaslonu tapni **Jezik aplikacije**. Android shrani izbiro za naslednji zagon. Vmesnik podpira slovenščino, angleščino, nemščino, francoščino, bosanščino, španščino in italijanščino. Jezik vira in prevoda izbereš posebej za vsako opravilo.
 
-V vseh petih modulih pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
+V modulih za prevajanje pred izbiro nove datoteke ali povezave nastavi izvorni in ciljni jezik. Privzeti izbiri sta **Samodejno zaznaj** in **Slovenščina**. Na voljo so angleščina, nemščina, francoščina, španščina, katalonščina, italijanščina, bosanščina, hrvaščina, srbščina, slovenščina, ruščina, ukrajinščina in kitajščina. Za prepis v izvornem jeziku izberi isti jezik na obeh seznamih. Aplikacija v tem primeru uporabi prepis neposredno. Prepoznavanje govora uporablja OpenAI API.
 
 Različica 1.2.0 za prenos uporablja Androidovo knjižnico youtubedl-android 0.18.1 in uradni [yt-dlp 2026.11.23](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23). Datoteka `app/src/main/res/raw/ytdlp` je izdani program `yt-dlp` s SHA-256 `e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256`.
 
@@ -26,12 +27,16 @@ Naenkrat se izvaja eno opravilo: če je dejaven drug modul, počakaj ali tam tap
 ## Uporaba
 
 1. Namesti podpisani APK na telefon. Ob namestitvi po potrebi dovoli nameščanje aplikacij za brskalnik oziroma upravitelja datotek, s katerim si odprl APK.
-2. V aplikacijo vnesi svoj **OpenAI API-ključ** in tapni **Shrani ključ**. Ključ pridobiš na https://platform.openai.com/api-keys. API potrebuje svoje dobroimetje; naročnina ChatGPT ne vključuje porabe API-ja. Ključa ne objavljaj na GitHubu ali v pogovoru.
-3. Izberi model: privzeti `gpt-4.1-mini` ali `gpt-4.1`.
-4. V modulu **Prevod SRT podnapisov** izberi izvorni in ciljni jezik in tapni **Izberi SRT datoteke (do 30)**. V Androidovem izbirniku pridrži prvo datoteko in označi druge. Izbor nad 30 je zavrnjen v celoti; obstoječi izbor ostane ohranjen.
-5. Začni prevajanje. Aplikacija pokaže napredek po datotekah in vrsticah. Omogoči obvestila za prikaz napredka tudi zunaj aplikacije. Internet mora ostati na voljo.
-6. Po potrebi tapni **Ustavi prevajanje**, nato **Nadaljuj / ponovi**. Že potrjeni paketi so shranjeni na telefonu. Zadnja nedokončana zahteva se lahko ponovi in povzroči dodatno porabo API-ja.
-7. Tapni gumb za shranjevanje SRT v mapo in izberi izhodno mapo ali **Shrani vse prevedene kot ZIP** ter izberi ime in mesto shranjevanja. Izvoz vsebuje samo v celoti zaključene in preverjene prevode. Če so nekatere datoteke neuspešne, jih lahko ponovno obdelaš.
+2. Za prevajanje odpri **AI API ključ (AI API Key)** in shrani svoj ključ. Po želji preveri povezavo in izberi model. Privzeti je `gpt-4.1-mini`.
+3. V modulu **Prevod & Convert podnapisov** izberi prevod ali pretvorbo. Nastavi jezika oziroma obliki, nato tapni **Izberi datoteke podnapisov (do 30)**. Z gumbom **Dodaj datoteke** lahko razširiš isti izbor.
+4. Izberi posamezno datoteko ali zaženi vse. **Ustavi** prekine opravilo. Po prekinitvi znova tapni **Prevedi vse** ali **Pretvori vse**. Potrjeni prevodi in zaključene datoteke se shranjujejo na telefonu. Če je bila zahteva API ob prekinitvi še odprta, se lahko ponovi.
+5. Z gumbom ob dokončani datoteki shraniš posamezen rezultat. **Shrani vse v mapo** in **Shrani vse kot ZIP** vključita dokončane datoteke. Posamični izvoz para IDX/SUB ponudi ZIP z obema datotekama.
+
+### Oblike podnapisov in omejitve
+
+Podprti so SRT, Blu-ray SUP (PGS), ASS, SSA, WebVTT, DVD VobSub (skupaj izberi IDX in SUB), SBV, TTML, STL in TXT. Pri uvozu vklopi samodejno zaznavo ali v pretvorniku izberi izvorno obliko. Pri slikovnih datotekah FFmpeg prebere prikazne čase, Tesseract prepozna besedilo, izvoz SUP pa ustvari podnapisne slike. Kakovost OCR je odvisna od čitljivosti izvirnika. Pri večjezični datoteki IDX aplikacija za OCR uporabi prvo podnapisno sled.
+
+TXT brez časov dobi tri sekunde za vsako neprazno vrstico. Izvoz TXT vsebuje samo besedilo. SRT ohrani svoje številčenje. ASS in VTT pri izvozu v isto obliko ohranita izvirne sloge oziroma nastavitve položaja. Spruce STL se bere pri 25 sličicah na sekundo. Binarni EBU STL podpira 25 ali 30 sličic na sekundo in znake svojega nabora. Pri nepodprtem znaku izberi UTF-8 SRT ali ASS. Za TTML so podprti vzporedni časovni intervali s koncem ali trajanjem. Pri pretvorbi se lahko izgubijo animacije, položaji ali slogi, ki jih ciljna oblika ne podpira. Pri slikovnem izvozu se besedilo ponovno izriše z izbrano velikostjo. Besedilne datoteke so omejene na 8 MiB, posamezna vhodna slikovna datoteka na 512 MiB. Za arhiviranje je na voljo ZIP, združljiv z WinRAR. Projekt nima licenciranega zapisovalnika RAR.
 
 ## Ohranitev podnapisov
 

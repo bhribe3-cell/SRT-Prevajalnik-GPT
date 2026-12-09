@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         start=button(work,Ui.t(convert?"Pretvori vse":"Prevedi vse"),v->beginTranslation(null));
         stop=button(work,Ui.t("Ustavi"),v->startService(new Intent(this,TranslationService.class).setAction("cancel")));
         summary = text(work, Ui.t("Izbranih ni še nobenih datotek."), 15, true);
-        if(!convert)text(work, Ui.t("Potrjeni paketi se shranjujejo sproti. Po prekinitvi tapni »Nadaljuj / ponovi«; lahko se ponovi zadnja nedokončana zahteva API-ja."), 12, false);
+        if(!convert)text(work, Ui.t("Potrjeni prevodi se shranjujejo sproti. Za nadaljevanje izberi datoteko ali tapni Prevedi vse."), 14, false);
         fileList = new LinearLayout(this); fileList.setOrientation(LinearLayout.VERTICAL); work.addView(fileList);
 
         LinearLayout results = card(root);
@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
                     if(single&&!j.id.equals(id)||!"Končano".equals(j.status)||!store.output(j).isFile())continue;
                     List<StudioFiles.Asset> assets;
                     if(convert)assets=StudioFiles.completed(store,j);
-                    else if(type.equals("SRT"))assets=List.of(new StudioFiles.Asset(j.outputName(),store.output(j)));
+                    else if(type.equals("SRT") && !(j.type.equals("ASS") || j.type.equals("SSA")))assets=List.of(new StudioFiles.Asset(j.outputName(),store.output(j)));
                     else assets=StudioFiles.render(this,store,j,type,JobStore.read(new FileInputStream(store.output(j))),temp,style,n->{});
                     for(var asset:assets){names.add(asset.name());files.add(asset.file());mimes.add(StudioFiles.mime(convert?j.format:type));}
                 }
@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
             for(var j:jobs){
                 boolean ready="Končano".equals(j.status)&&store.output(j).isFile();
                 text(fileList,j.name,17,true);
-                String status=!running&&("Prevajam".equals(j.status)||"Pretvarjam podnapise".equals(j.status))?"Prekinjeno – nadaljuj":j.status;
+                String status=!running&&("Prevajam".equals(j.status)||"Prepoznavam slikovne podnapise".equals(j.status)||"Pretvarjam podnapise".equals(j.status))?"Prekinjeno – nadaljuj":j.status;
                 text(fileList,Ui.message(status)+" · "+(convert?j.type+" → "+j.format:TargetLanguage.pair(j.sourceLanguage,j.targetLanguage))+" · "+(j.total==0?0:100L*j.done/j.total)+" %"+(j.error.isEmpty()?"":"\n"+Ui.message(j.error)),15,false);
                 ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
                 progress.setMax(Math.max(1,j.total));progress.setProgress(j.done);fileList.addView(progress);

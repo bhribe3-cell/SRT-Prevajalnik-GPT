@@ -5,6 +5,7 @@ import java.util.*;
 
 final class ApiUsage {
     static boolean supported(String model){
+        if(model.equals("gpt-4o-2024-05-13"))return false;
         return model.matches("gpt-(?:4[.]1(?:-mini|-nano)?|4o(?:-mini)?)(?:-\\d{4}-\\d{2}-\\d{2})?");
     }
     static double cost(String model,long input,long cached,long output){

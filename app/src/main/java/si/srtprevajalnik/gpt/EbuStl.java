@@ -78,7 +78,7 @@ final class EbuStl {
         if(original!=null && binary(original)){
             System.arraycopy(original,0,header,0,1024);
             for(int i=1024;i+128<=original.length;i+=128)if(original[i+3]==-1 && original[i+15]==0)templates.add(Arrays.copyOfRange(original,i,i+16));
-        }else{put(header,0,"850STL25.0100000");put(header,254,"0100000000000000011");put(header,251,"402");}
+        }else{put(header,0,"850STL25.0100000");put(header,251,"40231000000000000000011");}
         int fps=Integer.parseInt(new String(header,6,2,ASCII)),table=Integer.parseInt(new String(header,12,2,ASCII));
         if(cues.stream().anyMatch(c->c.text().codePoints().anyMatch(cp->Character.UnicodeScript.of(cp)==Character.UnicodeScript.CYRILLIC)))table=1;
         put(header,12,String.format(Locale.ROOT,"%02d",table));

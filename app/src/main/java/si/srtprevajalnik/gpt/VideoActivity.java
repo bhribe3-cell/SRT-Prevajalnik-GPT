@@ -94,7 +94,7 @@ public final class VideoActivity extends Activity {
                 } catch (Exception e) { notice.setText(Ui.message(TranslationService.friendly(e))); }
             });
         }
-        text(root, Ui.t("Za obdelavo je potrebna povezava z internetom in API-ključ, shranjen v modulu Prevod SRT podnapisov. OpenAI API se obračuna posebej. Po prekinitvi lahko nadaljuješ; zadnja zahteva se lahko ponovi."), 13, false);
+        text(root, Ui.t("Za obdelavo je potrebna povezava z internetom in API-ključ, shranjen v razdelku AI API ključ. OpenAI API se obračuna posebej. Po prekinitvi lahko nadaljuješ; zadnja zahteva se lahko ponovi."), 13, false);
         notice = text(root, Ui.t("Pripravljeno."), 14, false); notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         refresh();
     }
@@ -234,7 +234,7 @@ public final class VideoActivity extends Activity {
         try {
             VideoJobStore.Job job = new VideoJobStore(this, mode).load();
             if (job == null) throw new IllegalArgumentException("Najprej izberi film.");
-            if (mode != MovieMode.YOUTUBE && KeyVault.load(this).isEmpty()) throw new IllegalArgumentException("Najprej v modulu Prevod SRT podnapisov shrani OpenAI API-ključ.");
+            if (mode != MovieMode.YOUTUBE && KeyVault.load(this).isEmpty()) throw new IllegalArgumentException("Najprej v razdelku AI API ključ shrani OpenAI API-ključ.");
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 312);
             startForegroundService(mode.put(new Intent(this, VideoProcessingService.class)));
@@ -319,7 +319,7 @@ public final class VideoActivity extends Activity {
                 + (job.error.isEmpty() ? "" : "\n" + Ui.message(job.error))
                 + (job.retrySummary.isEmpty() ? "" : "\n" + Ui.message(job.retrySummary))
                 + (running && !activeHere ? Ui.t("\nDrug modul trenutno obdeluje film. Počakaj ali v njem tapni Ustavi, nato nadaljuj tukaj.") : "")
-                + (TranslationService.RUNNING.get() ? Ui.t("\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v modulu Prevod SRT podnapisov.") : ""));
+                + (TranslationService.RUNNING.get() ? Ui.t("\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v modulu Prevod & Convert podnapisov.") : ""));
             progress.setMax(100); progress.setProgress(pct);
         } catch (Exception e) { status.setText(Ui.t("Napake pri branju napredka: ") + Ui.message(TranslationService.friendly(e))); }
     }

@@ -49,10 +49,12 @@ final class SubtitleOcr implements AutoCloseable {
     }
 
     String subtitle(byte[] gray,int width,int height) throws Exception {
-        api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+        if(!detected.isEmpty())configure(detected);
+        api.setPageSegMode(TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK);
         api.setImage(gray,width,height,1,width);
         try {
             String recognized=api.getUTF8Text();
+            if(recognized!=null)observe(recognized);
             return recognized==null?"":recognized.strip().replaceAll("\\n[ \\t]*\\n+","\n");
         } finally {api.clear();}
     }
@@ -74,6 +76,12 @@ final class SubtitleOcr implements AutoCloseable {
         if(brightEdges<0)return "";
         String text=brightEdges<12?"":recognize(outlined,width,height,y,h,region,62);
         if(text.isEmpty())text=recognize(gray,width,height,y,h,region,45);
+        observe(text);
+        return text;
+
+    }
+
+    private void observe(String text){
         if(detector!=null && detected.isEmpty() && !text.isBlank() && !text.equals(previous)) {
             previous=text; sample.append(text).append(' ');
             if(sample.length()>=65) {
@@ -81,8 +89,6 @@ final class SubtitleOcr implements AutoCloseable {
                 if(guess.confidence>.85 || sample.length()>400) detected=guess.langCode;
             }
         }
-        return text;
-
     }
 
     // Isolate bright strokes bordered by darker pixels on opposite sides. The original grayscale

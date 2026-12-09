@@ -49,8 +49,11 @@ final class StudioFiles {
             if(selection.pair==null)throw new IOException("Skupaj izberi datoteki IDX in SUB z istim imenom.");
             File idx=store.indexFile(job);
             Files.move(raw.toPath(),idx.toPath(),StandardCopyOption.REPLACE_EXISTING);stage(c,selection.pair,store.subFile(job));
-            srt=BitmapCaptions.read(c,idx,job.sourceLanguage);
-        }else if(job.type.equals("SUP"))srt=BitmapCaptions.read(c,raw,job.sourceLanguage);
+            return;
+        }else if(job.type.equals("SUP")){
+            if(head.length<13||head[0]!='P'||head[1]!='G')throw new IOException("Neveljavna slika podnapisa.");
+            return;
+        }
         else{
             byte[] bytes=JobStore.readSource(new FileInputStream(raw));
             srt=job.type.equals("STL") && EbuStl.binary(bytes)?EbuStl.read(bytes):CaptionText.decode(job.type,SrtDocument.decode(bytes));
@@ -63,10 +66,18 @@ final class StudioFiles {
         String name=name(job,format,store.convert);
         File dest=new File(dir,job.id+"."+extension(format));
         var assets=new ArrayList<Asset>();assets.add(new Asset(name,dest));
+        if(store.convert && format.equals(job.type) && style==SubtitleStyle.NORMAL && (format.equals("SUP") || format.equals("SUB/IDX"))){
+            boolean pair=format.equals("SUB/IDX");Files.copy((pair?store.indexFile(job):store.original(job)).toPath(),dest.toPath());
+            if(pair){
+                File companion=new File(dir,job.id+".sub");Files.copy(store.subFile(job).toPath(),companion.toPath());assets.add(new Asset(name.substring(0,name.length()-3)+"sub",companion));
+            }
+            progress.accept(100);return assets;
+        }
         if(format.equals("SUP")||format.equals("SUB/IDX")){
             boolean dvd=format.equals("SUB/IDX");
             File pgs=dvd?new File(dir,job.id+".sup"):dest;
-            PgsWriter.write(pgs,srt,style,dvd,n->progress.accept(dvd?n*8/10:n));
+            if(job.type.equals("ASS")||job.type.equals("SSA"))srt=CaptionText.render("SRT",srt,null,job.type,style);
+            PgsWriter.write(pgs,srt,style,dvd,store.positions(job),n->progress.accept(dvd?n*8/10:n));
             if(dvd){
                 File sub=new File(dir,job.id+".sub");
                 BitmapCaptions.dvd(c,pgs,sub,dest,store.convert?job.sourceLanguage:job.targetLanguage);

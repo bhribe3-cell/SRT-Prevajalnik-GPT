@@ -23,6 +23,17 @@ final class JobStore {
     JobStore(Context context,boolean convert) {
         this.convert=convert;directory=new File(context.getFilesDir(),convert?"subtitle-conversions":"jobs");directory.mkdirs();
     }
+    void savePositions(Job j,List<BitmapCaptions.Placement> positions)throws Exception{
+        var array=new JSONArray();
+        for(var point:positions)array.put(new JSONArray().put(point.center()).put(point.bottom()));
+        write(new File(directory,j.id+".positions"),array.toString());
+    }
+    List<BitmapCaptions.Placement> positions(Job j)throws Exception{
+        File file=new File(directory,j.id+".positions");if(!file.exists())return List.of();
+        var result=new ArrayList<BitmapCaptions.Placement>();var array=new JSONArray(read(new AtomicFile(file).openRead()));
+        for(int i=0;i<array.length();i++){var point=array.getJSONArray(i);result.add(new BitmapCaptions.Placement(point.getDouble(0),point.getDouble(1)));}
+        return result;
+    }
     File original(Job j){return new File(directory,j.id+".original");}
     File indexFile(Job j){return new File(directory,j.id+".idx");}
     File subFile(Job j){return new File(directory,j.id+".sub");}

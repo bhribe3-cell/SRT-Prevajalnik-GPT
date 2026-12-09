@@ -10,8 +10,33 @@ import java.util.regex.*;
 /** The FFmpeg subtitle decoder emits one RGBA canvas per display change, including the clear events. */
 final class BitmapCaptions {
     private static final Pattern PTS=Pattern.compile("\\bn:\\s*\\d+\\s+pts:\\s*(-?\\d+)");
-    private record Image(int width,int height,byte[] gray){}
+    private record Image(int width,int height,byte[] gray,Placement position){}
+    record Placement(double center,double bottom){}
     static String read(Context c,File source,String lang)throws Exception{
+        return read(c,source,lang,n->{},new ArrayList<>());
+    }
+    private static long duration(File source)throws Exception{
+        long last=0;
+        if(source.getName().endsWith(".idx")){
+            try(var r=new BufferedReader(new InputStreamReader(new FileInputStream(source),StandardCharsets.ISO_8859_1))){
+                for(String ln;(ln=r.readLine())!=null;)if(ln.startsWith("timestamp: ")){
+                    String time=ln.substring(11).split(",",2)[0].strip();int dot=time.lastIndexOf(':');
+                    last=Math.max(last,CaptionText.ms(time.substring(0,dot)+"."+time.substring(dot+1)));
+                }
+            }
+        }else try(var in=new RandomAccessFile(source,"r")){
+            while(in.getFilePointer()<in.length()){
+                if(in.readUnsignedShort()!=0x5047)throw new IOException("Neveljavna slika podnapisa.");
+                last=Math.max(last,Integer.toUnsignedLong(in.readInt())/90);in.skipBytes(5);
+                int length=in.readUnsignedShort();long next=in.getFilePointer()+length;
+                if(next>in.length())throw new EOFException("Neveljavna slika podnapisa.");
+                in.seek(next);
+            }
+        }
+        return Math.max(last,1);
+    }
+    static String read(Context c,File source,String lang,java.util.function.IntConsumer progress,List<Placement> placements)throws Exception{
+        long end=duration(source);
         MediaAudio ff=new MediaAudio(c);
         var args=List.of("-nostdin","-copyts","-loglevel","info","-nostats","-protocol_whitelist","file","-f",source.getName().endsWith(".idx")?"vobsub":"sup","-i",source.getPath(),
             "-filter_complex","[0:s:0]scale='min(iw,1920)':'min(ih,1080)':force_original_aspect_ratio=decrease,format=rgba,settb=1/1000,showinfo=checksum=0[v]",
@@ -24,8 +49,9 @@ final class BitmapCaptions {
             }catch(IOException ignored){}finally{times.add(Long.MIN_VALUE);}
         },"subtitle-display-times");logs.start();
         try(var ocr=new SubtitleOcr(c,lang);var input=new BufferedInputStream(p.getInputStream(),131072)){
-            var cues=new ArrayList<CaptionText.Cue>();Image previous=null;String text="";long start=0;
+            var cues=new ArrayList<CaptionText.Cue>();Image previous=null;String text="";long start=0;Placement position=null;
             while(true){
+                if(Thread.currentThread().isInterrupted())throw new InterruptedException();
                 String signature=line(input);if(signature==null)break;if(!signature.equals("P7"))throw new IOException("Neveljavna slika podnapisa.");
                 int w=0,h=0;String field;
                 while((field=line(input))!=null && !field.equals("ENDHDR")){
@@ -35,12 +61,14 @@ final class BitmapCaptions {
                 if(w<1||h<1||w>1920||h>1080)throw new IOException("Neveljavna slika podnapisa.");
                 var image=crop(input,w,h);
                 long ms=times.take();if(ms==Long.MIN_VALUE)throw new IOException("Neveljavna časovna oznaka.");
-                if(image==null && previous==null || image!=null && previous!=null && image.width==previous.width && image.height==previous.height && Arrays.equals(image.gray,previous.gray))continue;
+                if(ms>=0xffffff00L && previous!=null)throw new IOException("Zadnji slikovni podnapis nima končnega časa.");
+                progress.accept((int)Math.min(99,Math.max(0,ms)*100/end));
+                if(image==null && previous==null || image!=null && previous!=null && image.width==previous.width && image.height==previous.height && image.position.equals(previous.position) && Arrays.equals(image.gray,previous.gray))continue;
                 String next=image==null?"":ocr.subtitle(image.gray,image.width,image.height);
                 if(image!=null && next.isBlank())throw new IOException("OCR ni prepoznal napisa pri "+VideoTimeline.timestamp(ms));
-                if(!next.equals(text)){
-                    if(!text.isBlank() && ms>start)cues.add(new CaptionText.Cue(start,ms,text));
-                    text=next;start=Math.max(0,ms);
+                if(!next.equals(text)||(image!=null && !image.position.equals(position))){
+                    if(!text.isBlank() && ms>start){cues.add(new CaptionText.Cue(start,ms,text));placements.add(position);}
+                    text=next;position=image==null?null:image.position;start=Math.max(0,ms);
                 }
                 previous=image;
             }
@@ -66,7 +94,7 @@ final class BitmapCaptions {
             int k=(y*w+x)*4,a=pixels[k+3]&255,lum=((pixels[k]&255)*77+(pixels[k+1]&255)*150+(pixels[k+2]&255)*29)>>8;
             gray[(y-t+8)*cw+x-l+8]=(byte)((lum*a+bg*(255-a))/255);
         }
-        return new Image(cw,ch,gray);
+        return new Image(cw,ch,gray,new Placement((l+r+1)/(2.0*w),(b+1.0)/h));
     }
     static void dvd(Context c,File pgs,File sub,File idx,String lang)throws Exception{
         var ff=new MediaAudio(c);String palette="000000,ffffff,aaaaaa,555555,000000,ffffff,aaaaaa,555555,000000,ffffff,aaaaaa,555555,000000,ffffff,aaaaaa,555555";

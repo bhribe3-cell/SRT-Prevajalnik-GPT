@@ -256,7 +256,7 @@ public final class OpenAiTranslator {
             + "previous_line and next_line, when present, are CONTEXT ONLY. Translate only the text field for each requested id. "
             + "Preserve every ⟦Tn⟧ formatting placeholder exactly once in the original order, with translated words between the corresponding placeholders. "
             + "Do not add markup, explanations, markdown or quotes around translations. Translate for subtitles; adjacent entries provide context.";
-        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? 32768 : 12000)
+        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? (model.startsWith("gpt-4o")?16384:32768) : 12000)
             .put("messages", new JSONArray().put(new JSONObject().put("role", "system").put("content", instructions))
                 .put(new JSONObject().put("role", "user").put("content", entries.toString())))
             .put("response_format", new JSONObject().put("type", "json_schema").put("json_schema", new JSONObject()

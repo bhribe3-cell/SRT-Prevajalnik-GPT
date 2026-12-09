@@ -95,7 +95,7 @@ final class VoiceWork {
         String voice=spec.getBooleanExtra("female",false)?"coral":"onyx";
         double speed=spec.getDoubleExtra("speed",1);
         String key=output==Output.ORIGINAL ? "" : KeyVault.load(context);
-        if(output!=Output.ORIGINAL && key.isBlank()) throw new IOException("V modulu Prevod SRT podnapisov shrani OpenAI API-ključ.");
+        if(output!=Output.ORIGINAL && key.isBlank()) throw new IOException("V razdelku AI API ključ shrani OpenAI API-ključ.");
         Uri uri=Uri.parse(spec.getStringExtra("uri"));
         File input=new File(dir,"source.media"), tmp=new File(dir,"source.part");
         update("Berem datoteko",0);

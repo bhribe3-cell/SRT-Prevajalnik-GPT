@@ -8,8 +8,9 @@ import java.util.regex.*;
 final class CaptionText {
     static final List<String> FORMATS=List.of("SRT","SUP","ASS","SSA","VTT","SUB/IDX","SBV","TTML","STL","TXT");
     private static final String CLOCK="(?:[0-9]+:)?[0-5]?[0-9]:[0-5][0-9][.,][0-9]{1,3}";
-    private static final Pattern VTT=Pattern.compile("(?m)^("+CLOCK+")[ \\t]+-->[ \\t]+("+CLOCK+")[^\\n]*\\n((?:(?!\\n[ \\t]*\\n)[\\s\\S])+?)(?=\\n[ \\t]*\\n|\\n?\\z)");
-    private static final Pattern SBV=Pattern.compile("(?m)^("+CLOCK+"),("+CLOCK+")[ \\t]*\\n((?:(?!\\n[ \\t]*\\n)[\\s\\S])+?)(?=\\n[ \\t]*\\n|\\n?\\z)");
+    private static final Pattern VTT=Pattern.compile("(?m)^("+CLOCK+")[ \\t]+-->[ \\t]+("+CLOCK+")[^\\n]*\\n");
+    private static final Pattern SBV=Pattern.compile("(?m)^("+CLOCK+"),("+CLOCK+")[ \\t]*\\n");
+    private static final Pattern BREAK=Pattern.compile("\\n[ \\t]*\\n+");
     private static final Pattern SPRUCE=Pattern.compile("(?m)^([0-9]{2}:[0-5][0-9]:[0-5][0-9]:[0-9]{2})\\s*,\\s*([0-9]{2}:[0-5][0-9]:[0-5][0-9]:[0-9]{2})[ \\t]*,[ \\t]*(.+)$");
     record Cue(long start,long end,String text){}
     static long ms(String clock){
@@ -60,6 +61,8 @@ final class CaptionText {
         return template(type,raw,null);
     }
     static String render(String type,String srt,String original,String originalType,SubtitleStyle style)throws Exception{
+        if(!type.equals(originalType) && (originalType.equals("ASS")||originalType.equals("SSA")))
+            srt=assMarkup(srt);
         if(type.equals("SRT"))return srt;
         List<Cue> cues=cues(srt);
         if(type.equals(originalType) && original!=null){
@@ -79,6 +82,17 @@ final class CaptionText {
             else throw new IOException("Neznana oblika podnapisov.");
         }
         return out.toString();
+    }
+    private static String assMarkup(String srt){
+        Matcher m=Pattern.compile("\\{([^}]*)\\}").matcher(srt);
+        StringBuffer result=new StringBuffer();
+        while(m.find()){
+            StringBuilder tags=new StringBuilder();
+            Matcher basic=Pattern.compile("\\\\([ibu])([01])(?=\\\\|$)").matcher(m.group(1));
+            while(basic.find())tags.append(basic.group(2).equals("0")?"</":"<").append(basic.group(1)).append(">");
+            m.appendReplacement(result,Matcher.quoteReplacement(tags.toString()));
+        }
+        m.appendTail(result);return result.toString().replace("\\h","\u00a0");
     }
     private static String template(String type,String raw,List<Cue> replacement)throws Exception{
         String text=raw.replaceFirst("^\\uFEFF","").replace("\r\n","\n").replace('\r','\n');
@@ -106,8 +120,25 @@ final class CaptionText {
                 if(!line.isBlank())line=add(items,replacement,items.size()*3000L,(items.size()+1L)*3000,line);
                 out.append(line).append('\n');
             }
+        }else if(type.equals("VTT")||type.equals("SBV")){
+            var separators=BREAK.matcher(text);int begin=0;
+            while(begin<text.length()){
+                boolean more=separators.find();int end=more?separators.start():text.length();
+                String block=text.substring(begin,end);
+                boolean metadata=type.equals("VTT")&&(block.startsWith("WEBVTT")||block.matches("(?s)^(NOTE|STYLE|REGION)(?:\\s.*)?$"));
+                if(metadata||block.isBlank())out.append(block);
+                else{
+                    Matcher m=(type.equals("VTT")?VTT:SBV).matcher(block);
+                    if(!m.find()||block.substring(0,m.start()).strip().contains("\n"))throw new IOException("Neveljaven podnapis.");
+                    String body=block.substring(m.end()).stripTrailing();if(body.isBlank())throw new IOException("Neveljaven podnapis.");
+                    out.append(block,0,m.end()).append(add(items,replacement,ms(m.group(1)),ms(m.group(2)),body)).append(block.substring(m.end()+body.length()));
+                }
+                if(!more)break;
+                out.append(separators.group());begin=separators.end();
+            }
         }else{
-            Pattern pattern=switch(type){case "VTT"->VTT;case "SBV"->SBV;case "STL"->SPRUCE;default->throw new IOException("Neznana oblika podnapisov.");};
+            if(!type.equals("STL"))throw new IOException("Neznana oblika podnapisov.");
+            Pattern pattern=SPRUCE;
             var m=pattern.matcher(text);
             while(m.find()){
                 boolean spruce=type.equals("STL");
@@ -120,6 +151,7 @@ final class CaptionText {
         }
         if(replacement==null)return srt(items);
         if(replacement.size()!=items.size())throw new IOException("Število podnapisov se ne ujema.");
+        if((type.equals("ASS")||type.equals("SSA")||type.equals("TXT")) && out.length()>0)out.setLength(out.length()-1);
         return raw.contains("\r\n")?out.toString().replace("\n","\r\n"):out.toString();
     }
     private static String add(List<Cue> list,List<Cue> replacement,long a,long b,String text)throws IOException{
