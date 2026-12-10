@@ -16,6 +16,13 @@ final class MediaExport {
     static final String SINGLE="single", DIRECTORY="directory", ZIP="zip";
     static final List<String> FORMATS=List.of("SRT","VTT","TXT","ASS","SSA","SUP","SUB/IDX","SBV","TTML","STL");
     record Asset(String name,String mime,File file){}
+    private final android.os.CancellationSignal signal=new android.os.CancellationSignal();
+    private volatile OutputStream activeOutput;
+    void cancel(){
+        signal.cancel();
+        OutputStream stream=activeOutput;
+        if(stream!=null)try{stream.close();}catch(IOException ignored){}
+    }
     private final Context context;
     private final OpenAiTranslator.Cancel check;
     private final MediaBatch.Listener listener;
@@ -79,9 +86,15 @@ final class MediaExport {
             }
             var names=new ArrayList<String>();long total=0;
             for(var a:assets){names.add(a.name);total+=a.file.length();}
-            var unique=SubtitleFiles.uniqueNames(names);long[] bytes={0};final long size=total;
-            var phase=spec.getBooleanExtra("cloud",false)?"Prenašam v oblak":"Shranjujem rezultat";
-            IntConsumer progress=n->update(phase,20+(int)Math.min(79,(bytes[0]+=n)*80.0/Math.max(1,size)));
+            var unique=SubtitleFiles.uniqueNames(names);
+            boolean cloud=spec.getBooleanExtra("cloud",false);
+            String phase=cloud?"Prenašam v oblak":"Shranjujem rezultat";
+            File archive=null;
+            if(cloud && ZIP.equals(kind)){
+                archive=new File(temp,"transfer.zip");
+                archive(assets,unique,new FileOutputStream(archive),counter("Pripravljam ZIP",20,40,total));
+            }
+            IntConsumer progress=archive==null?counter(phase,20,79,total):counter(phase,60,39,archive.length());
             check.check();
             boolean emptyTarget=false, writing=false;
             if(!DIRECTORY.equals(kind)){
@@ -92,19 +105,11 @@ final class MediaExport {
                     Uri parent=DocumentsContract.buildDocumentUriUsingTree(dest,DocumentsContract.getTreeDocumentId(dest));
                     String child=spec.getStringExtra("newFolder");
                     if(child!=null)parent=create(parent,DocumentsContract.Document.MIME_TYPE_DIR,folderName(child));
-                    for(int i=0;i<assets.size();i++){
-                        check.check();var a=assets.get(i);Uri target=create(parent,a.mime,unique.get(i));
-                        try(var out=open(target)){copy(a.file,out,progress);}
-                        catch(Exception failure){
-                            try{DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception cleanup){failure.addSuppressed(cleanup);}
-                            throw failure;
-                        }
-                    }
+                    saveFolder(parent,assets,unique,type,progress);
                 }else if(ZIP.equals(kind)){
                     writing=true;
-                    try(var z=new ZipOutputStream(new BufferedOutputStream(open(dest)),StandardCharsets.UTF_8)){
-                        for(int i=0;i<assets.size();i++){check.check();z.putNextEntry(new ZipEntry(unique.get(i)));copy(assets.get(i).file,z,progress);z.closeEntry();}
-                    }
+                    if(archive==null)archive(assets,unique,open(dest),progress);
+                    else try(var out=open(dest)){copy(archive,out,progress);}
                 }else if(SINGLE.equals(kind)&&assets.size()==1){
                     writing=true;
                     try(var out=open(dest)){copy(assets.get(0).file,out,progress);}
@@ -114,7 +119,45 @@ final class MediaExport {
                 throw e;
             }
             update(spec.getBooleanExtra("cloud",false)?"Poslano ponudniku shrambe":"Shranjeno",100);
-        }finally{MediaQueue.remove(temp);}
+        }finally{activeOutput=null;MediaQueue.remove(temp);}
+    }
+    private IntConsumer counter(String phase,int start,int span,long size){
+        return new IntConsumer(){
+            long written;
+            int last=-1;
+            @Override public void accept(int bytes){
+                written+=bytes;
+                int percent=start+(int)Math.min(span,written*(double)span/Math.max(1,size));
+                if(percent!=last){last=percent;update(phase,percent);}
+            }
+        };
+    }
+    private void archive(List<Asset> files,List<String> names,OutputStream out,IntConsumer progress)throws Exception{
+        try(var zip=new ZipOutputStream(new BufferedOutputStream(out),StandardCharsets.UTF_8)){
+            for(int i=0;i<files.size();i++){
+                check.check();zip.putNextEntry(new ZipEntry(names.get(i)));copy(files.get(i).file,zip,progress);zip.closeEntry();
+            }
+        }
+    }
+    private void saveFolder(Uri parent,List<Asset> assets,List<String> names,String format,IntConsumer progress)throws Exception{
+        int group="SUB/IDX".equals(format)?2:1;
+        for(int i=0;i<assets.size();i+=group){
+            check.check();
+            var created=new ArrayList<Uri>();
+            try{
+                for(int j=0;j<group;j++)created.add(create(parent,assets.get(i+j).mime,names.get(i+j)));
+                if(group==2){
+                    String idx=MediaDocuments.info(context,created.get(0)).name();
+                    String sub=MediaDocuments.info(context,created.get(1)).name();
+                    if(!idx.toLowerCase(Locale.ROOT).endsWith(".idx")||!sub.equalsIgnoreCase(idx.substring(0,idx.length()-3)+"sub"))
+                        throw new IOException("Za par IDX/SUB izberi prazno mapo ali ZIP.");
+                }
+                for(int j=0;j<group;j++)try(var out=open(created.get(j))){copy(assets.get(i+j).file,out,progress);}
+            }catch(Exception failure){
+                for(Uri target:created)try{DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception cleanup){failure.addSuppressed(cleanup);}
+                throw failure;
+            }
+        }
     }
     private boolean sameDocument(Uri a,Uri b){
         if(a.equals(b))return true;
@@ -127,9 +170,10 @@ final class MediaExport {
         return child;
     }
     private OutputStream open(Uri dest)throws IOException{
-        OutputStream out=context.getContentResolver().openOutputStream(dest,"wt");
-        if(out==null)throw new IOException("Datoteke ni mogoče zapisati.");
-        return out;
+        var handle=context.getContentResolver().openAssetFileDescriptor(dest,"wt",signal);
+        if(handle==null)throw new IOException("Datoteke ni mogoče zapisati.");
+        try{activeOutput=handle.createOutputStream();return activeOutput;}
+        catch(IOException e){handle.close();throw e;}
     }
     private void copy(File file,OutputStream out,IntConsumer progress)throws Exception{
         byte[] buffer=new byte[128*1024];

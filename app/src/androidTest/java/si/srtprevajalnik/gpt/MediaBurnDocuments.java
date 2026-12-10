@@ -36,7 +36,12 @@ final class MediaBurnDocuments extends DocumentsProvider {
         return c;
     }
     @Override public Cursor queryChildDocuments(String id,String[] projection,String order) { return new MatrixCursor(new String[]{"document_id"}); }
-    @Override public boolean isChildDocument(String parent,String id) { return "root".equals(parent) && new File(directory,id).isFile(); }
+    @Override public boolean isChildDocument(String parent,String id){
+        var base=directory.toPath().toAbsolutePath().normalize();
+        var ancestor="root".equals(parent)?base:base.resolve(parent).normalize();
+        var child=base.resolve(id).normalize();
+        return ancestor.startsWith(base)&&child.startsWith(ancestor)&&!child.equals(ancestor)&&child.toFile().exists();
+    }
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal) throws FileNotFoundException {
         return ParcelFileDescriptor.open(new File(directory,id),ParcelFileDescriptor.parseMode(mode));
     }

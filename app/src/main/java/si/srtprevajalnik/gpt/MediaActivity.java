@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class MediaActivity extends MediaScreen {
-    private static final int PICK=61, DESTINATION=62;
+    private static final int PICK=61, DESTINATION=62, CLOUD_PICK=64;
     private static final Set<String> AUDIO=Set.of("mp3","m4a","m4b","mp4","wav","wave","aac","flac","ogg","oga","wma","opus","ac3","eac3","mka","aif","aiff","amr","caf","mp2","aifc","alac","ape","wv");
     private static final String CLOUD_HELP="V sistemskem izbirniku odpri meni lokacij. Za Google Drive, OneDrive, pCloud, Dropbox, Box ali WebDAV dodaj račun v aplikaciji, ki to shrambo prikaže v Androidovem izbirniku. Za prijavo skrbi ponudnik. Če mapa ni na voljo, izberi izvoz datoteke ali ZIP.";
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -93,10 +93,14 @@ public final class MediaActivity extends MediaScreen {
         if (busy()) return;
         try {
             VideoProcessingService.mediaError="";
-            Runnable open = () -> launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),PICK);
+            Runnable open=()->{
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                if(network)cloudLocation(picker);
+                launch(picker,network?CLOUD_PICK:PICK);
+            };
             Runnable pick=()->{if(network)new AlertDialog.Builder(this).setTitle(Ui.t("Naloži iz oblaka")).setMessage(Ui.t(CLOUD_HELP))
-                .setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Izberi datoteke"),(d,w)->open.run()).show();else open.run();};
+                .setNeutralButton(Ui.t("Poveži račun z RSAF"),(d,w)->connectCloud()).setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Izberi datoteke"),(d,w)->open.run()).show();else open.run();};
             if (MediaQueue.load(this,extract).items.isEmpty()) pick.run();
             else new AlertDialog.Builder(this).setTitle(Ui.t("Zamenjaj izbor datotek?"))
                 .setMessage(Ui.t("Nov izbor zamenja čakalno vrsto, shranjeni napredek in neizvožene rezultate tega postopka."))
@@ -116,6 +120,11 @@ public final class MediaActivity extends MediaScreen {
             new AlertDialog.Builder(this).setTitle(Ui.t("Izberi datoteko")).setItems(names,(d,i)->destination(results.get(i),MediaExport.SINGLE,network,null)).show();
         }catch(Exception e){error(e);}
     }
+    private void connectCloud(){
+        Intent setup=getPackageManager().getLaunchIntentForPackage("com.chiller3.rsaf");
+        if(setup==null)setup=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/chenxiaolong/RSAF#usage"));
+        try{startActivity(setup);}catch(ActivityNotFoundException e){error(new IOException(CLOUD_HELP));}
+    }
     private void cloudExport(){
         var choices=column();choices.setPadding(dp(18),0,dp(18),0);text(choices,Ui.t(CLOUD_HELP),15,false);
         var dialog=new AlertDialog.Builder(this).setTitle(Ui.t("Shrani v oblak")).setView(choices)
@@ -128,6 +137,7 @@ public final class MediaActivity extends MediaScreen {
                 .setPositiveButton(Ui.t("Izberi mapo"),(dlg,n)->{try{destination(null,MediaExport.DIRECTORY,true,MediaExport.folderName(input.getText().toString()));}catch(IOException e){error(e);}}).show();
         });
         button(choices,"Shrani vse kot ZIP",()->{dialog.dismiss();destination(null,MediaExport.ZIP,true,null);});
+        button(choices,"Poveži račun z RSAF",()->{dialog.dismiss();connectCloud();});
         var scroll=new ScrollView(this);scroll.addView(choices);dialog.setView(scroll);dialog.show();
     }
     private void destination(MediaQueue.Item item,String kind,boolean network,String newFolder){
@@ -149,7 +159,18 @@ public final class MediaActivity extends MediaScreen {
             picker=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(archive?"application/zip":extract?MediaAudio.mime(item.audioFormat):StudioFiles.mime(type)).putExtra(Intent.EXTRA_TITLE,name);
         }
+        if(network)cloudLocation(picker);
         launch(picker.addFlags(flags),DESTINATION);
+    }
+    private void cloudLocation(Intent picker){
+        picker.putExtra(Intent.EXTRA_LOCAL_ONLY,false);
+        String last=getPreferences(0).getString("cloud-location","");
+        if(!last.isEmpty())picker.putExtra(DocumentsContract.EXTRA_INITIAL_URI,Uri.parse(last));
+    }
+    private void rememberCloud(Uri uri)throws IOException{
+        if(Set.of("com.android.externalstorage.documents","com.android.providers.downloads.documents","com.android.providers.media.documents").contains(uri.getAuthority()))
+            throw new IOException("V meniju lokacij izberi oblačno shrambo.");
+        getPreferences(0).edit().putString("cloud-location",uri.toString()).apply();
     }
     private void launch(Intent i, int request) {
         try { startActivityForResult(i,request); }
@@ -161,15 +182,17 @@ public final class MediaActivity extends MediaScreen {
         try {
             if(request==DESTINATION && data.getData()!=null && pending!=null){
                 Uri uri=data.getData();
+                if(pending.getBooleanExtra("cloud",false))rememberCloud(uri);
                 Intent service=MovieMode.MEDIA.put(new Intent(this,VideoProcessingService.class)).putExtras(pending)
                     .putExtra("mediaDestination",uri.toString());
                 service.setClipData(ClipData.newRawUri("export",uri));service.addFlags(data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
                 pending=null;startForegroundService(service);
-            }else if(request==PICK){
+            }else if(request==PICK||request==CLOUD_PICK){
                 Set<Uri> uris = new LinkedHashSet<>();
                 if (data.getClipData() != null) for (int i=0;i<data.getClipData().getItemCount();i++) uris.add(data.getClipData().getItemAt(i).getUri());
                 if (data.getData() != null) uris.add(data.getData());
                 uris.remove(null);
+                if(request==CLOUD_PICK&&!uris.isEmpty())rememberCloud(uris.iterator().next());
                 if (!uris.isEmpty()) select(uris);
             }
         } catch (Exception e) { error(e); }
