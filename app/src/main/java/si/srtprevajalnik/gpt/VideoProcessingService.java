@@ -107,6 +107,10 @@ public final class VideoProcessingService extends Service {
                     burn.run();
                     return;
                 }
+                if(intent.hasExtra("mediaDestination")){
+                    new MediaExport(this,this::check,listener).run(intent);
+                    mediaError=intent.getBooleanExtra("cloud",false)?"Poslano ponudniku shrambe":"Shranjeno";return;
+                }
                 batch = new MediaBatch(this, extracting, this::check, listener);
                 batch.run();
                 return;
@@ -183,6 +187,7 @@ public final class VideoProcessingService extends Service {
             SrtDocument document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
             translateDocument(store,job,document,key,model,job.source,mode);
         } catch (InterruptedException e) {
+            if (mode == MovieMode.MEDIA) mediaError="Ustavljeno";
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,"Ustavljeno");
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status","Ustavljeno").apply();
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = "Izvoz je ustavljen.";

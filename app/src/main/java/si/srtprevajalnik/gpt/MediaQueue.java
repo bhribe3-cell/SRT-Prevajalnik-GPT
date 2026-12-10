@@ -9,13 +9,14 @@ import java.io.*;
 import java.util.*;
 
 final class MediaQueue {
-    private static final Set<String> VIDEOS = Set.of("mp4","mkv","avi","mov","webm","mpeg","mpg","m4v");
+    private static final Set<String> VIDEOS = Set.of("mp4","mkv","avi","mov","webm","mpeg","mpg","m4v","wmv","asf","ts","mts","m2ts","m2v","vob","ogv","3gp","3g2","flv","mxf","f4v");
     static boolean isVideo(String name) {
         return VIDEOS.contains(name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
     }
 
     static final class Item {
         final String id, name, uri;
+        String audioFormat=""; int audioRate; boolean speechOnly;
         String source = "auto", target = "sl";
         String status = "Čaka", error = "", pendingOutput = "";
         Item(String id, String name, String uri) {
@@ -29,6 +30,7 @@ final class MediaQueue {
     final List<Item> items = new ArrayList<>();
     String format = "MP3", folder = "";
     int bitrate = 192;
+    boolean speechOnly;
     private MediaQueue(Context c, boolean extract) {
         context = c.getApplicationContext();
         root = new File(c.getFilesDir(), extract ? "media-audio" : "media-captions");
@@ -39,11 +41,13 @@ final class MediaQueue {
         AtomicFile index = new AtomicFile(new File(q.root, "queue.json"));
         if (!index.getBaseFile().exists() && !new File(q.root, "queue.json.bak").exists()) return q;
         JSONObject data = new JSONObject(JobStore.read(index.openRead()));
+        q.speechOnly=data.optBoolean("speechOnly");
         q.folder = data.optString("folder"); q.format = data.getString("format"); q.bitrate = data.getInt("bitrate");
         JSONArray jobs = data.getJSONArray("items");
         for (int i = 0; i < jobs.length(); i++) {
             JSONObject j = jobs.getJSONObject(i);
             Item item = new Item(j.getString("id"), j.getString("name"), j.getString("uri"));
+            item.audioFormat=j.optString("audioFormat");item.audioRate=j.optInt("audioRate");item.speechOnly=j.optBoolean("speechOnly");
             item.source = TargetLanguage.sourceCode(j.optString("source","auto"));
             item.target = TargetLanguage.fromCode(j.optString("target","sl")).code;
             item.status = j.getString("status"); item.error = j.optString("error"); item.pendingOutput = j.optString("pending");
@@ -54,19 +58,23 @@ final class MediaQueue {
     void save() throws Exception {
         JSONArray array = new JSONArray();
         for (Item i : items) array.put(new JSONObject().put("id", i.id).put("name", i.name).put("uri", i.uri)
+            .put("audioFormat",i.audioFormat).put("audioRate",i.audioRate).put("speechOnly",i.speechOnly)
             .put("source",i.source).put("target",i.target).put("status", i.status).put("error", i.error).put("pending", i.pendingOutput));
         synchronized (MediaQueue.class) {
             JobStore.write(new File(root, "queue.json"), new JSONObject().put("folder", folder).put("format", format)
-                .put("bitrate", bitrate).put("items", array).toString());
+                .put("speechOnly",speechOnly).put("bitrate", bitrate).put("items", array).toString());
         }
     }
     File dir(Item i) { File f = new File(root, i.id); f.mkdirs(); return f; }
+    File audio(Item i) { return audio(i,i.audioFormat); }
+    File audio(Item i,String format) { return new File(dir(i),"result."+ (MediaAudio.FORMATS.contains(format)?format:"audio")); }
     File subtitles(Item i) { return new File(dir(i), "result.srt"); }
     Item byId(String id) throws IOException {
         for (Item i : items) if (i.id.equals(id)) return i;
         throw new IOException("Datoteke ni več v tem izboru.");
     }
     void replace(List<Item> next) throws Exception {
+        if(next.isEmpty() || next.size()>30)throw new IOException("Izberi od 1 do 30 datotek.");
         List<Item> old = List.copyOf(items);
         for (Item item : old) discardPartial(item);
         items.clear(); items.addAll(next); save();

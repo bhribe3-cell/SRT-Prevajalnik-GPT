@@ -37,6 +37,7 @@ final class MediaBatch {
                 process(queue, item);
                 item.status = "Končano"; item.pendingOutput = ""; queue.save();
                 MediaQueue.remove(new File(queue.dir(item), "work"));
+                if(extract)for(String old:MediaAudio.FORMATS)if(!old.equals(item.audioFormat))queue.audio(item,old).delete();
             } catch (Exception e) {
                 try { check.check(); }
                 catch (InterruptedException stopped) {
@@ -67,22 +68,25 @@ final class MediaBatch {
             if (extract || !pcm.exists()) {
                 if (audio == null) audio = new MediaAudio(context);
                 var info = MediaDocuments.info(context, source);
-                long limit = extract || MediaQueue.isVideo(info.name()) || MediaQueue.isVideo(item.name)
-                    ? VideoTimeline.MAX_VIDEO_BYTES : Long.MAX_VALUE;
+                long limit = VideoTimeline.MAX_VIDEO_BYTES;
                 Files.deleteIfExists(input.toPath()); Files.deleteIfExists(output.toPath());
                 try (var media = MediaInput.open(context, source, input, info.size(), limit, check,
                         n -> update(item, "Berem datoteko", n * 12 / 100))) {
                     long duration = audio.duration(media.argument, media.stdin, check);
-                    long expected = duration * (extract ? ("WAV".equals(q.format) ? 1536 : q.bitrate) : 256) / 8;
+                    long bytesPerSecond=extract?(MediaAudio.hasBitrate(q.format)?q.bitrate*125L:192000L):32000L;
+                    if(extract && q.speechOnly)bytesPerSecond=Math.max(96000L,48000L+bytesPerSecond);
+                    long expected=duration/1000*bytesPerSecond;
                     if (expected > work.getUsableSpace()) throw new IOException("Za pripravo zvoka ni dovolj prostega prostora na telefonu.");
                     int span = extract ? 76 : 18;
                     update(item, "Pretvarjam zvok", 12);
-                    audio.encode(media.argument, media.stdin, output, extract ? q.format : "PCM", q.bitrate, duration,
+                    if(extract && q.speechOnly)audio.isolate(context,media,output,q.format,q.bitrate,duration,n->update(item,"Izločam govor",12+n*span/100),check);
+                    else audio.encode(media.argument, media.stdin, output, extract ? q.format : "PCM", q.bitrate, duration,
                         n -> update(item, "Pretvarjam zvok", 12 + n * span / 100), check);
                 }
                 check.check();
                 if (extract) {
-                    saveAudio(q, item, output);
+                    Files.move(output.toPath(),q.audio(item,q.format).toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                    item.audioFormat=q.format;item.audioRate=q.bitrate;item.speechOnly=q.speechOnly;
                     return;
                 }
                 Files.move(output.toPath(), pcm.toPath(), StandardCopyOption.ATOMIC_MOVE);
@@ -106,26 +110,6 @@ final class MediaBatch {
         }
     }
 
-    private void saveAudio(MediaQueue q, MediaQueue.Item item, File output) throws Exception {
-        // Android's document provider assigns .m4a to audio/mp4. Use the container MIME for the .mp4 filename.
-        String mime = switch (q.format) {
-            case "WAV" -> "audio/wav"; case "MP3" -> "audio/mpeg";
-            case "MP4" -> "video/mp4";
-            default -> "audio/mp4";
-        };
-        String name = item.stem() + "." + q.format.toLowerCase(Locale.ROOT);
-        Uri dest = MediaDocuments.create(context, q.folder, mime, name);
-        try {
-            item.pendingOutput = dest.toString(); q.save();
-            MediaDocuments.copy(new FileInputStream(output), context.getContentResolver().openOutputStream(dest, "wt"),
-                output.length(), check, n -> update(item, "Shranjujem zvok", 88 + n * 12 / 100));
-        } catch (Exception e) {
-            try {
-                if (DocumentsContract.deleteDocument(context.getContentResolver(), dest)) item.pendingOutput = "";
-            } catch (Exception cleanup) { e.addSuppressed(cleanup); }
-            throw e;
-        }
-    }
     static String message(Exception e) {
         if (e instanceof SecurityException) return "Dostop do datoteke ali mape je potekel. Ponovno jo izberi.";
         if (e instanceof FileNotFoundException) return "Datoteke ali mape ni mogoče odpreti. Preveri, ali je še dostopna.";

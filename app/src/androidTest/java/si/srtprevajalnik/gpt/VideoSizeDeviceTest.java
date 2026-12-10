@@ -65,7 +65,7 @@ public class VideoSizeDeviceTest {
             new MediaBatch(c,true,()->{},p->{}).run();
             var saved = MediaQueue.load(c,true).items.get(0);
             assertTrue(saved.error,saved.complete());
-            File converted = new File(dir,"film.m4a");
+            File converted = queue.audio(saved);
             long duration = new MediaAudio(c).duration(converted,()->{});
             assertTrue("Decoded audio duration "+duration, duration > 2000 && duration < 4000);
 
