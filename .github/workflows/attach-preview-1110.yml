@@ -23,7 +23,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.10.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.10.1-preizkus-arm64.apk -o old.apk
           zstd -qd -M256MB --patch-from=old.apk downloads/update-1110.zst -o new.apk
           echo "1574bf0892e5a1663275798534d1cf681243eee46b8caa337205b9eae53ff2e7  old.apk" | sha256sum -c
-          echo "2a9e2baa7152179b3c1982700a064bebd6ac047667ee4eef03379aefb611d505  new.apk" | sha256sum -c
+          echo "1dcad892290b05ea84228df1db72a20cb8f9cedfce8bb5b89382b0dfabaa5f25  new.apk" | sha256sum -c
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -44,9 +44,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run watch 48822107454 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
-          gh run watch 48822107458 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
-          gh run watch 48822107666 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh run watch 48877512967 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh run watch 48823354532 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh run watch 48877512964 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
   publish:
     needs: [verify-update, source-tests]
     runs-on: ubuntu-latest
@@ -64,9 +64,9 @@ jobs:
           curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.10.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.10.1-preizkus-arm64.apk -o old.apk
           zstd -qd -M256MB --patch-from=old.apk update-1110.zst -o "$asset"
           tag=v1.11.0-preizkus-arm64
-          echo "2a9e2baa7152179b3c1982700a064bebd6ac047667ee4eef03379aefb611d505  $asset" | sha256sum -c
+          echo "1dcad892290b05ea84228df1db72a20cb8f9cedfce8bb5b89382b0dfabaa5f25  $asset" | sha256sum -c
           if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 8449800e6236e6399feba2f1c09bdffbffff81bd --prerelease --title "SRT Prevajalnik GPT 1.11.0 – Prevod videa v podnapise (ARM64)" --notes-file release-1110.md
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 8907db7a7879699565437284162aac024f347dbe --prerelease --title "SRT Prevajalnik GPT 1.11.0 – Prevod videa v podnapise (ARM64)" --notes-file release-1110.md
           fi
           assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           if ! grep -Fxq "$asset" <<< "$assets"; then
