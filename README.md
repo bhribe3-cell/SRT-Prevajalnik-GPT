@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.10.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.10.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.10.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.10.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.10.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.10.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -40,7 +40,7 @@ TXT brez časov dobi tri sekunde za vsako neprazno vrstico. Izvoz TXT vsebuje sa
 
 ### Modri gumb in oblak
 
-V obeh sklopih **Naloži iz oblaka** odpre Androidov izbirnik datotek. **Shrani v oblak** omogoča izvoz datoteke, skupine v mapo, nove podmape ali arhiva ZIP. Račun dodaj pri ponudniku shrambe. Če storitev v izbirniku manjka, gumb **Poveži račun z RSAF** odpre nastavitve nameščenega ponudnika RSAF oziroma njegova navodila. V njem dodaj Google Drive, OneDrive, pCloud, Dropbox, Box ali WebDAV in omogoči dostop zunanjim aplikacijam. Pri WebDAV uporabi naslov HTTPS. Pri ponudnikih brez izbire map lahko uporabiš izvoz v eno datoteko ali ZIP. [Navodila za RSAF](https://github.com/chenxiaolong/RSAF#usage)
+Pri **Naloži iz oblaka** in **Shrani v oblak** tapni ikono svoje storitve. Ob prvi uporabi v meniju lokacij sistemskega izbirnika odpri želeni račun. Za vsako storitev si aplikacija zapomni zadnjo izbrano lokacijo in jo ob naslednjem odpiranju ali shranjevanju predlaga Androidu. Pri shranjevanju lahko izbereš posamezno datoteko, mapo, novo podmapo ali ZIP. Račun dodaj pri ponudniku shrambe. Če storitev v izbirniku manjka, gumb **Poveži račun z RSAF** odpre nastavitve nameščenega ponudnika RSAF oziroma njegova navodila. V njem dodaj Google Drive, OneDrive, pCloud, Dropbox, Box ali WebDAV in omogoči dostop zunanjim aplikacijam. Pri WebDAV uporabi naslov HTTPS. Pri ponudnikih brez izbire map lahko uporabiš izvoz v eno datoteko ali ZIP. [Navodila za RSAF](https://github.com/chenxiaolong/RSAF#usage)
 
 Aplikacija dobi Androidovo dovoljenje za izbrane dokumente. Prijavo in osveževanje dostopa opravi ponudnik shrambe. Odstotek prenosa temelji na prepisanih bajtih. Nekateri ponudniki po zapiranju datoteke še sinhronizirajo podatke s strežnikom. Njihovo obvestilo prikaže stanje te sinhronizacije. ZIP v oblaku najprej nastane v začasni lokalni datoteki. Končani izvirni rezultati se hranijo do novega izbora, zato neuspel izvoz lahko ponoviš brez novega prevoda. Za sprotno branje neposredno s telefona aplikacija uporabi deskriptor datoteke. Pri oblačnih virih brez možnosti premikanja po datoteki pretoči začasno kopijo na disk. Na telefonu mora biti dovolj prostora za to kopijo, zvok in izhodne datoteke.
 

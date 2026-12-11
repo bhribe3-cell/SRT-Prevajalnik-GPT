@@ -23,6 +23,7 @@ public final class MediaActivity extends MediaScreen {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private boolean extract;
+    private MediaCloud cloudProvider;
     private LanguageFields languages;
     private CheckBox speechOnly;
     private Intent pending;
@@ -39,7 +40,11 @@ public final class MediaActivity extends MediaScreen {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         extract = state == null ? getIntent().getBooleanExtra("extract", VideoProcessingService.activeMode == MovieMode.MEDIA ? VideoProcessingService.extracting : true) : state.getBoolean("extract");
-        if(state!=null)pending=state.getParcelable("pending",Intent.class);
+        if(state!=null){
+            pending=state.getParcelable("pending",Intent.class);
+            String saved=state.getString("cloudProvider");
+            if(saved!=null)cloudProvider=MediaCloud.valueOf(saved);
+        }
         build();
     }
     private void build() {
@@ -83,8 +88,7 @@ public final class MediaActivity extends MediaScreen {
         export=button(root,extract?"Izvozi zvočno datoteko":"Izvozi podnapise",()->chooseSingle(false));
         folder=button(root,"Shrani v mapo …",()->destination(null,MediaExport.DIRECTORY,false,null));
         zip=button(root,"Shrani vse kot ZIP",()->destination(null,MediaExport.ZIP,false,null));
-        cloud=button(root,"Shrani v oblak",this::cloudExport);
-        if(!extract)button(root,"Zapeči podnapise v film",()->startActivity(new Intent(this,MediaBurnActivity.class)));
+        cloud=button(root,"Shrani v oblak",()->chooseCloud("Shrani v oblak",this::cloudExport));
         notice = text(root,"",15,false); notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         refresh();
     }
@@ -99,8 +103,7 @@ public final class MediaActivity extends MediaScreen {
                 if(network)cloudLocation(picker);
                 launch(picker,network?CLOUD_PICK:PICK);
             };
-            Runnable pick=()->{if(network)new AlertDialog.Builder(this).setTitle(Ui.t("Naloži iz oblaka")).setMessage(Ui.t(CLOUD_HELP))
-                .setNeutralButton(Ui.t("Poveži račun z RSAF"),(d,w)->connectCloud()).setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Izberi datoteke"),(d,w)->open.run()).show();else open.run();};
+            Runnable pick=()->{if(network)chooseCloud("Naloži iz oblaka",open);else open.run();};
             if (MediaQueue.load(this,extract).items.isEmpty()) pick.run();
             else new AlertDialog.Builder(this).setTitle(Ui.t("Zamenjaj izbor datotek?"))
                 .setMessage(Ui.t("Nov izbor zamenja čakalno vrsto, shranjeni napredek in neizvožene rezultate tega postopka."))
@@ -125,9 +128,40 @@ public final class MediaActivity extends MediaScreen {
         if(setup==null)setup=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/chenxiaolong/RSAF#usage"));
         try{startActivity(setup);}catch(ActivityNotFoundException e){error(new IOException(CLOUD_HELP));}
     }
+    private void chooseCloud(String title, Runnable next) {
+        LinearLayout content=column();
+        content.setPadding(dp(16),dp(8),dp(16),0);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(content);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Ui.t(title)).setView(scroll)
+            .setNegativeButton(Ui.t("Prekliči"),null).create();
+        LinearLayout row=null;
+        for(MediaCloud service:MediaCloud.values()){
+            if(service.ordinal()%2==0){
+                row=new LinearLayout(this);
+                content.addView(row,-1,-2);
+            }
+            Button tile=new Button(this);
+            tile.setAllCaps(false);
+            tile.setText(service.label);
+            tile.setTextSize(17);
+            tile.setMinWidth(0);
+            tile.setMinHeight(dp(88));
+            tile.setPadding(dp(4),dp(8),dp(4),dp(8));
+            tile.setCompoundDrawablesWithIntrinsicBounds(0,service.icon,0,0);
+            tile.setCompoundDrawablePadding(dp(4));
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);
+            cell.setMargins(dp(3),dp(3),dp(3),dp(3));
+            row.addView(tile,cell);
+            tile.setOnClickListener(v->{cloudProvider=service;dialog.dismiss();next.run();});
+        }
+        text(content,Ui.t("Ob prvi uporabi v meniju lokacij odpri račun izbrane storitve."),15,false);
+        button(content,"Poveži račun z RSAF",()->{dialog.dismiss();connectCloud();});
+        dialog.show();
+    }
     private void cloudExport(){
-        var choices=column();choices.setPadding(dp(18),0,dp(18),0);text(choices,Ui.t(CLOUD_HELP),15,false);
-        var dialog=new AlertDialog.Builder(this).setTitle(Ui.t("Shrani v oblak")).setView(choices)
+        var choices=column();choices.setPadding(dp(18),0,dp(18),0);
+        var dialog=new AlertDialog.Builder(this).setTitle(cloudProvider.label)
             .setNegativeButton(Ui.t("Prekliči"),null).create();
         button(choices,"Izvozi datoteko",()->{dialog.dismiss();chooseSingle(true);});
         button(choices,"Shrani v mapo …",()->{dialog.dismiss();destination(null,MediaExport.DIRECTORY,true,null);});
@@ -137,7 +171,6 @@ public final class MediaActivity extends MediaScreen {
                 .setPositiveButton(Ui.t("Izberi mapo"),(dlg,n)->{try{destination(null,MediaExport.DIRECTORY,true,MediaExport.folderName(input.getText().toString()));}catch(IOException e){error(e);}}).show();
         });
         button(choices,"Shrani vse kot ZIP",()->{dialog.dismiss();destination(null,MediaExport.ZIP,true,null);});
-        button(choices,"Poveži račun z RSAF",()->{dialog.dismiss();connectCloud();});
         var scroll=new ScrollView(this);scroll.addView(choices);dialog.setView(scroll);dialog.show();
     }
     private void destination(MediaQueue.Item item,String kind,boolean network,String newFolder){
@@ -164,13 +197,8 @@ public final class MediaActivity extends MediaScreen {
     }
     private void cloudLocation(Intent picker){
         picker.putExtra(Intent.EXTRA_LOCAL_ONLY,false);
-        String last=getPreferences(0).getString("cloud-location","");
-        if(!last.isEmpty())picker.putExtra(DocumentsContract.EXTRA_INITIAL_URI,Uri.parse(last));
-    }
-    private void rememberCloud(Uri uri)throws IOException{
-        if(Set.of("com.android.externalstorage.documents","com.android.providers.downloads.documents","com.android.providers.media.documents").contains(uri.getAuthority()))
-            throw new IOException("V meniju lokacij izberi oblačno shrambo.");
-        getPreferences(0).edit().putString("cloud-location",uri.toString()).apply();
+        Uri last=cloudProvider.location(this,getPreferences(0));
+        if(last!=null)picker.putExtra(DocumentsContract.EXTRA_INITIAL_URI,last);
     }
     private void launch(Intent i, int request) {
         try { startActivityForResult(i,request); }
@@ -182,7 +210,10 @@ public final class MediaActivity extends MediaScreen {
         try {
             if(request==DESTINATION && data.getData()!=null && pending!=null){
                 Uri uri=data.getData();
-                if(pending.getBooleanExtra("cloud",false))rememberCloud(uri);
+                if(pending.getBooleanExtra("cloud",false)){
+                    cloudProvider.validate(this,uri);
+                    cloudProvider.remember(getPreferences(0),uri);
+                }
                 Intent service=MovieMode.MEDIA.put(new Intent(this,VideoProcessingService.class)).putExtras(pending)
                     .putExtra("mediaDestination",uri.toString());
                 service.setClipData(ClipData.newRawUri("export",uri));service.addFlags(data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
@@ -192,7 +223,10 @@ public final class MediaActivity extends MediaScreen {
                 if (data.getClipData() != null) for (int i=0;i<data.getClipData().getItemCount();i++) uris.add(data.getClipData().getItemAt(i).getUri());
                 if (data.getData() != null) uris.add(data.getData());
                 uris.remove(null);
-                if(request==CLOUD_PICK&&!uris.isEmpty())rememberCloud(uris.iterator().next());
+                if(request==CLOUD_PICK&&!uris.isEmpty()){
+                    for(Uri uri:uris)cloudProvider.validate(this,uri);
+                    cloudProvider.remember(getPreferences(0),uris.iterator().next());
+                }
                 if (!uris.isEmpty()) select(uris);
             }
         } catch (Exception e) { error(e); }
@@ -323,7 +357,9 @@ public final class MediaActivity extends MediaScreen {
         } catch (Exception e) { error(e); }
     }
     @Override protected void onSaveInstanceState(Bundle state) {
-        state.putBoolean("extract",extract); state.putParcelable("pending",pending); super.onSaveInstanceState(state);
+        state.putBoolean("extract",extract); state.putParcelable("pending",pending);
+        if(cloudProvider!=null)state.putString("cloudProvider",cloudProvider.name());
+        super.onSaveInstanceState(state);
     }
     @Override protected void onResume() { super.onResume(); handler.post(tick); }
     @Override protected void onPause() { handler.removeCallbacks(tick); super.onPause(); }

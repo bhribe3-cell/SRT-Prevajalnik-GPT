@@ -99,11 +99,12 @@ def run(root, password):
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
     tap("Video v zvok in zvok v SRT")
     tap("Naloži iz oblaka", scroll=True)
-    tap("Izberi datoteke")
+    tap("WebDAV")
     open_remote("cloud-film.mp4")
     tap("cloud-film.mp4")
     tap("Pretvori v zvok", scroll=True)
     tap("Shrani v oblak", scroll=True, timeout=75)
+    tap("WebDAV")
     tap("Izvozi datoteko")
     # MediaActivity passes the last cloud location to the real system Save As dialog.
     open_remote("cloud-film.mp4")
