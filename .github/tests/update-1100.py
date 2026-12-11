@@ -32,12 +32,22 @@ def check_version(name):
 
 
 def click(label):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + 65
     labels = []
     while time.monotonic() < deadline:
         adb("shell", "uiautomator", "dump", "/data/local/tmp/update-ui.xml")
         tree = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/update-ui.xml"))
         labels = [node.get("text") for node in tree.iter("node") if node.get("text")]
+        # A cold Google APIs image can display this system dialog over a healthy activity.
+        if "Pixel Launcher isn't responding" in labels:
+            for node in tree.iter("node"):
+                if node.get("text") == "Close app":
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                    time.sleep(1)
+                    launch()
+                    break
+            continue
         for node in tree.iter("node"):
             if node.get("text") == label:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
