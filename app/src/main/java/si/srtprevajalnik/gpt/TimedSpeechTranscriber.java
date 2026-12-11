@@ -18,15 +18,18 @@ final class TimedSpeechTranscriber {
     }
     void cancel() { transport.cancel(); }
     List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
-        return transcribe(audio, cancel, 1);
+        return transcribe(audio, cancel, 1,false);
     }
 
     List<VideoTimeline.Interval> transcribeMovie(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
-        return transcribe(audio, cancel, 3);
+        return transcribe(audio, cancel, 3,false);
     }
 
+    List<VideoTimeline.Interval> transcribeStudio(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
+        return transcribe(audio,cancel,3,"auto".equals(source));
+    }
     private List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio,
-            OpenAiSpeechTranscriber.Cancel cancel, int retries) throws Exception {
+            OpenAiSpeechTranscriber.Cancel cancel, int retries, boolean detectLanguage) throws Exception {
         if (audio == null || audio.wave() == null || audio.wave().length <= 44 || audio.wave().length > VideoTimeline.MAX_AUDIO_UPLOAD_BYTES || audio.endMs() <= audio.startMs())
             throw new IOException("Neveljaven zvočni odsek.");
         byte[] wave = audio.wave();
@@ -36,7 +39,7 @@ final class TimedSpeechTranscriber {
         for (int attempt = 0; ; attempt++) {
             cancel.check();
             try {
-                var parts = requestSegments(audio, cancel, attempt > 0, budget);
+                var parts = requestSegments(audio, cancel, detectLanguage || attempt > 0, budget);
                 if (speechProblem != null && parts.isEmpty())
                     throw new InvalidResponse("Ponovni prepis ni potrdil govora. " + speechProblem.getMessage());
                 return parts;
@@ -64,7 +67,12 @@ final class TimedSpeechTranscriber {
         JSONObject response = null;
         try {
             response = new JSONObject(raw);
-            return parse(response, audio);
+            var result = parse(response, audio);
+            String language=response.optString("language","");
+            for (var candidate:TargetLanguage.values())
+                if (candidate.code.equalsIgnoreCase(language) || candidate.prompt.equalsIgnoreCase(language))
+                    detectedLanguage=candidate.code;
+            return result;
         } catch (InvalidResponse invalid) {
             throw new InvalidResponse(invalid.getMessage(), reportsSpeech(response));
         } catch (JSONException malformed) {
@@ -74,6 +82,7 @@ final class TimedSpeechTranscriber {
         }
     }
 
+    String detectedLanguage = "und";
     private static boolean reportsSpeech(JSONObject response) {
         if (response == null) return false;
         if (response.opt("text") instanceof String text && !blank(text)) return true;

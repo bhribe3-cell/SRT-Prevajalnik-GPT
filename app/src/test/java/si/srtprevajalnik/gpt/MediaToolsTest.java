@@ -148,6 +148,25 @@ public class MediaToolsTest {
         }
         return null;
     }
+    @Test public void completedPurpleMovieOffersSubtitleEditingAndExportWithoutBurnCommand() throws Exception {
+        var context = RuntimeEnvironment.getApplication();
+        var queue = MediaQueue.load(context, false, true);
+        var film = new MediaQueue.Item(UUID.randomUUID().toString(), "Film.mkv", "content://media/1");
+        film.status = "Končano";
+        queue.append(List.of(film));
+        JobStore.write(queue.subtitles(film), "1\n00:00:00,000 --> 00:00:01,000\nGovor\n");
+        var intent = MovieMode.STUDIO.put(new Intent(context, MediaActivity.class));
+        var controller = Robolectric.buildActivity(MediaActivity.class, intent).setup();
+        try {
+            var root = controller.get().getWindow().getDecorView();
+            assertNotNull(find(root, film.name));
+            assertTrue(find(root, "Predogled in urejanje").isEnabled());
+            assertTrue(find(root, "Shrani vse kot ZIP").isEnabled());
+            assertNull(find(root, "Zapeči podnapise v video"));
+            assertNull(find(root, "Zapeči podnapise v film"));
+        } finally { controller.pause().stop().destroy(); }
+    }
+
     @Test public void cloudTilesOpenSeparateLocationsForImportAndExport() throws Exception {
         var context=RuntimeEnvironment.getApplication();
         var queue=MediaQueue.load(context,false);

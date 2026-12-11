@@ -31,7 +31,7 @@ final class MediaExport {
         context=c;this.check=check;this.listener=listener;
     }
     static String name(MediaQueue.Item item,boolean audio,String format){
-        return item.stem()+(audio?"":"."+item.target)+"."+(audio?item.audioFormat.toLowerCase(Locale.ROOT):StudioFiles.extension(format));
+        return item.stem()+(audio?"":"."+item.languageTag())+"."+(audio?item.audioFormat.toLowerCase(Locale.ROOT):StudioFiles.extension(format));
     }
     static boolean available(MediaQueue q,MediaQueue.Item item,boolean audio){
         return audio?!item.audioFormat.isEmpty()&&q.audio(item).isFile():item.complete()&&q.subtitles(item).isFile();
@@ -47,10 +47,11 @@ final class MediaExport {
             PgsWriter.write(sup,srt,style,dvd,n->{percent.accept(dvd?n*4/5:n);});
             if(dvd){
                 check.check();File sub=new File(temp,item.id+".sub");
-                BitmapCaptions.dvd(context,sup,sub,file,item.target);
+                BitmapCaptions.dvd(context,sup,sub,file,item.languageTag());
                 return List.of(new Asset(name,"application/octet-stream",file),new Asset(name.substring(0,name.length()-3)+"sub","application/octet-stream",sub));
             }
-        }else if(type.equals("STL"))Files.write(file.toPath(),EbuStl.write(srt,null));
+        }else if(MovieCaptions.EXTRA.contains(type))Files.write(file.toPath(),MovieCaptions.render(type,srt,item.languageTag()).getBytes(StandardCharsets.UTF_8));
+        else if(type.equals("STL"))Files.write(file.toPath(),EbuStl.write(srt,null));
         else{
             String text=(type.equals("VTT")||type.equals("TXT"))?MediaSubtitleFiles.render(srt,type):CaptionText.render(type,srt,null,"SRT",style);
             Files.write(file.toPath(),text.getBytes(StandardCharsets.UTF_8));
@@ -65,7 +66,7 @@ final class MediaExport {
     }
     void run(Intent spec)throws Exception{
         boolean audio=spec.getBooleanExtra("extract",true);
-        var q=MediaQueue.load(context,audio);
+        var q=MediaQueue.load(context,audio,spec.getBooleanExtra("studio",false));
         String only=spec.getStringExtra("item"),type=spec.getStringExtra("format"),kind=spec.getStringExtra("kind");
         var style=SubtitleStyle.valueOf(spec.getStringExtra("style"));
         Uri dest=Uri.parse(spec.getStringExtra("mediaDestination"));
@@ -82,11 +83,11 @@ final class MediaExport {
                 check.check();var item=jobs.get(i);final int index=i;
                 update("Pripravljam izvoz",20*i/jobs.size());
                 if(audio)assets.add(new Asset(name(item,true,type),MediaAudio.mime(item.audioFormat),q.audio(item)));
-                else assets.addAll(captions(q,item,type,style,temp,n->update("Pripravljam izvoz",(100*index+n)*20/(100*jobs.size()))));
+                else assets.addAll(captions(q,item,q.studio?item.captionFormat:type,style,temp,n->update("Pripravljam izvoz",(100*index+n)*20/(100*jobs.size()))));
             }
             var names=new ArrayList<String>();long total=0;
             for(var a:assets){names.add(a.name);total+=a.file.length();}
-            var unique=SubtitleFiles.uniqueNames(names);
+            var unique=q.studio?movieNames(names):SubtitleFiles.uniqueNames(names);
             boolean cloud=spec.getBooleanExtra("cloud",false);
             String phase=cloud?"Prenašam v oblak":"Shranjujem rezultat";
             File archive=null;
@@ -105,7 +106,7 @@ final class MediaExport {
                     Uri parent=DocumentsContract.buildDocumentUriUsingTree(dest,DocumentsContract.getTreeDocumentId(dest));
                     String child=spec.getStringExtra("newFolder");
                     if(child!=null)parent=create(parent,DocumentsContract.Document.MIME_TYPE_DIR,folderName(child));
-                    saveFolder(parent,assets,unique,type,progress);
+                    saveFolder(parent,assets,unique,progress);
                 }else if(ZIP.equals(kind)){
                     writing=true;
                     if(archive==null)archive(assets,unique,open(dest),progress);
@@ -139,9 +140,24 @@ final class MediaExport {
             }
         }
     }
-    private void saveFolder(Uri parent,List<Asset> assets,List<String> names,String format,IntConsumer progress)throws Exception{
-        int group="SUB/IDX".equals(format)?2:1;
-        for(int i=0;i<assets.size();i+=group){
+    static List<String> movieNames(List<String> names){
+        var used=new HashSet<String>();
+        var output=new ArrayList<String>();
+        for(int i=0;i<names.size();i++){
+            String name=SubtitleFiles.safeName(names.get(i));
+            int dot=name.lastIndexOf('.');
+            String stem=name.substring(0,dot), ext=name.substring(dot), base=stem;
+            boolean dvd=ext.equals(".idx");
+            for(int n=2;used.contains((base+ext).toLowerCase(Locale.ROOT)) ||
+                (dvd && used.contains((base+".sub").toLowerCase(Locale.ROOT)));n++)base=stem+" ("+n+")";
+            output.add(base+ext);used.add((base+ext).toLowerCase(Locale.ROOT));
+            if(dvd){output.add(base+".sub");used.add((base+".sub").toLowerCase(Locale.ROOT));i++;}
+        }
+        return output;
+    }
+    private void saveFolder(Uri parent,List<Asset> assets,List<String> names,IntConsumer progress)throws Exception{
+        for(int i=0,group;i<assets.size();i+=group){
+            group=assets.get(i).name.endsWith(".idx")?2:1;
             check.check();
             var created=new ArrayList<Uri>();
             try{

@@ -14,6 +14,7 @@ final class MediaBatch {
     private final boolean extract;
     private final OpenAiTranslator.Cancel check;
     private final Listener listener;
+    private MediaQueue progressQueue;
     private volatile MediaAudio audio;
     private volatile TimedSpeechTranscriber speech;
     private volatile OpenAiTranslator translator;
@@ -28,10 +29,13 @@ final class MediaBatch {
         if (t != null) t.cancelActive();
     }
     void run() throws Exception {
-        MediaQueue queue = MediaQueue.load(context, extract);
+        run(MediaQueue.load(context,extract),null);
+    }
+    void run(MediaQueue queue,String only) throws Exception {
+        progressQueue=queue.studio?queue:null;
         for (MediaQueue.Item item : queue.items) {
             check.check();
-            if (item.complete()) continue;
+            if (item.complete() || (only!=null && !only.equals(item.id))) continue;
             try {
                 item.status = "V obdelavi"; item.error = ""; queue.save();
                 process(queue, item);
@@ -49,6 +53,10 @@ final class MediaBatch {
     }
 
     private void update(MediaQueue.Item item, String phase, int percent) {
+        if(progressQueue!=null && percent/5>item.percent/5){
+            item.percent=Math.min(99,percent);
+            try {progressQueue.save();}catch(Exception e){throw new IllegalStateException(e);}
+        }
         listener.update(new Progress(item.id, phase, percent));
     }
     private void process(MediaQueue q, MediaQueue.Item item) throws Exception {
@@ -63,9 +71,12 @@ final class MediaBatch {
         }
         try {
             String key = extract ? "" : KeyVault.load(context);
-            if (!extract && key.isEmpty()) throw new IOException("V razdelku AI API ključ shrani OpenAI API-ključ.");
             if (!extract && q.subtitles(item).isFile()) return;
-            if (extract || !pcm.exists()) {
+            File transcript=new File(q.dir(item),"transcript.srt");
+            boolean cached=q.studio && transcript.isFile();
+            boolean needsApi=!extract && !(cached && (item.original || item.target.equals(item.source)));
+            if(needsApi && key.isEmpty())throw new IOException("V razdelku AI API ključ shrani OpenAI API-ključ.");
+            if (!cached && (extract || !pcm.exists())) {
                 if (audio == null) audio = new MediaAudio(context);
                 var info = MediaDocuments.info(context, source);
                 long limit = VideoTimeline.MAX_VIDEO_BYTES;
@@ -92,11 +103,26 @@ final class MediaBatch {
                 Files.move(output.toPath(), pcm.toPath(), StandardCopyOption.ATOMIC_MOVE);
             }
             update(item, "Prepisujem govor in petje", 30);
+            String raw;
+            if(cached) raw=JobStore.read(new android.util.AtomicFile(transcript).openRead());
+            else {
             speech = new TimedSpeechTranscriber(key, item.source, null);
-            var intervals = MediaCaptions.scan(pcm, work, part -> speech.transcribe(part, check::check), check,
+            var intervals = MediaCaptions.scan(pcm, work, part -> {
+                    var rows=q.studio?speech.transcribeStudio(part,check::check):speech.transcribe(part,check::check);
+                    if(q.studio && item.detected.equals("und") && !speech.detectedLanguage.equals("und")){
+                        item.detected=speech.detectedLanguage; q.save();
+                    }
+                    return rows;
+                }, check,
                 n -> update(item, "Prepisujem govor in petje", 30 + n / 2));
-            SrtDocument doc = SrtDocument.parse(VideoTimeline.toSrt(intervals));
-            var store = new VideoJobStore(work);
+            raw=VideoTimeline.toSrt(intervals);
+            if(q.studio) JobStore.write(transcript,raw);
+            }
+            if(q.studio && (item.original || item.target.equals(item.source))){
+                check.check(); JobStore.write(q.subtitles(item),raw); return;
+            }
+            SrtDocument doc = SrtDocument.parse(raw);
+            var store = new VideoJobStore(q.studio ? new File(q.dir(item),"translation-"+item.target) : work);
             String model = context.getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
             translator = new OpenAiTranslator(key, model, item.source, TargetLanguage.fromCode(item.target), null);
             update(item, "Pripravljam podnapise · " + TargetLanguage.fromCode(item.target).display, 80);

@@ -22,6 +22,8 @@ final class MediaBurn {
         this.context = context; this.check = check; this.listener = listener;
     }
     static SharedPreferences settings(Context c) { return c.getSharedPreferences("burn-movie",0); }
+    static SharedPreferences studioSettings(Context c){return c.getSharedPreferences("purple-burn",0);}
+    static File captions(Context c,boolean studio){return studio?new File(c.getFilesDir(),"purple-selected.srt"):selectedSrt(c);}
     static File selectedSrt(Context c) { return new File(c.getFilesDir(), "burn-selected.srt"); }
 
     static String prepareSrt(byte[] data) {
@@ -55,7 +57,12 @@ final class MediaBurn {
     void cancel() { var ff = tools; if (ff != null) ff.cancel(); }
 
     void run() throws Exception {
-        var prefs = settings(context);
+        run(false);
+    }
+    void run(boolean studio) throws Exception {
+        var prefs = studio?studioSettings(context):settings(context);
+        var style=studio?new MovieBurnStyle(prefs):null;
+        String ext=studio?style.container():"mp4";
         File work = new File(context.getCacheDir(), "burn-work");
         MediaQueue.remove(work);
         Uri destination = null;
@@ -70,37 +77,46 @@ final class MediaBurn {
             Uri movie = Uri.parse(prefs.getString("movie",""));
             long reported = MediaDocuments.info(context, movie).size();
             VideoTimeline.checkVideoSize(reported);
-            File captions = selectedSrt(context);
+            File captions = captions(context,studio);
             String edited = prefs.getString("editedId","");
             if (!edited.isEmpty()) {
-                var queue = MediaQueue.load(context,false);
+                var queue = MediaQueue.load(context,false,studio);
                 for (var item : queue.items) if (item.id.equals(edited) && queue.subtitles(item).isFile())
                     captions = queue.subtitles(item);
             }
             JobStore.write(new File(work,"captions.srt"), prepareSrt(JobStore.readSource(new FileInputStream(captions))));
-            JobStore.write(new File(work,"captions.ass"), SubtitleStyle.selected(context).ass(JobStore.read(new FileInputStream(new File(work,"captions.srt")))));
+            String clean=JobStore.read(new FileInputStream(new File(work,"captions.srt")));
+            JobStore.write(new File(work,"captions.ass"),studio?style.ass(clean):SubtitleStyle.selected(context).ass(clean));
             installFont(context,work);
+            if(studio){
+                try(var in=context.getAssets().open("fonts/"+style.fontFile())){
+                    Files.copy(in,new File(work,"fonts/selected.ttf").toPath());
+                    File config=new File(work,"fonts.conf");
+                    String xml=JobStore.read(new FileInputStream(config));
+                    JobStore.write(config,xml.replace("</fontconfig>","<dir>/system/fonts</dir></fontconfig>"));
+                }
+            }
             update("Odpiram film",0);
             check.check();
             tools = new MediaAudio(context);
-            File output = new File(work,"output.mp4");
+            File output = new File(work,"output."+ext);
             try (var media = MediaInput.open(context,movie,new File(work,"input.movie"),reported,
                     VideoTimeline.MAX_VIDEO_BYTES,check,n -> update("Berem film",n/10))) {
                 boolean direct = media.stdin != null;
-                render(tools,work,direct ? null : media.file,media.stdin,output,check,
+                render(tools,work,direct ? null : media.file,media.stdin,output,studio?style.crf():20,check,
                     n -> update("Vrisujem podnapise",inputPhase(n,direct)));
             }
             check.check();
-            String name = SubtitleFiles.safeName(prefs.getString("movieName","Film")).replaceFirst("\\.[^.]+$","") + ".podnapisi.mp4";
-            destination = MediaDocuments.create(context,prefs.getString("folder",""),"video/mp4",name);
+            String name = SubtitleFiles.safeName(prefs.getString("movieName","Film")).replaceFirst("\\.[^.]+$","") + ".podnapisi."+ext;
+            destination = MediaDocuments.create(context,prefs.getString("folder",""),ext.equals("mp4")?"video/mp4":"video/x-matroska",name);
             if (sameDocument(movie,destination)) {
                 destination = null;
                 throw new IOException("Ponudnik ni ustvaril nove datoteke. Izberi drugo mapo.");
             }
             if (!prefs.edit().putString("pending",destination.toString()).commit()) throw new IOException("Zapisa o izhodni datoteki ni mogoče shraniti.");
-            update("Shranjujem MP4",90);
+            update(studio?"Shranjujem rezultat":"Shranjujem MP4",90);
             MediaDocuments.copy(new FileInputStream(output),context.getContentResolver().openOutputStream(destination,"wt"),
-                output.length(),check,n -> update("Shranjujem MP4",90+n/10));
+                output.length(),check,n -> update(studio?"Shranjujem rezultat":"Shranjujem MP4",90+n/10));
             String savedName = name;
             try { savedName = MediaDocuments.info(context,destination).name(); } catch (Exception ignored) {}
             if (!prefs.edit().remove("pending").putString("status","Shranjeno · " + savedName).commit())
@@ -145,6 +161,10 @@ final class MediaBurn {
     // whose moov atom is at the end. Stream-only providers use a size-limited local copy.
     static void render(MediaAudio tools, File work, File input, File stdin, File output,
             OpenAiTranslator.Cancel check, IntConsumer progress) throws Exception {
+        render(tools,work,input,stdin,output,20,check,progress);
+    }
+    static void render(MediaAudio tools, File work, File input, File stdin, File output, int crf,
+            OpenAiTranslator.Cancel check, IntConsumer progress) throws Exception {
         String source = input == null ? "fd:" : input.getAbsolutePath();
         var probe = tools.start("libffprobe.so",List.of("-v","error","-protocol_whitelist","fd,file",
             "-show_entries","format=duration:stream=codec_type,codec_name,width,height:stream_disposition=attached_pic",
@@ -174,14 +194,14 @@ final class MediaBurn {
         if (new File(work,"captions.ass").isFile()) filter="ass=filename=captions.ass:fontsdir=fonts";
         List<String> args = new ArrayList<>(List.of("-nostdin","-hide_banner","-loglevel","error","-y","-progress","pipe:1",
             "-nostats","-protocol_whitelist","fd,file","-copyts","-start_at_zero","-i",source,"-map","0:V:0","-map","0:a?",
-            "-sn","-dn","-vf",filter,"-c:v","libx264","-preset","veryfast","-crf","20","-threads:v","4",
+            "-sn","-dn","-vf",filter,"-c:v","libx264","-preset","veryfast","-crf",String.valueOf(crf),"-threads:v","4",
             "-pix_fmt",(width%2==0 && height%2==0) ? "yuv420p" : "yuv444p","-fps_mode:v","passthrough"));
         for (int i=0;i<audioCodecs.size();i++) {
             boolean copy = audioCodecs.get(i).equals("aac");
             args.addAll(List.of("-c:a:"+i,copy ? "copy" : "aac"));
             if (!copy) args.addAll(List.of("-b:a:"+i,"192k"));
         }
-        args.addAll(List.of("-f","mp4",output.getAbsolutePath()));
+        args.addAll(List.of("-f",output.getName().endsWith(".mkv")?"matroska":"mp4",output.getAbsolutePath()));
         Process p = tools.start("libffmpeg.so",args,work,stdin,check);
         boolean success = false;
         String diagnostic = "";

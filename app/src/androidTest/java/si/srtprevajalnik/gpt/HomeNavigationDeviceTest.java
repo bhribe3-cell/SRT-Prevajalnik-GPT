@@ -29,7 +29,7 @@ public class HomeNavigationDeviceTest {
     }
     @Test public void opensAllSixModulesFromDistinctUnclippedTouchTargets() {
         String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE,HomeActivity.VOICE,HomeActivity.UNBURN};
-        Class<?>[] classes={MainActivity.class,MediaActivity.class,VideoActivity.class,VideoActivity.class,VoiceActivity.class,UnburnActivity.class};
+        Class<?>[] classes={MainActivity.class,MediaActivity.class,MediaActivity.class,VideoActivity.class,VoiceActivity.class,UnburnActivity.class};
         var home=launch();
         try {
             for (int i=0;i<titles.length;i++) {
@@ -49,7 +49,12 @@ public class HomeNavigationDeviceTest {
                 inst.runOnMainSync(()->{
                     View root=child.getWindow().getDecorView();
                     assertNotNull(find(root,title)); assertNotNull(find(root,"‹ Domov"));
-                    if (child instanceof MediaActivity) find(root, "Zvok v podnapise").performClick();
+                    if (title.equals(HomeActivity.MOVIE)) {
+                        assertNull(find(root,"Zapeči podnapise v video"));
+                        assertNull(find(root,"Zapeči podnapise v film"));
+                    }
+                    if (title.equals(HomeActivity.YOUTUBE)) assertNotNull(find(root,"Zapeči podnapise v film"));
+                    if (title.equals(HomeActivity.MEDIA)) find(root, "Zvok v podnapise").performClick();
                     for (String label : child instanceof MainActivity ? new String[]{"Prevod iz","Prevod v"} : new String[]{"Izvorni jezik", "Ciljni jezik"}) {
                         Spinner selector = root.findViewById(find(root, label).getLabelFor());
                         var adapter = (ArrayAdapter<?>) selector.getAdapter();
