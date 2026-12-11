@@ -32,13 +32,8 @@ public class MediaToolsTest {
         assertEquals(0,target.size());
     }
 
-    @Test public void opensBurnFromSecondTabAndUsesEditedResultWithoutApiKey() throws Exception {
+    @Test public void existingBurnWorkflowUsesEditedResultWithoutApiKey() throws Exception {
         Context context=RuntimeEnvironment.getApplication();
-        var media=Robolectric.buildActivity(MediaActivity.class).setup();
-        try {
-            find(media.get().getWindow().getDecorView(),"Zapeči podnapise v film").performClick();
-            assertEquals(MediaBurnActivity.class.getName(),shadowOf(media.get()).getNextStartedActivity().getComponent().getClassName());
-        } finally { media.pause().stop().destroy(); }
         var queue=MediaQueue.load(context,false);
         var film=new MediaQueue.Item(UUID.randomUUID().toString(),"Moj film.mp4","content://films/1");
         film.status="Končano"; queue.replace(List.of(film));
@@ -153,20 +148,56 @@ public class MediaToolsTest {
         }
         return null;
     }
+    @Test public void cloudTilesOpenSeparateLocationsForImportAndExport() throws Exception {
+        var context=RuntimeEnvironment.getApplication();
+        var queue=MediaQueue.load(context,false);
+        var item=new MediaQueue.Item(UUID.randomUUID().toString(),"Dialog.wav","content://media/1");
+        item.status="Končano";
+        queue.replace(List.of(item));
+        JobStore.write(queue.subtitles(item),"1\n00:00:00,000 --> 00:00:01,000\nGovor\n");
+        var controller=Robolectric.buildActivity(MediaActivity.class).setup();
+        try {
+            var activity=controller.get();
+            var root=activity.getWindow().getDecorView();
+            for(MediaCloud service:MediaCloud.values()){
+                var location=android.net.Uri.parse("content://com.chiller3.rsaf.documents/document/"+service.name()+"%3A");
+                service.remember(activity.getPreferences(0),location);
+                find(root,"Naloži iz oblaka").performClick();
+                var chooser=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+                var tile=(Button)find(chooser.getWindow().getDecorView(),service.label);
+                assertNotNull(tile.getCompoundDrawables()[1]);
+                tile.performClick();
+                Intent picker=shadowOf(activity).getNextStartedActivityForResult().intent;
+                assertEquals(Intent.ACTION_OPEN_DOCUMENT,picker.getAction());
+                assertEquals(location,picker.getParcelableExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI));
+            }
+            find(root,"Zvok v podnapise").performClick();
+            assertNull(find(root,"Zapeči podnapise v film"));
+            find(root,"Shrani v oblak").performClick();
+            var chooser=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            find(chooser.getWindow().getDecorView(),"Dropbox").performClick();
+            var actions=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            find(actions.getWindow().getDecorView(),"Izvozi datoteko").performClick();
+            Intent picker=shadowOf(activity).getNextStartedActivityForResult().intent;
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT,picker.getAction());
+            assertEquals(MediaCloud.DROPBOX.location(activity,activity.getPreferences(0)),
+                picker.getParcelableExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI));
+        } finally { controller.pause().stop().destroy(); }
+    }
     @Test public void newTabOffersMultipleSelectionAndShowsOfflineConversionWithoutAKey() {
         var c = Robolectric.buildActivity(MediaActivity.class).setup();
         var a = c.get();
         try {
             View root = a.getWindow().getDecorView();
-            find(root,"Izberi videoposnetke").performClick();
+            find(root,"Izberi videoposnetek (do 25 GB)").performClick();
             var intent = shadowOf(a).getNextStartedActivityForResult().intent;
             assertEquals(Intent.ACTION_OPEN_DOCUMENT,intent.getAction());
             assertTrue(intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false));
             assertTrue((intent.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0);
-            find(root,"Podnapisi iz zvoka ali filma").performClick();
-            assertNotNull(find(a.getWindow().getDecorView(),"Shrani dokončane podnapise"));
+            find(root,"Zvok v podnapise").performClick();
+            assertNotNull(find(a.getWindow().getDecorView(),"Shrani v oblak"));
             c.recreate();
-            assertNotNull(find(c.get().getWindow().getDecorView(),"Izberi zvok ali filme"));
+            assertNotNull(find(c.get().getWindow().getDecorView(),"Izberi zvok ali zvočni posnetek"));
         } finally { c.pause().stop().destroy(); }
     }
 }

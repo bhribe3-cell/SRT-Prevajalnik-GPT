@@ -36,15 +36,24 @@ final class MediaBurnDocuments extends DocumentsProvider {
         return c;
     }
     @Override public Cursor queryChildDocuments(String id,String[] projection,String order) { return new MatrixCursor(new String[]{"document_id"}); }
-    @Override public boolean isChildDocument(String parent,String id) { return "root".equals(parent) && new File(directory,id).isFile(); }
+    @Override public boolean isChildDocument(String parent,String id){
+        var base=directory.toPath().toAbsolutePath().normalize();
+        var ancestor="root".equals(parent)?base:base.resolve(parent).normalize();
+        var child=base.resolve(id).normalize();
+        return ancestor.startsWith(base)&&child.startsWith(ancestor)&&!child.equals(ancestor)&&child.toFile().exists();
+    }
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal) throws FileNotFoundException {
         return ParcelFileDescriptor.open(new File(directory,id),ParcelFileDescriptor.parseMode(mode));
     }
     @Override public String createDocument(String parent,String mime,String name) throws FileNotFoundException {
         try {
-            File dest=new File(directory,name);
-            while (!dest.createNewFile()) dest=new File(directory,"kopija-"+dest.getName());
-            return dest.getName();
+            File dir="root".equals(parent)?directory:new File(directory,parent);
+            File dest=new File(dir,name);
+            if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){
+                if(!dest.mkdir())throw new IOException("Cannot create folder");return directory.toPath().relativize(dest.toPath()).toString();
+            }
+            while (!dest.createNewFile()) dest=new File(dir,"kopija-"+dest.getName());
+            return directory.toPath().relativize(dest.toPath()).toString();
         } catch (IOException e) { throw new FileNotFoundException(e.toString()); }
     }
     @Override public void deleteDocument(String id) throws FileNotFoundException {

@@ -15,6 +15,7 @@ public final class VideoProcessingService extends Service {
     static volatile boolean extracting;
     static volatile MediaBatch.Progress mediaProgress;
     static volatile String mediaError = "";
+    private volatile MediaExport mediaExport;
     private volatile MediaBatch batch;
     private volatile MediaBurn burn;
     private volatile VoiceWork voice;
@@ -67,6 +68,7 @@ public final class VideoProcessingService extends Service {
             var export = youtubeExport; if (export != null) export.cancel();
             var scan=unburn; if (scan!=null) scan.cancel();
             var dub=voice; if (dub!=null) dub.cancel();
+            var output=mediaExport;if(output!=null)output.cancel();
             if (currentBurn != null) currentBurn.cancel(); if (currentBatch != null) currentBatch.cancel(); if (a != null) a.cancel(); if (timed != null) timed.cancel(); if (t != null) t.cancelActive(); }, "movie-cancel").start();
     }
     private void process(MovieMode mode, Intent intent) {
@@ -106,6 +108,10 @@ public final class VideoProcessingService extends Service {
                     burn = new MediaBurn(this, this::check, listener);
                     burn.run();
                     return;
+                }
+                if(intent.hasExtra("mediaDestination")){
+                    mediaExport=new MediaExport(this,this::check,listener);mediaExport.run(intent);
+                    mediaError=intent.getBooleanExtra("cloud",false)?"Poslano ponudniku shrambe":"Shranjeno";return;
                 }
                 batch = new MediaBatch(this, extracting, this::check, listener);
                 batch.run();
@@ -183,6 +189,7 @@ public final class VideoProcessingService extends Service {
             SrtDocument document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
             translateDocument(store,job,document,key,model,job.source,mode);
         } catch (InterruptedException e) {
+            if (mode == MovieMode.MEDIA) mediaError="Ustavljeno";
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,"Ustavljeno");
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status","Ustavljeno").apply();
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = "Izvoz je ustavljen.";
@@ -191,13 +198,13 @@ public final class VideoProcessingService extends Service {
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,cancelled ? "Ustavljeno" : "Napaka · " + MediaBatch.message(e));
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = cancelled ? "Izvoz je ustavljen." : MediaBatch.message(e);
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status",cancelled?"Ustavljeno":MediaBatch.message(e)).apply();
-            if (mode == MovieMode.MEDIA) mediaError = MediaBatch.message(e);
+            if (mode == MovieMode.MEDIA) mediaError = cancelled?"Ustavljeno":MediaBatch.message(e);
             if (job != null) {
                 job.status = cancelled ? "Ustavljeno" : "Napaka"; job.error = cancelled ? "" : TranslationService.friendly(e);
                 try { store.save(job); } catch (Exception ignored) {}
             }
         } finally {
-            unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
+            mediaExport=null; unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
             if (wake.isHeld()) wake.release(); activeMode = null; RUNNING.set(false); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
         }
     }

@@ -316,11 +316,11 @@ public class MediaConversionDeviceTest {
             for (String format : MediaAudio.FORMATS) for (int rate : MediaAudio.RATES) {
                 File output = new File(folder,"audio."+format.toLowerCase(java.util.Locale.ROOT));
                 ffmpeg.encode(movie,output,format,rate,ffmpeg.duration(movie,() -> {}),n -> {},() -> {});
-                MediaExtractor probe = new MediaExtractor();
-                try {
-                    probe.setDataSource(output.getPath()); assertEquals(1,probe.getTrackCount());
-                    assertEquals(format.equals("WAV") ? "audio/raw" : format.equals("MP3") ? "audio/mpeg" : "audio/mp4a-latm", probe.getTrackFormat(0).getString(MediaFormat.KEY_MIME));
-                } finally { probe.release(); }
+                var probe=ffmpeg.start("libffprobe.so",java.util.List.of("-v","error","-show_entries","stream=codec_name","-of","csv=p=0",output.getPath()),folder,null,()->{});
+                String codec=JobStore.read(probe.getInputStream()).trim();assertEquals(0,probe.waitFor());
+                String expected=switch(format){case "MP4","AAC","M4A"->"aac";case "MP3"->"mp3";case "WAV"->"pcm_s16le";case "FLAC"->"flac";case "OGG"->"vorbis";case "OPUS"->"opus";case "WMA"->"wmav2";case "AC3"->"ac3";default->throw new AssertionError(format);};
+                assertEquals(format+" at "+rate,expected,codec);assertTrue(ffmpeg.duration(output,()->{})>0);
+
             }
         } finally { MediaQueue.remove(folder); }
     }

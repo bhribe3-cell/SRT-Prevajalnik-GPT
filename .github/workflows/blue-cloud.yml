@@ -1,0 +1,43 @@
+name: Blue module WebDAV transfer
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: ['downloads/**', 'verify/**']
+    paths:
+      - 'app/src/main/java/**/MediaActivity.java'
+      - 'app/src/main/java/**/MediaCloud.java'
+      - 'app/src/main/res/drawable/ic_cloud_*.xml'
+      - 'app/src/main/java/**/MediaExport.java'
+      - '.github/tests/blue-cloud.py'
+      - '.github/workflows/blue-cloud.yml'
+permissions:
+  contents: read
+jobs:
+  webdav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare disposable WebDAV server and Android storage provider
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get -qq update
+          sudo apt-get -qq install rclone ffmpeg
+          curl -fsSL --retry 3 https://github.com/chenxiaolong/RSAF/releases/download/v4.22/RSAF-4.22-x86_64-release.apk -o /tmp/cloud-provider.apk
+          echo '414647802daa6d28a98b7a8f6a00f0c65c40ae34d84ddd705f8cf9ba419217fc  /tmp/cloud-provider.apk' | sha256sum -c
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            bash gradlew assembleDebug
+            adb install -t app/build/outputs/apk/debug/app-debug.apk
+            adb install /tmp/cloud-provider.apk
+            python3 .github/tests/blue-cloud.py

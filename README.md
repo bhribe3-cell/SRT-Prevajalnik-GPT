@@ -2,13 +2,13 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.9.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.9.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.9.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.10.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.10.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.10.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
 - **Prevod & Convert podnapisov** ima dve čakalni vrsti. **Prevod podnapisov** shrani izvorni in ciljni jezik ob dodajanju vsake datoteke. **Pretvorba podnapisov** dela na telefonu brez ključa API. Izberi obliko vsake datoteke posebej ali uporabi isto obliko in velikost za celotno vrsto. Vsaka vrsta sprejme do 30 datotek, par IDX in SUB šteje kot ena. Rezultate lahko shraniš posamično, v mapo ali v skupni ZIP.
 - **AI API ključ (AI API Key)** odpre obstoječi varni pomnilnik Android Keystore. Tu lahko zamenjaš, prikažeš ali izbrišeš ključ. **Preveri ključ in povezavo** pridobi seznam modelov iz tvojega računa OpenAI in prikaže modele družin GPT-4.1 in GPT-4o, združljive s strukturiranim prevodom. Prikazan je tudi seštevek žetonov, ki ga je od te različice sporočil API za prevode v prvem modulu, z oceno v USD.
-- **Convert Video to Audio & Audio to SRT** lokalno pretvori prvo zvočno sled v MP3, M4A, zvočni MP4 ali WAV. Iz zvoka ali videa lahko izdelaš podnapise, urediš besedilo in čase ter izvoziš SRT, VTT ali TXT. **Zapeči podnapise v film** lokalno izdela nov MP4.
+- Modri gumb **Video v zvok in zvok v SRT** odpre **Video v zvok** in **Zvok v podnapise**. Prvi sklop pretvori prvo zvočno sled videa do 25 GB v MP3, M4A, zvočni MP4, AAC, WAV, FLAC, OGG Vorbis, WMA, Opus ali AC3. Izločanje govora uporabi nevronsko zmanjšanje šuma in filter ponavljajoče se glasbene spremljave. Drugi sklop sprejme do 30 zvočnih datotek, po odsekih prepozna govor in uporabi izbrana jezika. Rezultate lahko urediš ter večkrat izvoziš posamično, v mapo ali ZIP. Za slikovni SUP in DVD SUB/IDX izberi tudi velikost pisave.
 - **Convert Video to SRT** samodejno prepiše prvo zvočno sled filma do 25 GB. Potrjeni odseki in prevodi se hranijo na telefonu. Na voljo je tudi izvoz že pripravljenih delnih podnapisov.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
 
@@ -37,6 +37,12 @@ Naenkrat se izvaja eno opravilo: če je dejaven drug modul, počakaj ali tam tap
 Podprti so SRT, Blu-ray SUP (PGS), ASS, SSA, WebVTT, DVD VobSub (skupaj izberi IDX in SUB), SBV, TTML, STL in TXT. Pri uvozu vklopi samodejno zaznavo ali v pretvorniku izberi izvorno obliko. Pri slikovnih datotekah FFmpeg prebere prikazne čase, Tesseract prepozna besedilo, izvoz SUP pa ustvari podnapisne slike. Kakovost OCR je odvisna od čitljivosti izvirnika. Pri večjezični datoteki IDX aplikacija za OCR uporabi prvo podnapisno sled.
 
 TXT brez časov dobi tri sekunde za vsako neprazno vrstico. Izvoz TXT vsebuje samo besedilo. SRT ohrani svoje številčenje. ASS in VTT pri izvozu v isto obliko ohranita izvirne sloge oziroma nastavitve položaja. Spruce STL se bere pri 25 sličicah na sekundo. Binarni EBU STL podpira 25 ali 30 sličic na sekundo in znake svojega nabora. Pri nepodprtem znaku izberi UTF-8 SRT ali ASS. Za TTML so podprti vzporedni časovni intervali s koncem ali trajanjem. Pri pretvorbi se lahko izgubijo animacije, položaji ali slogi, ki jih ciljna oblika ne podpira. Pri slikovnem izvozu se besedilo ponovno izriše z izbrano velikostjo. Besedilne datoteke so omejene na 8 MiB, posamezna vhodna slikovna datoteka na 512 MiB. Za arhiviranje je na voljo ZIP, združljiv z WinRAR. Projekt nima licenciranega zapisovalnika RAR.
+
+### Modri gumb in oblak
+
+Pri **Naloži iz oblaka** in **Shrani v oblak** tapni ikono svoje storitve. Ob prvi uporabi v meniju lokacij sistemskega izbirnika odpri želeni račun. Za vsako storitev si aplikacija zapomni zadnjo izbrano lokacijo in jo ob naslednjem odpiranju ali shranjevanju predlaga Androidu. Pri shranjevanju lahko izbereš posamezno datoteko, mapo, novo podmapo ali ZIP. Račun dodaj pri ponudniku shrambe. Če storitev v izbirniku manjka, gumb **Poveži račun z RSAF** odpre nastavitve nameščenega ponudnika RSAF oziroma njegova navodila. V njem dodaj Google Drive, OneDrive, pCloud, Dropbox, Box ali WebDAV in omogoči dostop zunanjim aplikacijam. Pri WebDAV uporabi naslov HTTPS. Pri ponudnikih brez izbire map lahko uporabiš izvoz v eno datoteko ali ZIP. [Navodila za RSAF](https://github.com/chenxiaolong/RSAF#usage)
+
+Aplikacija dobi Androidovo dovoljenje za izbrane dokumente. Prijavo in osveževanje dostopa opravi ponudnik shrambe. Odstotek prenosa temelji na prepisanih bajtih. Nekateri ponudniki po zapiranju datoteke še sinhronizirajo podatke s strežnikom. Njihovo obvestilo prikaže stanje te sinhronizacije. ZIP v oblaku najprej nastane v začasni lokalni datoteki. Končani izvirni rezultati se hranijo do novega izbora, zato neuspel izvoz lahko ponoviš brez novega prevoda. Za sprotno branje neposredno s telefona aplikacija uporabi deskriptor datoteke. Pri oblačnih virih brez možnosti premikanja po datoteki pretoči začasno kopijo na disk. Na telefonu mora biti dovolj prostora za to kopijo, zvok in izhodne datoteke.
 
 ## Ohranitev podnapisov
 
