@@ -173,13 +173,18 @@ public class MediaConversionDeviceTest {
             try {
                 reader.setDataSource(movie.getPath());
                 assertEquals("640",reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
-                for(long us:new long[]{700_000,1_400_000}){
-                    var bmp=reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST);assertNotNull(bmp);
-                    int count=0;for(int y=0;y<bmp.getHeight()/3;y++)for(int x=0;x<bmp.getWidth();x++){
-                        int rgb=bmp.getPixel(x,y);
-                        if(android.graphics.Color.red(rgb)>175 && android.graphics.Color.green(rgb)>175 && android.graphics.Color.blue(rgb)<100)count++;
+                // Some platform retrievers return the first keyframe when seeking MKV.
+                // Decode the exact presentation time using the same bundled FFmpeg.
+                for(String time:new String[]{"0.700","1.400"}){
+                    File pixels=new File(dir,"frame.rgb");
+                    var decode=ff.start("libffmpeg.so",java.util.List.of("-v","error","-y","-i",movie.getPath(),
+                        "-ss",time,"-frames:v","1","-pix_fmt","rgb24","-threads:v","1","-f","rawvideo",pixels.getPath()),dir,null,()->{});
+                    String errors=JobStore.read(decode.getInputStream());assertEquals(errors,0,decode.waitFor());
+                    byte[] data=java.nio.file.Files.readAllBytes(pixels.toPath());assertEquals(640*360*3,data.length);
+                    int count=0;for(int i=0;i<640*120*3;i+=3){
+                        if((data[i]&255)>175 && (data[i+1]&255)>175 && (data[i+2]&255)<100)count++;
                     }
-                    bmp.recycle();assertTrue("yellow pixels at "+us+": "+count,us==700_000?count>25:count==0);
+                    assertTrue("yellow pixels at "+time+": "+count,time.equals("0.700")?count>25:count==0);
                 }
             }finally{reader.release();}
             for(String type:MovieCaptions.EXTRA){

@@ -67,6 +67,7 @@ def open_remote(expected):
 
 
 def purple_roundtrip(root):
+    adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
     tap("Prevod videa v datoteko za podnapise")
     tap("Izvirni govor brez prevoda", scroll=True)
