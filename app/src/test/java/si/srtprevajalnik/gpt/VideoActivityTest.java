@@ -38,6 +38,7 @@ public class VideoActivityTest {
     @Test public void speechScreenReturnsHome() {
         View root = activity.getWindow().getDecorView();
         assertNotNull(findText(root, HomeActivity.MOVIE));
+        assertNull(findText(root, "Zapeči podnapise v film"));
         findText(root, "‹ Domov").performClick();
         assertEquals(HomeActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());
     }
@@ -55,6 +56,7 @@ public class VideoActivityTest {
         youtube.save(job);
         controller.recreate(); activity = controller.get(); root = activity.getWindow().getDecorView();
         assertNotNull(findText(root, "Prenesi in prevedi"));
+        assertNotNull(findText(root, "Zapeči podnapise v film"));
         assertTrue(containsText(root, job.sourceLink));
         assertTrue(findText(root, "Začni / nadaljuj").isEnabled());
         assertTrue(findText(root, "Shrani preneseni film MP4").isEnabled());

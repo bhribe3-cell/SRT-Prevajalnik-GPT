@@ -83,9 +83,9 @@ public final class VideoActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); root.addView(progress);
         save = button(root, Ui.t("Shrani dokončane podnapise SRT"), v -> saveAs(false));
         saveAss=button(root,Ui.t("Shrani ASS"),v -> saveAs(true));
-        burnCaptions=button(root,Ui.t("Zapeči podnapise v film"),v -> startActivity(
-            new Intent(this,MediaBurnActivity.class).putExtra("movieCaptions",mode.name())));
         if (youtube) {
+            burnCaptions=button(root,Ui.t("Zapeči podnapise v film"),v -> startActivity(
+                new Intent(this,MediaBurnActivity.class).putExtra("movieCaptions",mode.name())));
             saveAudio = button(root,Ui.t("Shrani zvok M4A"),v -> mediaFolder(true));
             saveMovie = button(root,Ui.t("Shrani preneseni film MP4"),v -> {
                 try {
@@ -293,7 +293,8 @@ public final class VideoActivity extends Activity {
             boolean partial = mode == MovieMode.SPEECH && job != null && job.speechVersion == 2 && !"Končano".equals(job.status);
             save.setText(partial ? Ui.t("Shrani delne podnapise SRT") : Ui.t("Shrani dokončane podnapise SRT"));
             save.setEnabled(!FILE_IO.get() && (!busy || activeHere) && canExport(store, job, mode));
-            saveAss.setEnabled(save.isEnabled()); burnCaptions.setEnabled(!busy && canExport(store,job,mode));
+            saveAss.setEnabled(save.isEnabled());
+            if (burnCaptions != null) burnCaptions.setEnabled(!busy && save.isEnabled());
             if (link != null) link.setEnabled(!busy);
             if (saveMovie != null) {
                 saveMovie.setEnabled(!busy && job != null);

@@ -49,6 +49,11 @@ public class HomeNavigationDeviceTest {
                 inst.runOnMainSync(()->{
                     View root=child.getWindow().getDecorView();
                     assertNotNull(find(root,title)); assertNotNull(find(root,"‹ Domov"));
+                    if (title.equals(HomeActivity.MOVIE)) {
+                        assertNull(find(root,"Zapeči podnapise v video"));
+                        assertNull(find(root,"Zapeči podnapise v film"));
+                    }
+                    if (title.equals(HomeActivity.YOUTUBE)) assertNotNull(find(root,"Zapeči podnapise v film"));
                     if (title.equals(HomeActivity.MEDIA)) find(root, "Zvok v podnapise").performClick();
                     for (String label : child instanceof MainActivity ? new String[]{"Prevod iz","Prevod v"} : new String[]{"Izvorni jezik", "Ciljni jezik"}) {
                         Spinner selector = root.findViewById(find(root, label).getLabelFor());

@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.11.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.11.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.11.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.11.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.11.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.11.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -14,7 +14,7 @@ Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vs
 
 - **Video v zvok (samo govor)** sprejme film ali zvočno datoteko. Na telefonu poudari dialog, z nevronskim filtrom zmanjša šum in s primerjavo ponavljajočih se zvočnih vzorcev oslabi glasbeno spremljavo. Kakovost ločevanja je odvisna od posnetka, zlasti kadar se glas in glasba prekrivata. Izvirni govor lahko izvoziš brez ključa API. Za prepis aplikacija uporabi izvirno sled, da filtriranje tišjih glasov ne vpliva na prepoznavo. Prevedeni govor lahko poslušaš in izvoziš kot MP3, M4A, WAV ali kot nov sinhroniziran MP4. Izbereš lahko umetni glas in hitrost. Časovno usklajeni način ohrani začetek vsakega dialoga ter daljšo repliko pospeši, da se konča pravočasno.
 
-V vseh modulih za podnapise lahko izbereš med štirimi velikostmi. Sprememba je vidna v predogledu in se shrani za naslednje opravilo. Izvoz ASS zapiše velikost in slog. Pri izvozu SRT velikost določi predvajalnik. Možnost **Zapeči podnapise v film** shrani novo datoteko MP4 z izbrano velikostjo.
+V vseh modulih za podnapise lahko izbereš med štirimi velikostmi. Sprememba je vidna v predogledu in se shrani za naslednje opravilo. Izvoz ASS zapiše velikost in slog. Pri izvozu SRT velikost določi predvajalnik. V modulih **Prevod & Convert podnapisov**, **YouTube Convert** in **Video v zvok (samo govor)** lahko z ukazom **Zapeči podnapise v film** shraniš novo datoteko MP4 z izbrano velikostjo.
 
 Na začetnem zaslonu tapni **Jezik aplikacije**. Android shrani izbiro za naslednji zagon. Vmesnik podpira slovenščino, angleščino, nemščino, francoščino, bosanščino, španščino in italijanščino. Jezik vira in prevoda izbereš posebej za vsako opravilo.
 
@@ -43,8 +43,6 @@ TXT brez časov dobi tri sekunde za vsako neprazno vrstico. Izvoz TXT vsebuje sa
 Prva zvočna sled se pretočno pretvori v enokanalni PCM na disku. Govor aplikacija pošilja v prepoznavo po odsekih do dveh minut in hrani časovne oznake glede na začetek filma. Za nov prepis in prevod potrebuješ ključ OpenAI API in dobroimetje. Pri prekinitvi se lahko ponovi zahteva, ki še ni bila potrjena. Ko je celoten prepis shranjen, zamenjava ciljnega jezika ponovno uporabi prepis. Za izvor z nedoločeno jezikovno oznako se v imenu datoteke uporabi `und`.
 
 Oblike izvoza so SRT, slikovni SUP (PGS), ASS, SSA, VTT, besedilni SUB (SubViewer), DVD IDX/SUB, TXT, TTML, SBV, SCC, STL in SAMI. SCC uporablja CC1, 29,97 sličice/s in nabor znakov CEA-608. Kadar gostota dialoga, začetek brez časa za pripravo ali znaki presegajo zmožnosti zapisovalnika, izberi SRT, ASS ali SUP. TXT shrani samo besedilo. Podvojena imena v paketu dobijo zaporedno številko.
-
-**Zapeči podnapise v video** uporabi ustvarjene podnapise ali zunanjo datoteko SRT, VTT, ASS, SSA, SBV ali TTML. Izberi pisavo, velikost, barve, položaj, kakovost H.264 in vsebnik MP4 ali MKV. Nižja vrednost CRF pomeni višjo kakovost in praviloma večjo datoteko. Izvoz ohrani ločljivost in ustvari novo datoteko. Za delovne datoteke ter končni video potrebuješ dovolj prostora. Prekinjeni izvoz videa se zažene od začetka.
 
 ### Modri gumb in oblak
 

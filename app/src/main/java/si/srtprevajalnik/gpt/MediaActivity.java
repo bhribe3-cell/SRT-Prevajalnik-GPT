@@ -104,7 +104,6 @@ public final class MediaActivity extends MediaScreen {
         zip=button(root,"Shrani vse kot ZIP",()->destination(null,MediaExport.ZIP,false,null));
         cloud=button(root,"Shrani v oblak",()->chooseCloud("Shrani v oblak",this::cloudExport));
         if(studio){
-            button(root,"Zapeči podnapise v video",()->openBurn(null));
             try {
                 if(new VideoJobStore(this,MovieMode.SPEECH).load()!=null)
                     button(root,"Odpri prejšnje opravilo",()->startActivity(MovieMode.SPEECH.put(new Intent(this,VideoActivity.class))));
@@ -316,12 +315,6 @@ public final class MediaActivity extends MediaScreen {
         try { getContentResolver().releasePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
         catch (SecurityException expired) { /* The provider already revoked this grant. */ }
     }
-    private void openBurn(MediaQueue.Item item){
-        if(busy())return;
-        Intent intent=new Intent(this,MediaBurnActivity.class).putExtra("studio",true);
-        if(item!=null)intent.putExtra("studioItem",item.id);
-        startActivity(intent);
-    }
     private void removeMovie(MediaQueue.Item selected){
         new AlertDialog.Builder(this).setTitle(Ui.t("Odstrani datoteko")).setMessage(selected.name)
             .setNegativeButton(Ui.t("Prekliči"),null).setPositiveButton(Ui.t("Odstrani"),(d,w)->work(()->{
@@ -416,7 +409,6 @@ public final class MediaActivity extends MediaScreen {
                     if(!i.complete())button(items,"Obdelaj datoteko",()->begin(i.id)).setEnabled(!busy);
                     button(items,"Jezik in oblika",()->configure(i)).setEnabled(!busy);
                     button(items,"Odstrani datoteko",()->removeMovie(i)).setEnabled(!busy);
-                    button(items,"Zapeči podnapise v video",()->openBurn(i)).setEnabled(!busy);
                 }
                 if(MediaExport.available(q,i,extract))button(items,extract?"Izvozi zvočno datoteko":"Izvozi podnapise",()->destination(i,MediaExport.SINGLE,false,null)).setEnabled(!busy);
                 if (!extract && i.complete()) button(items,Ui.t("Predogled in urejanje"),() ->
