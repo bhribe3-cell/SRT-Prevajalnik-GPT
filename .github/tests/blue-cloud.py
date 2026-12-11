@@ -51,6 +51,18 @@ def pick_root(label):
     tap("Show roots", "Show navigation drawer", "Navigate up", "Open navigation drawer")
     tap(label)
 
+def open_remote(expected):
+    for _ in range(3):
+        if any(n.get("text") == expected for n in nodes()):
+            return
+        pick_root(REMOTE)
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if any(n.get("text") == expected for n in nodes()):
+                return
+            time.sleep(.5)
+    raise AssertionError(f"WebDAV location did not display {expected!r}")
+
 
 def run(root, password):
     sp.check_call(["adb", "reverse", f"tcp:{PORT}", f"tcp:{PORT}"])
@@ -67,19 +79,34 @@ def run(root, password):
     tap("Import configuration", scroll=True)
     pick_root("Downloads")
     tap("cloud-test.conf")
+    # Distinguish provider setup/network failures from Files UI navigation failures.
+    # Only the disposable emulator shell runs this diagnostic. The app uses SAF.
+    adb("root")
+    adb("wait-for-device")
+    adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+    listing = ""
+    for _ in range(8):
+        listing = adb("shell", "content", "query", "--uri",
+                      f"content://com.chiller3.rsaf.documents/document/{REMOTE}%3A/children",
+                      "--projection", "_display_name")
+        if "cloud-film.mp4" in listing:
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError(f"RSAF could not list the WebDAV fixture: {listing}")
+    print("RSAF listed the video over authenticated WebDAV.", flush=True)
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
     tap("Video v zvok in zvok v SRT")
     tap("Naloži iz oblaka", scroll=True)
     tap("Izberi datoteke")
-    pick_root(REMOTE)
+    open_remote("cloud-film.mp4")
     tap("cloud-film.mp4")
     tap("Pretvori v zvok", scroll=True)
     tap("Shrani v oblak", scroll=True, timeout=75)
     tap("Izvozi datoteko")
     # MediaActivity passes the last cloud location to the real system Save As dialog.
-    if not any(n.get("text") == REMOTE for n in nodes()):
-        pick_root(REMOTE)
+    open_remote("cloud-film.mp4")
     tap("Save", "android:id/button1", "com.google.android.documentsui:id/button_save")
     result = root / "cloud-film.mp3"
     deadline = time.monotonic() + 90
