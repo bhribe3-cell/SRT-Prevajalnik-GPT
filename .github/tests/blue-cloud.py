@@ -1,4 +1,6 @@
 """Exercise the Android file picker, RSAF and an authenticated loopback WebDAV server."""
+import json
+import zipfile
 import pathlib
 import re
 import secrets
@@ -62,6 +64,54 @@ def open_remote(expected):
                 return
             time.sleep(.5)
     raise AssertionError(f"WebDAV location did not display {expected!r}")
+
+
+def purple_roundtrip(root):
+    adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
+    tap("Prevod videa v datoteko za podnapise")
+    tap("Izvirni govor brez prevoda", scroll=True)
+    tap("Odpri iz oblaka", scroll=True)
+    tap("WebDAV")
+    open_remote("cloud-film.mp4")
+    tap("cloud-film.mp4")
+    queue = "files/video-subtitle-studio"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        record = sp.run(["adb", "shell", "run-as", APP, "cat", queue+"/queue.json"],
+                        capture_output=True, text=True)
+        if record.returncode == 0 and record.stdout.strip():
+            items = json.loads(record.stdout)["items"]
+            if items:
+                break
+        time.sleep(1)
+    else:
+        raise AssertionError("The purple module did not import the cloud film")
+    assert len(items) == 1 and items[0]["original"]
+    # Supply a completed transcript checkpoint. This tests offline resume and actual
+    # export through the authenticated provider without making a billed API call.
+    fixture = "1\n00:00:00,400 --> 00:00:01,100\nČaj in žoga.\n"
+    dest = f'{queue}/{items[0]["id"]}'
+    adb("shell", "run-as", APP, "mkdir", "-p", dest)
+    sp.run(["adb","shell",f"run-as {APP} sh -c 'cat > {dest}/transcript.srt'"],
+           input=fixture.encode(),check=True)
+    tap("Ustvari podnapise / nadaljuj", scroll=True)
+    tap("Shrani v oblak", scroll=True, timeout=75)
+    tap("WebDAV")
+    tap("Shrani vse kot ZIP")
+    if not any(n.get("text") == REMOTE for n in nodes()):
+        pick_root(REMOTE)
+    tap("Save", "android:id/button1", "com.google.android.documentsui:id/button_save")
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        try:
+            with zipfile.ZipFile(root / "Podnapisi.zip") as zipped:
+                assert zipped.namelist() == ["cloud-film.und.srt"]
+                assert zipped.read(zipped.namelist()[0]).decode() == fixture
+                print("Verified purple video import, offline resume, and ZIP on WebDAV.", flush=True)
+                return
+        except (FileNotFoundError, zipfile.BadZipFile):
+            time.sleep(1)
+    raise AssertionError("No complete subtitle ZIP arrived on WebDAV")
 
 
 def run(root, password):
@@ -134,6 +184,7 @@ if __name__ == "__main__":
                                "--user","test","--pass",password], stdout=log, stderr=log)
             try:
                 run(root, password)
+                purple_roundtrip(root)
             finally:
                 server.terminate()
                 server.wait(timeout=10)

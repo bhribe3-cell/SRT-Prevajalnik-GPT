@@ -48,7 +48,7 @@ public final class VideoProcessingService extends Service {
         return START_NOT_STICKY;
     }
     private Notification notification(String message, MovieMode mode) {
-        Intent activity = (mode == MovieMode.YOUTUBE_EXPORT ? MovieMode.YOUTUBE : mode).put(new Intent(this, mode == MovieMode.UNBURN ? UnburnActivity.class : mode == MovieMode.VOICE ? VoiceActivity.class : mode == MovieMode.BURN ? MediaBurnActivity.class : mode == MovieMode.MEDIA ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
+        Intent activity = (mode == MovieMode.YOUTUBE_EXPORT ? MovieMode.YOUTUBE : mode).put(new Intent(this, mode == MovieMode.UNBURN ? UnburnActivity.class : mode == MovieMode.VOICE ? VoiceActivity.class : (mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN) ? MediaBurnActivity.class : (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
         PendingIntent open = PendingIntent.getActivity(this, 41 + mode.ordinal(), activity, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent cancel = PendingIntent.getService(this, 4, new Intent(this, VideoProcessingService.class).setAction("cancel"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_app).setContentTitle("SRT Prevajalnik GPT")
@@ -81,7 +81,7 @@ public final class VideoProcessingService extends Service {
                 youtubeExport.run(intent,this::check,value -> exportStatus=value);
                 return;
             }
-            if (mode == MovieMode.UNBURN || mode == MovieMode.VOICE || mode == MovieMode.BURN || mode == MovieMode.MEDIA) {
+            if (mode == MovieMode.UNBURN || mode == MovieMode.VOICE || mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN || mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) {
                 MediaBatch.Listener listener = progress -> {
                     var previous = mediaProgress;
                     mediaProgress = progress;
@@ -104,9 +104,9 @@ public final class VideoProcessingService extends Service {
                     }
                     return;
                 }
-                if (mode == MovieMode.BURN) {
+                if (mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN) {
                     burn = new MediaBurn(this, this::check, listener);
-                    burn.run();
+                    burn.run(mode==MovieMode.STUDIO_BURN);
                     return;
                 }
                 if(intent.hasExtra("mediaDestination")){
@@ -114,7 +114,8 @@ public final class VideoProcessingService extends Service {
                     mediaError=intent.getBooleanExtra("cloud",false)?"Poslano ponudniku shrambe":"Shranjeno";return;
                 }
                 batch = new MediaBatch(this, extracting, this::check, listener);
-                batch.run();
+                if(mode==MovieMode.STUDIO)batch.run(MediaQueue.load(this,false,true),intent.getStringExtra("only"));
+                else batch.run();
                 return;
             }
             job = store.load(); if (job == null) throw new IllegalArgumentException("Najprej izberi film.");
@@ -189,7 +190,7 @@ public final class VideoProcessingService extends Service {
             SrtDocument document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
             translateDocument(store,job,document,key,model,job.source,mode);
         } catch (InterruptedException e) {
-            if (mode == MovieMode.MEDIA) mediaError="Ustavljeno";
+            if (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) mediaError="Ustavljeno";
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,"Ustavljeno");
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status","Ustavljeno").apply();
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = "Izvoz je ustavljen.";
@@ -198,7 +199,7 @@ public final class VideoProcessingService extends Service {
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,cancelled ? "Ustavljeno" : "Napaka · " + MediaBatch.message(e));
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = cancelled ? "Izvoz je ustavljen." : MediaBatch.message(e);
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status",cancelled?"Ustavljeno":MediaBatch.message(e)).apply();
-            if (mode == MovieMode.MEDIA) mediaError = cancelled?"Ustavljeno":MediaBatch.message(e);
+            if (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) mediaError = cancelled?"Ustavljeno":MediaBatch.message(e);
             if (job != null) {
                 job.status = cancelled ? "Ustavljeno" : "Napaka"; job.error = cancelled ? "" : TranslationService.friendly(e);
                 try { store.save(job); } catch (Exception ignored) {}

@@ -12,11 +12,14 @@ import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import java.nio.file.Files;
 import java.util.concurrent.*;
 
 public final class MediaBurnActivity extends MediaScreen {
     private static final int MOVIE=71, SRT=72, FOLDER=73;
     private SharedPreferences prefs;
+    private boolean studio;
+    private MovieMode mode(){return studio?MovieMode.STUDIO_BURN:MovieMode.BURN;}
     private Button movie, srt, internal, folder, start, cancel;
     private TextView movieLabel, srtLabel, folderLabel, status;
     private ProgressBar bar;
@@ -27,26 +30,37 @@ public final class MediaBurnActivity extends MediaScreen {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs = MediaBurn.settings(this);
+        studio=getIntent().getBooleanExtra("studio",false)||MovieMode.from(getIntent().getExtras())==MovieMode.STUDIO_BURN;
+        prefs = studio?MediaBurn.studioSettings(this):MediaBurn.settings(this);
         startAfterFolder = state != null && state.getBoolean("afterFolder");
         ScrollView scroll = new ScrollView(this); insets(scroll);
         LinearLayout root=column(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); root.setBackgroundColor(getColor(R.color.canvas));
         scroll.addView(root); setContentView(scroll);
-        button(root,Ui.t("‹ Video in zvok"),this::finish);
-        text(root,Ui.t("Zapeči podnapise v film"),23,true);
-        text(root,Ui.t("Telefon vriše podnapise v sliko in shrani nov MP4 v izbrano mapo."),15,false);
+        button(root,Ui.t(studio?"Nazaj":"‹ Video in zvok"),this::finish);
+        text(root,Ui.t(studio?"Zapeči podnapise v video":"Zapeči podnapise v film"),23,true);
+        if(!studio)text(root,Ui.t("Telefon vriše podnapise v sliko in shrani nov MP4 v izbrano mapo."),15,false);
         movie=button(root,Ui.t("Izberi film (do 25 GB)"),() -> pick(MOVIE));
         movieLabel=text(root,"",15,false);
-        srt=button(root,Ui.t("Izberi datoteko SRT"),() -> pick(SRT));
+        srt=button(root,Ui.t(studio?"Izberi zunanje podnapise":"Izberi datoteko SRT"),() -> pick(SRT));
         internal=button(root,Ui.t("Uporabi podnapise iz aplikacije"),this::chooseSaved);
         srtLabel=text(root,"",15,false);
-        SubtitleStyle.controls(root);
+        if(studio)new MovieBurnStyle(prefs).controls(this,root);else SubtitleStyle.controls(root);
         folder=button(root,Ui.t("Izberi izhodno mapo"),() -> pick(FOLDER));
         folderLabel=text(root,"",15,false);
         start=button(root,Ui.t("Zapeči podnapise"),this::begin);
         cancel=button(root,Ui.t("Prekliči obdelavo"),() -> startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
         status=text(root,"",16,true); status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); root.addView(bar);
+        if(studio && state==null && getIntent().hasExtra("studioItem") && !busy())work(()->{
+            var queue=MediaQueue.load(this,false,true);
+            var item=queue.byId(getIntent().getStringExtra("studioItem"));
+            if(queue.subtitles(item).isFile())useSrt(new FileInputStream(queue.subtitles(item)),item.name,item.id);
+            else {
+                Files.deleteIfExists(MediaBurn.captions(this,true).toPath());
+                prefs.edit().remove("editedId").remove("captionName").commit();
+            }
+            setMovie(Uri.parse(item.uri),item.name);
+        });
         if (state==null && getIntent().hasExtra("editedItem") && !busy()) {
             String id=getIntent().getStringExtra("editedItem");
             work(() -> {
@@ -93,7 +107,7 @@ public final class MediaBurnActivity extends MediaScreen {
         else {
             intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            if (kind==MOVIE) intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","application/octet-stream"});
+            if (kind==MOVIE && !studio) intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","application/octet-stream"});
         }
         try { startActivityForResult(intent,kind); }
         catch (ActivityNotFoundException e) { message(Ui.t("Na telefonu ni izbirnika datotek.")); }
@@ -111,6 +125,16 @@ public final class MediaBurnActivity extends MediaScreen {
         });
         if (request==SRT) work(() -> {
             var info=MediaDocuments.info(this,uri);
+            if(studio && !info.name().toLowerCase(Locale.ROOT).endsWith(".srt")){
+                byte[] raw=JobStore.readSource(getContentResolver().openInputStream(uri));
+                String type=CaptionText.detect(info.name(),raw);
+                String srt=switch(type){
+                    case "VTT","ASS","SSA","SBV","TTML" -> CaptionText.decode(type,SrtDocument.decode(raw));
+                    default -> throw new IOException("Izberi SRT, ASS, SSA, VTT, SBV ali TTML.");
+                };
+                useSrt(new ByteArrayInputStream(srt.getBytes(java.nio.charset.StandardCharsets.UTF_8)),info.name(),"");
+                return;
+            }
             if (!info.name().toLowerCase(Locale.ROOT).endsWith(".srt")) throw new IOException("Izberi datoteko s končnico .srt.");
             useSrt(getContentResolver().openInputStream(uri), info.name(), "");
         });
@@ -128,7 +152,7 @@ public final class MediaBurnActivity extends MediaScreen {
     private void useSrt(InputStream in,String label,String editedId) throws Exception {
         if (in==null) throw new IOException("Podnapisov ni mogoče odpreti.");
         String text=MediaBurn.prepareSrt(JobStore.readSource(in));
-        JobStore.write(MediaBurn.selectedSrt(this),text);
+        JobStore.write(MediaBurn.captions(this,studio),text);
         prefs.edit().putString("captionName",label).putString("editedId",editedId).remove("status").apply();
     }
     private record Saved(String label, File file, String editedId) {}
@@ -136,9 +160,14 @@ public final class MediaBurnActivity extends MediaScreen {
     private void chooseSaved() {
         work(() -> {
             List<Saved> choices=new ArrayList<>();
+            if(studio){
+                var queue=MediaQueue.load(this,false,true);
+                for(var item:queue.items)if(item.complete() && queue.subtitles(item).isFile())
+                    choices.add(new Saved(item.name+" · "+item.languageTag(),queue.subtitles(item),item.id));
+            }
             var media=MediaQueue.load(this,false);
             for (var item:media.items) if (item.complete() && media.subtitles(item).isFile())
-                choices.add(new Saved(Ui.t("Video in zvok · ")+item.name+" · "+item.target,media.subtitles(item),item.id));
+                choices.add(new Saved(Ui.t("Video in zvok · ")+item.name+" · "+item.target,media.subtitles(item),studio?"":item.id));
             for (var mode:List.of(MovieMode.SPEECH,MovieMode.YOUTUBE)) {
                 var store=new VideoJobStore(this,mode); var job=store.load();
                 if (job!=null && store.outputFile().length()>0)
@@ -163,13 +192,13 @@ public final class MediaBurnActivity extends MediaScreen {
         });
     }
     private void begin() {
-        if (busy() || prefs.getString("movie","").isEmpty() || !MediaBurn.selectedSrt(this).isFile()) return;
+        if (busy() || prefs.getString("movie","").isEmpty() || !MediaBurn.captions(this,studio).isFile()) return;
         if (prefs.getString("folder","").isEmpty()) { startAfterFolder=true; pick(FOLDER); return; }
         try {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},74);
             starting=true;
-            startForegroundService(MovieMode.BURN.put(new Intent(this,VideoProcessingService.class)));
+            startForegroundService(mode().put(new Intent(this,VideoProcessingService.class)));
             handler.postDelayed(() -> { starting=false; refresh(); },1000);
             refresh();
         } catch (Exception e) { starting=false; message(MediaBatch.message(e)); }
@@ -185,13 +214,13 @@ public final class MediaBurnActivity extends MediaScreen {
     }
     private void message(String text) { prefs.edit().putString("status",text).apply(); handler.post(this::refresh); }
     private void refresh() {
-        boolean idle=!busy(), active=VideoProcessingService.RUNNING.get() && VideoProcessingService.activeMode==MovieMode.BURN;
+        boolean idle=!busy(), active=VideoProcessingService.RUNNING.get() && VideoProcessingService.activeMode==mode();
         movie.setEnabled(idle); srt.setEnabled(idle); internal.setEnabled(idle); folder.setEnabled(idle);
         movieLabel.setText(prefs.getString("movieName",Ui.t("Film še ni izbran.")));
         srtLabel.setText(prefs.getString("captionName",Ui.t("Podnapisi še niso izbrani.")));
         String tree=prefs.getString("folder","");
         folderLabel.setText(tree.isEmpty() ? Ui.t("Mapa še ni izbrana.") : DocumentsContract.getTreeDocumentId(Uri.parse(tree)));
-        start.setEnabled(idle && !prefs.getString("movie","").isEmpty() && MediaBurn.selectedSrt(this).isFile());
+        start.setEnabled(idle && !prefs.getString("movie","").isEmpty() && MediaBurn.captions(this,studio).isFile());
         cancel.setVisibility(active ? View.VISIBLE : View.GONE);
         var live=active ? VideoProcessingService.mediaProgress : null;
         String note=prefs.getString("status","");

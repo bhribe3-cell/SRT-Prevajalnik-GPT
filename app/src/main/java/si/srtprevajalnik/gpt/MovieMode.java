@@ -4,7 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 
 enum MovieMode {
-    IMAGE("video_ocr"), SPEECH("video_speech"), YOUTUBE("video_youtube"), MEDIA("media_tools"), BURN("media_burn"), YOUTUBE_EXPORT("youtube_export"), VOICE("speech-studio"), UNBURN("unburn");
+    IMAGE("video_ocr"), SPEECH("video_speech"), YOUTUBE("video_youtube"), MEDIA("media_tools"), BURN("media_burn"), YOUTUBE_EXPORT("youtube_export"), VOICE("speech-studio"), UNBURN("unburn"), STUDIO("video-subtitle-studio"), STUDIO_BURN("video-subtitle-burn");
 
     final String directory;
     MovieMode(String directory) { this.directory = directory; }

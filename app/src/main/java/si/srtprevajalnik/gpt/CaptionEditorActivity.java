@@ -27,7 +27,7 @@ public final class CaptionEditorActivity extends MediaScreen {
                 result=unburnFile();
                 name=UnburnWork.settings(this).getString("name","");
             } else {
-                var queue=MediaQueue.load(this,false);
+                var queue=MediaQueue.load(this,false,getIntent().getBooleanExtra("studio",false));
                 var item=queue.byId(getIntent().getStringExtra("id"));
                 result=queue.subtitles(item); name=item.name;
             }
@@ -75,7 +75,7 @@ public final class CaptionEditorActivity extends MediaScreen {
                 StringBuilder all = new StringBuilder();
                 for (int i = 0; i < cues.size(); i++) all.append(i+1).append('\n').append(i == index ? updated : cues.get(i)).append("\n\n");
                 if(getIntent().hasExtra("unburnId")) unburnFile();
-                else MediaQueue.load(this,false).byId(getIntent().getStringExtra("id"));
+                else MediaQueue.load(this,false,getIntent().getBooleanExtra("studio",false)).byId(getIntent().getStringExtra("id"));
                 JobStore.write(result, MediaSubtitleFiles.render(all.toString(), "SRT"));
                 cues.set(index, updated); rows.notifyDataSetChanged(); dialog.dismiss();
             } catch (Exception e) { dialogue.setError(Ui.message(MediaBatch.message(e))); }

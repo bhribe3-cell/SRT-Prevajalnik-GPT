@@ -159,6 +159,39 @@ public class MediaConversionDeviceTest {
         } finally {MediaQueue.remove(dir);}
     }
 
+    @Test public void purpleStyleBurnsYellowTextAtTheTopOfMatroskaAndEncodesLegacyCaptions() throws Exception {
+        var inst=InstrumentationRegistry.getInstrumentation();var c=inst.getTargetContext();
+        File dir=java.nio.file.Files.createTempDirectory(c.getCacheDir().toPath(),"purple-style").toFile();
+        var prefs=c.getSharedPreferences("purple-style-test",0);
+        try {
+            var input=copy(inst.getContext(),dir,"burn-sync.mp4");var ff=new MediaAudio(c);
+            prefs.edit().putInt("text",2).putInt("bg",1).putInt("position",2).putInt("size",3).commit();
+            String srt="1\n00:00:00,400 --> 00:00:01,100\nHello\n";
+            JobStore.write(new File(dir,"captions.ass"),new MovieBurnStyle(prefs).ass(srt));MediaBurn.installFont(c,dir);
+            File movie=new File(dir,"styled.mkv");MediaBurn.render(ff,dir,input,null,movie,17,()->{},p->{});
+            var reader=new android.media.MediaMetadataRetriever();
+            try {
+                reader.setDataSource(movie.getPath());
+                assertEquals("640",reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                for(long us:new long[]{700_000,1_400_000}){
+                    var bmp=reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST);assertNotNull(bmp);
+                    int count=0;for(int y=0;y<bmp.getHeight()/3;y++)for(int x=0;x<bmp.getWidth();x++){
+                        int rgb=bmp.getPixel(x,y);
+                        if(android.graphics.Color.red(rgb)>175 && android.graphics.Color.green(rgb)>175 && android.graphics.Color.blue(rgb)<100)count++;
+                    }
+                    bmp.recycle();assertTrue("yellow pixels at "+us+": "+count,us==700_000?count>25:count==0);
+                }
+            }finally{reader.release();}
+            for(String type:MovieCaptions.EXTRA){
+                File sub=new File(dir,"source."+type.toLowerCase(java.util.Locale.ROOT));File decoded=new File(dir,"decoded.srt");
+                JobStore.write(sub,MovieCaptions.render(type,srt.replace("00,400","02,000").replace("01,100","04,000"),"en"));
+                var proc=ff.start("libffmpeg.so",java.util.List.of("-v","error","-y","-i",sub.getPath(),"-c:s","srt",decoded.getPath()),dir,null,()->{});
+                String log=JobStore.read(proc.getInputStream());assertEquals(type+" "+log,0,proc.waitFor());
+                assertTrue(type,JobStore.read(new FileInputStream(decoded)).contains("Hello"));
+            }
+        }finally{prefs.edit().clear().commit();MediaQueue.remove(dir);}
+    }
+
     private static int[] glyphTops(android.media.MediaMetadataRetriever reader,long us,boolean present) {
         android.graphics.Bitmap frame=reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST);
         assertNotNull(frame);
