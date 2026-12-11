@@ -1,0 +1,120 @@
+"""Install the public ARM64 APKs on a disposable Android 15 Google APIs emulator."""
+import hashlib
+import json
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+
+PACKAGE = "si.srtprevajalnik.gpt.preizkus"
+ACTIVITY = f"{PACKAGE}/si.srtprevajalnik.gpt.HomeActivity"
+ITEM = "685c9da1-15f9-4807-981c-767224699f97"
+TITLE = "Preizkus nadgradnje.mp4"
+CAPTIONS = "1\n00:00:00,400 --> 00:00:01,100\nUrejeni podnapisi: č, š in ž.\n"
+ROOT = f"/data/user/0/{PACKAGE}/files/media-captions"
+RESULT = f"{ROOT}/{ITEM}/result.srt"
+
+
+def adb(*args, data=None):
+    return subprocess.run(["adb", *args], input=data, capture_output=False,
+                          stdout=subprocess.PIPE, check=True).stdout
+
+
+def launch(activity=ACTIVITY):
+    adb("shell", "am", "start", "-W", "-n", activity)
+
+
+def check_version(name):
+    fields = adb("shell", "dumpsys", "package", PACKAGE).decode()
+    assert f"versionName={name}" in fields, f"Expected {name}"
+    print(f"Installed {PACKAGE} {name}", flush=True)
+
+
+def click(label):
+    deadline = time.monotonic() + 65
+    labels = []
+    while time.monotonic() < deadline:
+        adb("shell", "uiautomator", "dump", "/data/local/tmp/update-ui.xml")
+        tree = ET.fromstring(adb("exec-out", "cat", "/data/local/tmp/update-ui.xml"))
+        labels = [node.get("text") for node in tree.iter("node") if node.get("text")]
+        # A cold Google APIs image can display this system dialog over a healthy activity.
+        if "Pixel Launcher isn't responding" in labels:
+            for node in tree.iter("node"):
+                if node.get("text") == "Close app":
+                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                    adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                    time.sleep(1)
+                    launch()
+                    break
+            continue
+        for node in tree.iter("node"):
+            if node.get("text") == label:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                return
+        if labels and label in {"Obstoječi.srt", TITLE, "Predogled in urejanje"}:
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1])
+            adb("shell", "input", "swipe", str(width//2), str(height*3//4), str(width//2), str(height//3), "420")
+        time.sleep(0.5)
+    raise AssertionError(f"Missing {label!r}. Visible labels: {labels}")
+
+
+def file_digest(path):
+    return hashlib.sha256(adb("exec-out", "cat", path)).digest()
+
+
+print("Emulator ABIs:", adb("shell", "getprop", "ro.product.cpu.abilist").decode(), flush=True)
+print(adb("install", "old.apk").decode(), flush=True)
+check_version("1.10.0")
+launch()
+adb("shell", "am", "force-stop", PACKAGE)
+adb("root")
+adb("wait-for-device")
+# Fixture only: simulate an existing edited result in 1.10.0's on-disk format.
+owner = adb("shell", "stat", "-c", "%u:%g", f"/data/user/0/{PACKAGE}").decode().strip()
+assert re.fullmatch(r"\d+:\d+", owner)
+adb("shell", "mkdir", "-p", f"{ROOT}/{ITEM}")
+queue = {"folder": "", "format": "MP3", "bitrate": 192, "items": [
+    {"id": ITEM, "name": TITLE, "uri": "content://media/external/video/media/1",
+     "status": "Končano", "error": "", "pending": ""}]}
+adb("shell", f"cat > {ROOT}/queue.json", data=json.dumps(queue).encode())
+adb("shell", f"cat > {RESULT}", data=CAPTIONS.encode())
+adb("shell", "chown", "-R", owner, ROOT)
+adb("shell", "restorecon", "-RF", ROOT)
+files = [f"{ROOT}/queue.json", RESULT]
+jobs = f"/data/user/0/{PACKAGE}/files/jobs"
+jid = "91acd888-c88e-4323-bf31-b76d17b08bcc"
+adb("shell", "mkdir", "-p", jobs)
+record = dict(id=jid, name="Obstoječi.srt", status="Ustavljeno", done=1, total=2, sourceLanguage="en", targetLanguage="sl")
+for name, data in [
+    ("index.json", json.dumps([record]).encode()),
+    (jid+".source", b"4\n00:00:02,000 --> 00:00:03,000\nHello\n\n6\n00:00:05,000 --> 00:00:07,000\nAgain\n"),
+    (jid+".json", json.dumps({"c0_l0":"Zdravo"}).encode())
+]:
+    path = f"{jobs}/{name}"
+    adb("shell", f"cat > {path}", data=data)
+    files.append(path)
+adb("shell", "chown", "-R", owner, jobs)
+adb("shell", "restorecon", "-RF", jobs)
+before = [file_digest(path) for path in files]
+launch()
+click("Video v zvok in zvok v SRT")
+click("Zvok v podnapise")
+print(adb("install", "-r", "new.apk").decode(), flush=True)
+check_version("1.10.1")
+assert [file_digest(path) for path in files] == before, "Persisted data changed"
+launch()
+click("Video v zvok in zvok v SRT")
+click("Zvok v podnapise")
+click(TITLE)
+click("Predogled in urejanje")
+assert [file_digest(path) for path in files] == before
+print("Updated in place and selected the existing edited Slovenian subtitles.", flush=True)
+
+adb("shell","am","force-stop",PACKAGE)
+launch()
+click("Prevod & Convert podnapisov")
+click("Obstoječi.srt")
+assert [file_digest(path) for path in files] == before
+print("The upgraded subtitle module loaded the original queue, source and confirmed translation.",flush=True)
