@@ -30,7 +30,7 @@ final class MovieCaptions {
         return out.toString();
     }
     private static String plain(String s){
-        return s.replaceAll("(?i)</?(?:b|i|u|s|font|span)(?:\\s+[^>]*)?>","").replaceAll("\\{\\\\[^}]*}","");
+        return s.replaceAll("(?i)</?(?:b|i|u|s|font|span)(?:\\s+[^>]*)?>","").replaceAll("\\{\\\\[^}]*\\}","");
     }
     private static String stamp(long ms){
         long cs=Math.round(ms/10.0);
