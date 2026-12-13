@@ -1,8 +1,6 @@
 package si.srtprevajalnik.gpt;
 
 import android.content.*;
-import android.graphics.Color;
-import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -67,10 +65,9 @@ public class UrlVideoDeviceTest {
         assertEquals(first.audio().size(),withText.audio().size());assertEquals(first.duration(),withText.duration(),150);
         assertEquals(2,media.probe(new File(dir,title+".tracks.mkv")).tracks().size());
         assertTrue(JobStore.read(new FileInputStream(new File(dir,"Dialog.sl.ass"))).contains("Style: Default,Roboto,31"));
-        try(var reader=new MediaMetadataRetriever()){
-            reader.setDataSource(burned.getPath());
-            assertEquals(0,yellowAt(reader,100_000));assertTrue(yellowAt(reader,700_000)>20);
-        }
+        assertEquals(0,yellowAt(burned,first,"0.100"));
+        int yellow=yellowAt(burned,first,"0.700");
+        assertTrue("Yellow subtitle pixels at 0.700s: "+yellow,yellow>20);
         spec.put("folder","").put("cloud",tree.toString()).put("zip",true).put("burn",false).put("soft",false)
             .put("video",false).put("format","SUP").put("receipt",UUID.randomUUID().toString());
         JobStore.write(UrlPlan.snapshot(context),spec.toString());
@@ -79,13 +76,28 @@ public class UrlVideoDeviceTest {
             assertEquals('P',stream.read());assertEquals('G',stream.read());assertNotNull(zip.getEntry(title+".original.mp4"));
         }
     }
-    private static int yellowAt(MediaMetadataRetriever reader,long at){
-        var frame=reader.getFrameAtTime(at,MediaMetadataRetriever.OPTION_CLOSEST);assertNotNull(frame);
+    private int yellowAt(File movie,UrlVideoFiles.Source source,String seconds)throws Exception{
+        // Platform retrievers may return the first keyframe for MKV. Decode the requested frame.
+        var ff=new MediaAudio(context);
+        File rgb=new File(dir,"frame.rgb");
+        Process p=ff.start("libffmpeg.so",List.of("-nostdin","-v","error","-y","-i",movie.getPath(),
+            "-ss",seconds,"-frames:v","1","-pix_fmt","rgb24","-threads:v","1","-f","rawvideo",rgb.getPath()),dir,null,()->{});
+        String message=JobStore.read(p.getInputStream());assertEquals(message,0,p.waitFor());
+        byte[] frame=Files.readAllBytes(rgb.toPath());assertEquals(source.width()*source.height()*3,frame.length);
         int pixels=0;
-        for(int y=0;y<frame.getHeight()/2;y++)for(int x=0;x<frame.getWidth();x++){
-            int p=frame.getPixel(x,y);if(Color.red(p)>140 && Color.green(p)>140 && Color.blue(p)<90)pixels++;
-        }
-        frame.recycle();return pixels;
+        for(int i=0;i<frame.length/2;i+=3)if((frame[i]&255)>140&&(frame[i+1]&255)>140&&(frame[i+2]&255)<90)pixels++;
+        return pixels;
+    }
+    @Test public void packagedExtractorFindsARealVideoOnAnHtmlPage()throws Exception{
+        String page="https://mdn.github.io/learning-area/html/multimedia-and-embedding/video-and-audio-content/multiple-video-formats.html";
+        var transfer=new UrlTransfer(()->{});
+        var catalog=UrlCatalog.inspect(context,page,transfer,"url-html-inspect",()->{});
+        var q=catalog.quality("");
+        assertNotEquals(page,q.video().url());
+        File result=new File(dir,"html-source."+q.video().ext());
+        transfer.file(q.video().url(),q.video().headers(),result,VideoTimeline.MAX_VIDEO_BYTES,(n,t,rate)->{});
+        var info=new UrlVideoFiles(new MediaAudio(context),()->{}).probe(result);
+        assertTrue(info.width()>0);assertTrue(info.duration()>0);
     }
     @Test public void convertsFixtureToEveryContainerAndFindsMuxedText()throws Exception{
         var media=new UrlVideoFiles(new MediaAudio(context),()->{});

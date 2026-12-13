@@ -116,6 +116,40 @@ def purple_roundtrip(root):
     raise AssertionError("No complete subtitle ZIP arrived on WebDAV")
 
 
+def url_roundtrip(root):
+    # Exercise the URL screen, foreground service, document tree grant and a real remote upload.
+    folder = root / "url-exports"
+    folder.mkdir()
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
+    tap("Pretvorba videa iz URL-povezave", scroll=True)
+    field = next(n for n in nodes() if n.get("class") == "android.widget.EditText")
+    x, y, right, bottom = map(int, re.findall(r"\d+", field.get("bounds")))
+    adb("shell", "input", "tap", str((x+right)//2), str((y+bottom)//2))
+    link = ("https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/"
+            "bc97f5054a36d1b93664fd579170f76ce475af20/app/src/androidTest/assets/burn-sync.mp4")
+    adb("shell", "input", "text", link)
+    tap("Pridobi video")
+    tap("Shrani v napravo", scroll=True, timeout=100)
+    tap("Izberi oblačno mapo", scroll=True)
+    tap("WebDAV")
+    open_remote("url-exports")
+    tap("url-exports")
+    tap("Use this folder", "android:id/button1", "com.google.android.documentsui:id/button_select")
+    tap("Allow", "android:id/button1")
+    tap("Začni prenos in pretvorbo", scroll=True)
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        for output in folder.glob("*.video.mp4"):
+            probe = sp.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height", "-of", "csv=p=0", str(output)], capture_output=True, text=True)
+            if probe.returncode == 0 and probe.stdout.strip() == "640,360":
+                print("Verified HTTPS conversion and the exported video on authenticated WebDAV.", flush=True)
+                return
+        time.sleep(1)
+    raise AssertionError("URL conversion did not deliver a playable video to WebDAV")
+
+
 def run(root, password):
     sp.check_call(["adb", "reverse", f"tcp:{PORT}", f"tcp:{PORT}"])
     obscured = sp.check_output(["rclone", "obscure", password], text=True).strip()
@@ -187,6 +221,7 @@ if __name__ == "__main__":
             try:
                 run(root, password)
                 purple_roundtrip(root)
+                url_roundtrip(root)
             finally:
                 server.terminate()
                 server.wait(timeout=10)

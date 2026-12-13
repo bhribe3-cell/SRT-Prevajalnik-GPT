@@ -15,10 +15,14 @@ import org.json.*;
 /** One inspected VOD and the downloadable representations actually published by its source. */
 final class UrlCatalog {
     private static final Set<String> DIRECT=Set.of("mp4","mkv","avi","mov","webm","m4v","ts","mpg","mpeg","wmv","flv","ogv");
-    record Stream(String id,String url,String ext,String protocol,int height,long size,boolean audioOnly,
+    record Stream(String id,String url,String ext,String protocol,int height,long size,long estimate,boolean audioOnly,
                   boolean silent,Map<String,String> headers, List<UrlTransfer.Segment> fragments) {}
     record Quality(Stream video,Stream audio) {
         long size(){return video.size()<0 || (audio!=null && audio.size()<0)?-1:video.size()+(audio==null?0:audio.size());}
+        long estimate(){
+            long a=video.size()>0?video.size():video.estimate(), b=audio==null?0:audio.size()>0?audio.size():audio.estimate();
+            return a>0 && b>=0?a+b:-1;
+        }
         String key(){return video.id()+(audio==null?"":"+"+audio.id());}
         String label(){
             int h=video.height();
@@ -81,14 +85,14 @@ final class UrlCatalog {
         }
         Map<String,String> requestHeaders=new LinkedHashMap<>(defaults);requestHeaders.putAll(headers(f.optJSONObject("http_headers")));
         String extension=f.optString("ext","mkv");if(!extension.matches("[a-zA-Z0-9]{1,6}"))extension="mkv";
-        return new Stream(id,link,extension,proto,f.optInt("height",0),f.optLong("filesize",-1),
+        return new Stream(id,link,extension,proto,f.optInt("height",0),f.optLong("filesize",-1),f.optLong("filesize_approx",-1),
             "none".equals(f.optString("vcodec")),"none".equals(f.optString("acodec")),requestHeaders,parts);
     }
     UrlCatalog(JSONObject info)throws Exception{
         data=info;page=UrlTransfer.https(info.getString("page")).toString();title=info.optString("title","Video");
         durationMs=Math.max(0,Math.round(info.optDouble("duration",0)*1000));embedded=info.optInt("embedded",-1);
         identity=digest(page+"\n"+info.optString("id")+"\n"+info.optString("revision")+"\n"+durationMs);
-        if(protectedMedia(info)||info.optBoolean("is_live")||Set.of("is_live","is_upcoming","post_live").contains(info.optString("live_status"))||
+        if(Set.of("private","premium_only","subscriber_only","needs_auth").contains(info.optString("availability")) || protectedMedia(info)||info.optBoolean("is_live")||Set.of("is_live","is_upcoming","post_live").contains(info.optString("live_status"))||
            info.has("entries")||Set.of("playlist","multi_video").contains(info.optString("_type")))
             throw new IOException("Podprti so le nezaščiteni dokončani videoposnetki.");
         var global=headers(info.optJSONObject("http_headers"));
@@ -158,20 +162,20 @@ final class UrlCatalog {
                 info.put("duration",Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION))/1000.0);
             }catch(RuntimeException unavailable){/* Some containers can only be probed locally. */}
             check.check();
+            boolean encrypted=false;
             var extractor=new MediaExtractor();
             try{
                 extractor.setDataSource(url,Map.of());
-                if(extractor.getDrmInitData()!=null)throw new IOException("Podprti so le nezaščiteni dokončani videoposnetki.");
+                encrypted=extractor.getDrmInitData()!=null;
                 int subs=0;
                 for(int i=0;i<extractor.getTrackCount();i++){
                     String mime=extractor.getTrackFormat(i).getString("mime","");
                     if(mime.startsWith("text/")||mime.contains("subtitle")||mime.contains("subrip")||mime.contains("tx3g")||mime.contains("ttml"))subs++;
                 }
                 info.put("embedded",subs);
-            }catch(IOException ex){
-                if("Podprti so le nezaščiteni dokončani videoposnetki.".equals(ex.getMessage())) throw ex;
-            }catch(RuntimeException unsupported){/* ffprobe checks the downloaded streams again. */}
+            }catch(IOException | RuntimeException unsupported){/* ffprobe checks the downloaded streams again. */}
             finally{extractor.release();}
+            if(encrypted)throw new IOException("Podprti so le nezaščiteni dokončani videoposnetki.");
             check.check();return new UrlCatalog(info);
         }
         var client=YoutubeDL.getInstance();client.init(c);check.check();
@@ -184,7 +188,7 @@ final class UrlCatalog {
         check.check();
         // Keep only fields used to select and transfer media, excluding extractor diagnostics and cookies.
         var out=new JSONObject().put("page",url);
-        for(String field:List.of("_type","title","id","duration","has_drm","is_live","live_status","url","ext","height","filesize","format_id","protocol"))
+        for(String field:List.of("_type","title","id","duration","availability","has_drm","is_live","live_status","url","ext","height","filesize","format_id","protocol"))
             if(info.has(field))out.put(field,info.get(field));
         out.put("http_headers",new JSONObject(headers(info.optJSONObject("http_headers"))));
         JSONArray formats=info.optJSONArray("formats");
@@ -192,13 +196,28 @@ final class UrlCatalog {
             var list=new JSONArray();
             for(int i=0;i<formats.length();i++){
                 var src=formats.getJSONObject(i);var f=new JSONObject();
-                for(String field:List.of("url","format_id","has_drm","ext","protocol","height","filesize","acodec","vcodec","fragments","fragment_base_url"))
+                for(String field:List.of("url","format_id","has_drm","ext","protocol","height","filesize","filesize_approx","acodec","vcodec","fragments","fragment_base_url"))
                     if(src.has(field))f.put(field,src.get(field));
                 f.put("http_headers",new JSONObject(headers(src.optJSONObject("http_headers"))));list.put(f);
             }
             out.put("formats",list);
         }
-        for(String field:List.of("subtitles","automatic_captions"))if(info.has(field))out.put(field,info.get(field));
+        for(String field:List.of("subtitles","automatic_captions")){
+            JSONObject subs=info.optJSONObject(field);if(subs==null)continue;
+            var clean=new JSONObject();var codes=subs.keys();
+            while(codes.hasNext()){
+                String code=codes.next();JSONArray entries=subs.optJSONArray(code);if(entries==null)continue;
+                var tracks=new JSONArray();
+                for(int i=0;i<entries.length();i++){
+                    var sub=entries.getJSONObject(i);
+                    if(!protectedMedia(sub) && Set.of("srt","vtt","ass","ssa","ttml").contains(sub.optString("ext")) && sub.optString("url").startsWith("https://"))
+                        tracks.put(new JSONObject().put("ext",sub.getString("ext")).put("url",sub.getString("url"))
+                            .put("http_headers",new JSONObject(headers(sub.optJSONObject("http_headers")))));
+                }
+                if(tracks.length()>0)clean.put(code,tracks);
+            }
+            out.put(field,clean);
+        }
         return new UrlCatalog(out);
     }
 }

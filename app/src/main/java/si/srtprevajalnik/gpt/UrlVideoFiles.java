@@ -18,12 +18,13 @@ final class UrlVideoFiles {
     UrlVideoFiles(MediaAudio ff,OpenAiTranslator.Cancel check){this.ff=ff;this.check=check;}
 
     Source probe(File movie)throws Exception{
-        var extractor=new MediaExtractor();
+        boolean encrypted=false;var extractor=new MediaExtractor();
         try{
             extractor.setDataSource(movie.getPath());
-            if(extractor.getDrmInitData()!=null)throw new SecurityException("Podprti so le nezaščiteni dokončani videoposnetki.");
+            encrypted=extractor.getDrmInitData()!=null;
         }catch(IOException | IllegalArgumentException unsupported){/* ffprobe supports more containers. */}
         finally{extractor.release();}
+        if(encrypted)throw new IOException("Podprti so le nezaščiteni dokončani videoposnetki.");
         var p=ff.start("libffprobe.so",List.of("-v","error","-protocol_whitelist","file","-format_whitelist",DEMUXERS,
             "-show_streams","-show_format","-of","json",movie.getPath()),null,null,check);
         JSONObject data;

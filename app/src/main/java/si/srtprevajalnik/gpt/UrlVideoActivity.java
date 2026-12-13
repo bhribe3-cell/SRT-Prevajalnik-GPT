@@ -25,7 +25,7 @@ public final class UrlVideoActivity extends MediaScreen {
     private final String processId="url-inspect-"+UUID.randomUUID();
     private volatile UrlTransfer inspection;
     private boolean inspecting,starting;
-    private volatile boolean closed;
+    private volatile boolean closed,cancelInspect;
     private SharedPreferences prefs;
     private EditText address;
     private Spinner quality,container,mode,format;
@@ -58,6 +58,7 @@ public final class UrlVideoActivity extends MediaScreen {
         button(root,"Filmi iz naprave in oblaka",()->startActivity(MovieMode.STUDIO.put(new Intent(this,MediaActivity.class))));
         form=column();root.addView(form);
         address=field(form,"URL-povezava do videa",draft.optString("page"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        text(form,Ui.t("Uporabi povezavo do videa, za katerega imaš dovoljenje za prenos."),14,false);
         button(form,"Pridobi video",this::inspect);
         metadata=text(form,"",16,false);
         quality=spinner(form,List.of(Ui.t("Izvirna kakovost")),0,"Kakovost videa");
@@ -90,7 +91,7 @@ public final class UrlVideoActivity extends MediaScreen {
         button(form,"Izberi oblačno mapo",()->chooseCloudProvider("Shrani v oblak",p->{provider=p;destination(true);}));
         destinations=text(form,"",14,false);showDestinations();
         start=button(root,"Začni prenos in pretvorbo",this::begin);
-        pause=button(root,"Premor",()->action("pause-url"));stop=button(root,"Prekliči obdelavo",()->action("cancel"));
+        pause=button(root,"Premor",()->action("pause-url"));stop=button(root,"Prekliči obdelavo",()->{if(inspecting)stopInspection();else action("cancel");});
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);root.addView(bar);
         status=text(root,"",16,true);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         notice=text(root,"",15,false);notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -135,7 +136,9 @@ public final class UrlVideoActivity extends MediaScreen {
         long size=saved?new File(prefs.getString("local","")).length():q.size();
         int embedded=saved?prefs.getInt("embedded",catalog.embedded):catalog.embedded;
         String unknown=Ui.t("Podatek ni na voljo");
-        var details=new StringBuilder(catalog.title).append("\n").append(ms>0?time(ms/1000):unknown).append(" · ").append(size>0?bytes(size):unknown);
+        String sizeText=size>0?bytes(size):q.estimate()>0?"≈ "+bytes(q.estimate()):unknown;
+        var details=new StringBuilder(catalog.title).append("\n").append(Ui.t("Trajanje")).append(" · ").append(ms>0?time(ms/1000):unknown)
+            .append("\n").append(Ui.t("Velikost datoteke")).append(" · ").append(sizeText);
         int height=saved?prefs.getInt("height",q.video().height()):q.video().height();
         if(height>0)details.append(" · ").append(height).append("p");
         details.append("\n").append(Ui.t("Objavljene sledi")).append(" · ").append(catalog.published.size());
@@ -147,18 +150,23 @@ public final class UrlVideoActivity extends MediaScreen {
         if(busy())return;
         final String page;
         try{page=UrlTransfer.https(address.getText().toString()).toASCIIString();}catch(Exception e){error(e);return;}
-        address.setText(page);address.clearFocus();inspecting=true;notice.setText(Ui.t("Pridobivam podatke o videu"));refresh();
+        getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(),0);
+        address.setText(page);address.clearFocus();cancelInspect=false;inspecting=true;notice.setText(Ui.t("Pridobivam podatke o videu"));refresh();
         io.execute(()->{
-            OpenAiTranslator.Cancel check=()->{if(closed||Thread.currentThread().isInterrupted())throw new InterruptedException();};
+            OpenAiTranslator.Cancel check=()->{if(closed||cancelInspect||Thread.currentThread().isInterrupted())throw new InterruptedException();};
             var transfer=new UrlTransfer(check);inspection=transfer;
             try{
                 var result=UrlCatalog.inspect(this,page,transfer,processId,check);check.check();
                 if(result.data.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>16*1024*1024)throw new IOException("Datoteka je prevelika.");
                 JobStore.write(UrlCatalog.listing(this),result.data.toString());
                 ui(()->{catalog=result;showQuality("");notice.setText("");});
-            }catch(Exception e){ui(()->{catalog=null;choices.clear();describe();error(e);});}
+            }catch(Exception e){ui(()->{catalog=null;choices.clear();describe();if(cancelInspect)notice.setText(Ui.t("Ustavljeno"));else error(e);});}
             finally{inspection=null;ui(()->{inspecting=false;refresh();});}
         });
+    }
+    private void stopInspection(){
+        cancelInspect=true;var t=inspection;
+        if(t!=null)new Thread(()->{t.cancel();com.yausername.youtubedl_android.YoutubeDL.getInstance().destroyProcessById(processId);},"url-inspect-cancel").start();
     }
     private void ui(Runnable r){runOnUiThread(()->{if(!closed)r.run();});}
     private void play(boolean overlay){
@@ -298,17 +306,20 @@ public final class UrlVideoActivity extends MediaScreen {
     private void refresh(){
         if(status==null)return;
         boolean busy=busy(),running=active();
-        if(busy!=locked){enable(form,!busy);locked=busy;if(!busy){languages.target.setEnabled(translate.isChecked());styles.sync();}}
+        if(busy!=locked){enable(form,!busy);locked=busy;if(!busy){languages.target.setEnabled(translate.isChecked());styles.sync();describe();}}
         start.setEnabled(!busy&&matches()&&chosen()!=null);preview.setEnabled(!busy&&matches());styled.setEnabled(preview.isEnabled());
         quality.setEnabled(matches()&&!busy);
-        pause.setVisibility(running?View.VISIBLE:View.GONE);stop.setVisibility(running?View.VISIBLE:View.GONE);
+        pause.setVisibility(running?View.VISIBLE:View.GONE);stop.setVisibility(running||inspection!=null?View.VISIBLE:View.GONE);
         String state=prefs.getString("state","");
+        if(!running && (!matches()||!catalog.identity.equals(prefs.getString("stateIdentity",""))))state="";
         start.setText(Ui.t(!running && Set.of("paused","working","error").contains(state)?"Nadaljuj prenos in pretvorbo":"Začni prenos in pretvorbo"));
         int n=prefs.getInt("progress",0);String text="";
         if(running){
             var live=VideoProcessingService.mediaProgress;
             String phase=live==null?prefs.getString("phase","Pripravljam datoteko"):live.phase();n=live==null?n:live.percent();
-            text=Ui.t(phase)+" · "+UrlWork.stagePercent+" %\n"+Ui.t("Skupaj")+" · "+n+" %";
+            var transfer=UrlWork.transferStatus;
+            boolean measured=!phase.equals("Prenašam video") || transfer!=null && transfer.total()>0;
+            text=Ui.t(phase)+(measured?" · "+UrlWork.stagePercent+" %":"")+"\n"+Ui.t("Skupaj")+" · "+n+" %";
             var m=UrlWork.transferStatus;
             if(m!=null){
                 text+="\n"+Ui.t("Preneseno")+" · "+bytes(m.bytes())+(m.total()>0?" / "+bytes(m.total()):"");
@@ -328,7 +339,7 @@ public final class UrlVideoActivity extends MediaScreen {
     @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(provider!=null)state.putString("provider",provider.name());}
     @Override protected void onDestroy(){
         closed=true;handler.removeCallbacksAndMessages(null);var t=inspection;
-        if(t!=null)new Thread(()->{t.cancel();com.yausername.youtubedl_android.YoutubeDL.getInstance().destroyProcessById(processId);}).start();
+        if(t!=null)stopInspection();
         io.shutdownNow();super.onDestroy();
     }
 }

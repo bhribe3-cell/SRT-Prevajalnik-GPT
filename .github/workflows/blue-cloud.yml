@@ -6,6 +6,7 @@ on:
     paths:
       - 'app/src/main/java/**/MediaActivity.java'
       - 'app/src/main/java/**/MediaCloud.java'
+      - 'app/src/main/java/**/Url*.java'
       - 'app/src/main/res/drawable/ic_cloud_*.xml'
       - 'app/src/main/java/**/MediaExport.java'
       - '.github/tests/blue-cloud.py'

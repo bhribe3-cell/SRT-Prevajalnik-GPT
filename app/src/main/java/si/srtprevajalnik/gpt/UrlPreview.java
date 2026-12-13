@@ -35,7 +35,7 @@ final class UrlPreview {
         final TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG);int cursor;
         Overlay(MediaScreen a,VideoView video,UrlStyle style,List<CaptionText.Cue> cues){
             super(a);this.video=video;this.style=style;this.cues=cues;
-            int flags=(style.bold()?Typeface.BOLD:0)|(style.italic()?Typeface.ITALIC:0);
+            int flags=style.bold() ? (style.italic()?Typeface.BOLD_ITALIC:Typeface.BOLD) : (style.italic()?Typeface.ITALIC:Typeface.NORMAL);
             File font=new File(UrlStyle.userFonts(a),UrlCatalog.digest(style.font())+".ttf");
             Typeface face;
             if(font.isFile())face=Typeface.createFromFile(font);

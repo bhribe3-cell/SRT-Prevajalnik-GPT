@@ -56,7 +56,11 @@ final class UrlTransfer {
         if (status != 200 && status != 206)
             throw new IOException(Ui.t("Strežnik je zavrnil zahtevo.") + " HTTP " + status);
     }
+    record Response(String url,String text){}
     String small(String url, Map<String,String> headers, int limit) throws Exception {
+        return response(url,headers,limit).text();
+    }
+    Response response(String url, Map<String,String> headers, int limit) throws Exception {
         var c = open(url,headers,"GET",null,null);
         try {
             success(c);
@@ -67,7 +71,7 @@ final class UrlTransfer {
                     if (out.size() + n > limit) throw new IOException("Datoteka je prevelika.");
                     out.write(buf,0,n);
                 }
-                return out.toString(StandardCharsets.UTF_8);
+                return new Response(c.getURL().toString(),out.toString(StandardCharsets.UTF_8));
             }
         } finally { c.disconnect(); }
     }
@@ -109,8 +113,10 @@ final class UrlTransfer {
                     Objects.toString(c.getHeaderField("Content-Range"),""));
                 if(!range.matches() || Long.parseLong(range.group(1))!=offset ||
                     (total=Long.parseLong(range.group(3)))<=offset || Long.parseLong(range.group(2))!=total-1 ||
-                    (count>=0 && count!=total-offset) || (offset>0 && !tag.equals(validator(c))))
+                    (count>=0 && count!=total-offset) || (offset>0 && !tag.equals(validator(c)))) {
+                    new AtomicFile(state).delete();
                     throw new IOException("Strežnik je vrnil neveljaven odgovor.");
+                }
             } else offset=0;
             limit(total,budget);
             if(total>0 && total-offset>dest.getParentFile().getUsableSpace())
