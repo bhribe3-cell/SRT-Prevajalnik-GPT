@@ -62,7 +62,7 @@ public final class VideoActivity extends Activity {
         });
         button(root,Ui.t("‹ Domov"),v -> HomeActivity.open(this));
         boolean youtube = mode == MovieMode.YOUTUBE;
-        text(root, youtube ? Ui.t(HomeActivity.YOUTUBE) : Ui.t(HomeActivity.MOVIE),26,true).setAccessibilityHeading(true);
+        text(root, youtube ? Ui.t(HomeActivity.YOUTUBE) : Ui.t("Prevod videa v datoteko za podnapise"),26,true).setAccessibilityHeading(true);
         languages = new LanguageFields(root,mode.directory);
         text(root,youtube ? Ui.t("Izberi jezika in prilepi povezavo do videa, za katerega imaš dovoljenje. Aplikacija uporabi objavljene podnapise ali prepiše dostopen zvok.")
             : Ui.t("Jezika veljata za nov izbor filma. Za prepis brez prevoda izberi isti izvorni in ciljni jezik."),16,false);
@@ -320,7 +320,7 @@ public final class VideoActivity extends Activity {
                 + (job.error.isEmpty() ? "" : "\n" + Ui.message(job.error))
                 + (job.retrySummary.isEmpty() ? "" : "\n" + Ui.message(job.retrySummary))
                 + (running && !activeHere ? Ui.t("\nDrug modul trenutno obdeluje film. Počakaj ali v njem tapni Ustavi, nato nadaljuj tukaj.") : "")
-                + (TranslationService.RUNNING.get() ? Ui.t("\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v modulu Prevod & Convert podnapisov.") : ""));
+                + (TranslationService.RUNNING.get() ? Ui.t("\nTrenutno teče prevajanje datotek SRT. Počakaj ali ga ustavi v modulu Prevajanje in pretvorba podnapisov.") : ""));
             progress.setMax(100); progress.setProgress(pct);
         } catch (Exception e) { status.setText(Ui.t("Napake pri branju napredka: ") + Ui.message(TranslationService.friendly(e))); }
     }

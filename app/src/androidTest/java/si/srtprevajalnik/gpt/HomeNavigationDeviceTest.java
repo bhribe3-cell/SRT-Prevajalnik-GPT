@@ -29,7 +29,7 @@ public class HomeNavigationDeviceTest {
     }
     @Test public void opensAllSixModulesFromDistinctUnclippedTouchTargets() {
         String[] titles={HomeActivity.SRT,HomeActivity.MEDIA,HomeActivity.MOVIE,HomeActivity.YOUTUBE,HomeActivity.VOICE,HomeActivity.UNBURN};
-        Class<?>[] classes={MainActivity.class,MediaActivity.class,MediaActivity.class,VideoActivity.class,VoiceActivity.class,UnburnActivity.class};
+        Class<?>[] classes={MainActivity.class,MediaActivity.class,UrlVideoActivity.class,VideoActivity.class,VoiceActivity.class,UnburnActivity.class};
         var home=launch();
         try {
             for (int i=0;i<titles.length;i++) {

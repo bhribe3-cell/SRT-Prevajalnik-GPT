@@ -8,12 +8,15 @@ import java.util.*;
 final class LanguageFields {
     final Spinner source, target;
     LanguageFields(LinearLayout parent, String module) {
+        this(parent, module, true);
+    }
+    LanguageFields(LinearLayout parent, String module, boolean showSize) {
         Context c = parent.getContext();
         var prefs = c.getSharedPreferences("language-"+module, Context.MODE_PRIVATE);
         List<Object> sources = new ArrayList<>(); sources.add(Ui.t("Samodejno zaznaj")); sources.addAll(List.of(TargetLanguage.values()));
         source = field(parent,Ui.t(module.equals("srt")?"Prevod iz":"Izvorni jezik"),sources, prefs, "source");
         target = field(parent,Ui.t(module.equals("srt")?"Prevod v":"Ciljni jezik"),List.of(TargetLanguage.values()), prefs, "target");
-        SubtitleStyle.controls(parent);
+        if (showSize) SubtitleStyle.controls(parent);
     }
     private Spinner field(LinearLayout parent,String name,List<?> values,SharedPreferences prefs,String key) {
         Context c = parent.getContext();

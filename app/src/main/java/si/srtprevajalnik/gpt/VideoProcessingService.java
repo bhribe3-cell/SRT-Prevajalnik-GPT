@@ -15,6 +15,8 @@ public final class VideoProcessingService extends Service {
     static volatile boolean extracting;
     static volatile MediaBatch.Progress mediaProgress;
     static volatile String mediaError = "";
+    private volatile UrlWork urlWork;
+    private volatile boolean urlPaused;
     private volatile MediaExport mediaExport;
     private volatile MediaBatch batch;
     private volatile MediaBurn burn;
@@ -34,6 +36,10 @@ public final class VideoProcessingService extends Service {
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL, Ui.t("Obdelava filma"), NotificationManager.IMPORTANCE_LOW));
     }
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "pause-url".equals(intent.getAction())) {
+            if (activeMode == MovieMode.URL) { urlPaused=true; cancelWork(); }
+            return START_NOT_STICKY;
+        }
         if (intent != null && "cancel".equals(intent.getAction())) { cancelWork(); return START_NOT_STICKY; }
         MovieMode mode = MovieMode.from(intent == null ? null : intent.getExtras());
         if (RUNNING.get()) return START_NOT_STICKY;
@@ -44,11 +50,11 @@ public final class VideoProcessingService extends Service {
         if (TranslationService.RUNNING.get() || !RUNNING.compareAndSet(false, true)) {
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY;
         }
-        downloadPercent = -1; activeMode = mode; cancelled = false; worker = new Thread(() -> process(mode,intent), "movie-subtitles"); worker.start();
+        downloadPercent = -1; urlPaused=false; activeMode = mode; cancelled = false; worker = new Thread(() -> process(mode,intent), "movie-subtitles"); worker.start();
         return START_NOT_STICKY;
     }
     private Notification notification(String message, MovieMode mode) {
-        Intent activity = (mode == MovieMode.YOUTUBE_EXPORT ? MovieMode.YOUTUBE : mode).put(new Intent(this, mode == MovieMode.UNBURN ? UnburnActivity.class : mode == MovieMode.VOICE ? VoiceActivity.class : (mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN) ? MediaBurnActivity.class : (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
+        Intent activity = (mode == MovieMode.YOUTUBE_EXPORT ? MovieMode.YOUTUBE : mode).put(new Intent(this, mode == MovieMode.URL ? UrlVideoActivity.class : mode == MovieMode.UNBURN ? UnburnActivity.class : mode == MovieMode.VOICE ? VoiceActivity.class : (mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN) ? MediaBurnActivity.class : (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
         PendingIntent open = PendingIntent.getActivity(this, 41 + mode.ordinal(), activity, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent cancel = PendingIntent.getService(this, 4, new Intent(this, VideoProcessingService.class).setAction("cancel"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_app).setContentTitle("SRT Prevajalnik GPT")
@@ -60,7 +66,9 @@ public final class VideoProcessingService extends Service {
         OpenAiSpeechTranscriber a = speechApi; TimedSpeechTranscriber timed = timedSpeechApi; OpenAiTranslator t = translator;
         MediaBatch currentBatch = batch;
         MediaBurn currentBurn = burn;
+        UrlWork currentUrl=urlWork;
         new Thread(() -> {
+            if (currentUrl!=null) currentUrl.cancel();
             if (activeMode == MovieMode.YOUTUBE || activeMode == MovieMode.YOUTUBE_EXPORT) {
                 var client = com.yausername.youtubedl_android.YoutubeDL.getInstance();
                 client.destroyProcessById("youtube-movie"); client.destroyProcessById("youtube-captions");
@@ -81,13 +89,23 @@ public final class VideoProcessingService extends Service {
                 youtubeExport.run(intent,this::check,value -> exportStatus=value);
                 return;
             }
-            if (mode == MovieMode.UNBURN || mode == MovieMode.VOICE || mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN || mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) {
+            if (mode == MovieMode.URL || mode == MovieMode.UNBURN || mode == MovieMode.VOICE || mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN || mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) {
                 MediaBatch.Listener listener = progress -> {
                     var previous = mediaProgress;
                     mediaProgress = progress;
                     if (previous == null || !previous.phase().equals(progress.phase()) || previous.percent() / 5 != progress.percent() / 5)
                         getSystemService(NotificationManager.class).notify(2, notification(progress.phase() + " · " + progress.percent() + " %", mode));
                 };
+                if (mode == MovieMode.URL) {
+                    urlWork=new UrlWork(this,this::check,listener);
+                    urlWork.run();
+                    var open=PendingIntent.getActivity(this,92,new Intent(this,UrlVideoActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+                    getSystemService(NotificationManager.class).notify(92,new Notification.Builder(this,CHANNEL)
+                        .setSmallIcon(R.drawable.ic_app).setContentTitle(Ui.t(HomeActivity.MOVIE))
+                        .setContentText(Ui.t("Končano")).setAutoCancel(true).setContentIntent(open).build());
+                    return;
+                }
                 if (mode == MovieMode.UNBURN) {
                     unburn = new UnburnWork(this, this::check, listener);
                     unburn.run(intent);
@@ -190,12 +208,14 @@ public final class VideoProcessingService extends Service {
             SrtDocument document = SrtDocument.parse(VideoTimeline.toSrt(intervals));
             translateDocument(store,job,document,key,model,job.source,mode);
         } catch (InterruptedException e) {
+            if (mode == MovieMode.URL) urlStopped(null);
             if (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) mediaError="Ustavljeno";
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,"Ustavljeno");
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status","Ustavljeno").apply();
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = "Izvoz je ustavljen.";
             if (job != null) { job.status = "Ustavljeno"; try { store.save(job); } catch (Exception ignored) {} }
         } catch (Exception e) {
+            if (mode == MovieMode.URL) urlStopped(cancelled ? null : e);
             if (mode == MovieMode.UNBURN) UnburnWork.status(this,cancelled ? "Ustavljeno" : "Napaka · " + MediaBatch.message(e));
             if (mode == MovieMode.YOUTUBE_EXPORT) exportStatus = cancelled ? "Izvoz je ustavljen." : MediaBatch.message(e);
             if (mode == MovieMode.VOICE) VoiceWork.settings(this).edit().putString("status",cancelled?"Ustavljeno":MediaBatch.message(e)).apply();
@@ -205,9 +225,15 @@ public final class VideoProcessingService extends Service {
                 try { store.save(job); } catch (Exception ignored) {}
             }
         } finally {
-            mediaExport=null; unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
+            urlWork=null; mediaExport=null; unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
             if (wake.isHeld()) wake.release(); activeMode = null; RUNNING.set(false); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
         }
+    }
+    private void urlStopped(Exception e) {
+        var prefs=UrlWork.settings(this).edit();
+        if(e==null)prefs.putString("state",urlPaused?"paused":"cancelled").remove("error");
+        else prefs.putString("state","error").putString("error",MediaBatch.message(e).replaceAll("(?i)https?://\\S+","…"));
+        prefs.commit();
     }
     private void translateDocument(VideoJobStore store, VideoJobStore.Job job, SrtDocument document,
             String key,String model,String source,MovieMode mode) throws Exception {

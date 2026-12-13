@@ -69,7 +69,8 @@ def open_remote(expected):
 def purple_roundtrip(root):
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
-    tap("Prevod videa v datoteko za podnapise")
+    tap("Pretvorba videa iz URL-povezave")
+    tap("Filmi iz naprave in oblaka")
     tap("Izvirni govor brez prevoda", scroll=True)
     tap("Odpri iz oblaka", scroll=True)
     tap("WebDAV")
@@ -148,7 +149,7 @@ def run(root, password):
     print("RSAF listed the video over authenticated WebDAV.", flush=True)
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
-    tap("Video v zvok in zvok v SRT")
+    tap("Pretvorba videa v zvok ter zvoka v datoteko s podnapisi")
     tap("Naloži iz oblaka", scroll=True)
     tap("WebDAV")
     open_remote("cloud-film.mp4")

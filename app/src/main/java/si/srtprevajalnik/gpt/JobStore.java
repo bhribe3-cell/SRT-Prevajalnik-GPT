@@ -21,7 +21,10 @@ final class JobStore {
     final boolean convert;
     JobStore(Context context) { this(context,false); }
     JobStore(Context context,boolean convert) {
-        this.convert=convert;directory=new File(context.getFilesDir(),convert?"subtitle-conversions":"jobs");directory.mkdirs();
+        this(new File(context.getFilesDir(),convert?"subtitle-conversions":"jobs"),convert);
+    }
+    JobStore(File directory, boolean convert) {
+        this.directory=directory; this.convert=convert; directory.mkdirs();
     }
     void savePositions(Job j,List<BitmapCaptions.Placement> positions)throws Exception{
         var array=new JSONArray();

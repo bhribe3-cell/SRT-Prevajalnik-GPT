@@ -19,7 +19,6 @@ import java.util.concurrent.*;
 public final class MediaActivity extends MediaScreen {
     private static final int PICK=61, DESTINATION=62, CLOUD_PICK=64;
     private static final Set<String> AUDIO=Set.of("mp3","m4a","m4b","mp4","wav","wave","aac","flac","ogg","oga","wma","opus","ac3","eac3","mka","aif","aiff","amr","caf","mp2","aifc","alac","ape","wv");
-    private static final String CLOUD_HELP="V sistemskem izbirniku odpri meni lokacij. Za Google Drive, OneDrive, pCloud, Dropbox, Box ali WebDAV dodaj račun v aplikaciji, ki to shrambo prikaže v Androidovem izbirniku. Za prijavo skrbi ponudnik. Če mapa ni na voljo, izberi izvoz datoteke ali ZIP.";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private boolean extract, studio;
@@ -58,7 +57,7 @@ public final class MediaActivity extends MediaScreen {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(getColor(R.color.canvas)); insets(scroll);
         LinearLayout root = column(); root.setPadding(dp(16),dp(10),dp(16),dp(24)); scroll.addView(root); setContentView(scroll);
         button(root,Ui.t("‹ Domov"),() -> HomeActivity.open(this));
-        text(root,Ui.t(studio?HomeActivity.MOVIE:HomeActivity.MEDIA),26,true).setAccessibilityHeading(true);
+        text(root,Ui.t(studio?"Prevod videa v datoteko za podnapise":HomeActivity.MEDIA),26,true).setAccessibilityHeading(true);
         if(!studio){
         RadioGroup modes = new RadioGroup(this);
         for (String label : List.of("Video v zvok","Zvok v podnapise")) {
@@ -143,41 +142,8 @@ public final class MediaActivity extends MediaScreen {
             new AlertDialog.Builder(this).setTitle(Ui.t("Izberi datoteko")).setItems(names,(d,i)->destination(results.get(i),MediaExport.SINGLE,network,null)).show();
         }catch(Exception e){error(e);}
     }
-    private void connectCloud(){
-        Intent setup=getPackageManager().getLaunchIntentForPackage("com.chiller3.rsaf");
-        if(setup==null)setup=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/chenxiaolong/RSAF#usage"));
-        try{startActivity(setup);}catch(ActivityNotFoundException e){error(new IOException(CLOUD_HELP));}
-    }
     private void chooseCloud(String title, Runnable next) {
-        LinearLayout content=column();
-        content.setPadding(dp(16),dp(8),dp(16),0);
-        ScrollView scroll=new ScrollView(this);
-        scroll.addView(content);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(Ui.t(title)).setView(scroll)
-            .setNegativeButton(Ui.t("Prekliči"),null).create();
-        LinearLayout row=null;
-        for(MediaCloud service:MediaCloud.values()){
-            if(service.ordinal()%2==0){
-                row=new LinearLayout(this);
-                content.addView(row,-1,-2);
-            }
-            Button tile=new Button(this);
-            tile.setAllCaps(false);
-            tile.setText(service.label);
-            tile.setTextSize(17);
-            tile.setMinWidth(0);
-            tile.setMinHeight(dp(88));
-            tile.setPadding(dp(4),dp(8),dp(4),dp(8));
-            tile.setCompoundDrawablesWithIntrinsicBounds(0,service.icon,0,0);
-            tile.setCompoundDrawablePadding(dp(4));
-            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);
-            cell.setMargins(dp(3),dp(3),dp(3),dp(3));
-            row.addView(tile,cell);
-            tile.setOnClickListener(v->{cloudProvider=service;dialog.dismiss();next.run();});
-        }
-        text(content,Ui.t("Ob prvi uporabi v meniju lokacij odpri račun izbrane storitve."),15,false);
-        button(content,"Poveži račun z RSAF",()->{dialog.dismiss();connectCloud();});
-        dialog.show();
+        chooseCloudProvider(title,service -> { cloudProvider=service; next.run(); });
     }
     private void cloudExport(){
         var choices=column();choices.setPadding(dp(18),0,dp(18),0);
