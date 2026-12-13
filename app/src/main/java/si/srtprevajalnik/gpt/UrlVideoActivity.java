@@ -52,12 +52,27 @@ public final class UrlVideoActivity extends MediaScreen {
             String saved=state!=null?state.getString("provider",draft.optString("provider")):draft.optString("provider");
             if(!saved.isEmpty())provider=MediaCloud.valueOf(saved);
         }catch(Exception ignored){/* An older draft may contain only the URL. */}
-        var scroll=new ScrollView(this);scroll.setFillViewport(true);insets(scroll);scroll.setBackgroundColor(getColor(R.color.canvas));setContentView(scroll);
+        var scroll=new ScrollView(this);scroll.setFillViewport(true);
+        scroll.setOnApplyWindowInsetsListener((view,insets)->{
+            var space=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(space.left,space.top,space.right,space.bottom);return insets;
+        });
+        scroll.setBackgroundColor(getColor(R.color.canvas));setContentView(scroll);
         var root=column();root.setPadding(dp(18),dp(12),dp(18),dp(24));scroll.addView(root);
+        root.setFocusableInTouchMode(true);root.requestFocus();
         button(root,"‹ Domov",()->HomeActivity.open(this));text(root,Ui.t(HomeActivity.MOVIE),26,true).setAccessibilityHeading(true);
         button(root,"Filmi iz naprave in oblaka",()->startActivity(MovieMode.STUDIO.put(new Intent(this,MediaActivity.class))));
         form=column();root.addView(form);
         address=field(form,"URL-povezava do videa",draft.optString("page"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        address.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        address.setOnEditorActionListener((field,action,event)->{
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO){inspect();return true;}
+            if(event!=null && event.getKeyCode()==KeyEvent.KEYCODE_ENTER){
+                if(event.getAction()==KeyEvent.ACTION_DOWN)inspect();
+                return true;
+            }
+            return false;
+        });
         text(form,Ui.t("Uporabi povezavo do videa, za katerega imaš dovoljenje za prenos."),14,false);
         button(form,"Pridobi video",this::inspect);
         metadata=text(form,"",16,false);

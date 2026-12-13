@@ -128,10 +128,22 @@ def url_roundtrip(root):
     link = ("https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/"
             "bc97f5054a36d1b93664fd579170f76ce475af20/app/src/androidTest/assets/burn-sync.mp4")
     adb("shell", "input", "text", link)
-    tap("Pridobi video")
+    assert any(n.get("class") == "android.widget.EditText" and n.get("text") == link for n in nodes())
+    # Submit through the editor action. On edge-to-edge Android the soft keyboard may
+    # still be animating over the location of the button when adb finishes typing.
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        catalog = sp.run(["adb", "shell", "run-as", APP, "cat", "no_backup/url-video/catalog.json"],
+                         capture_output=True, text=True)
+        if catalog.returncode == 0 and json.loads(catalog.stdout)["page"] == link:
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("The submitted HTTPS video was not inspected")
     tap("Shrani v napravo", scroll=True, timeout=100)
     tap("Izberi oblačno mapo", scroll=True)
-    tap("WebDAV")
+    tap("WebDAV", scroll=True)
     open_remote("url-exports")
     tap("url-exports")
     tap("Use this folder", "android:id/button1", "com.google.android.documentsui:id/button_select")
