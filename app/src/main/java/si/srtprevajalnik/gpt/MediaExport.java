@@ -38,19 +38,22 @@ final class MediaExport {
     }
     private void update(String phase,int n){listener.update(new MediaBatch.Progress("export",phase,n));}
     private List<Asset> captions(MediaQueue q,MediaQueue.Item item,String type,SubtitleStyle style,File temp,IntConsumer percent)throws Exception{
-        String name=name(item,false,type);
-        File file=new File(temp,item.id+"."+StudioFiles.extension(type));
-        if(type.equals("SRT"))return List.of(new Asset(name,StudioFiles.mime(type),q.subtitles(item)));
-        String srt=JobStore.read(new AtomicFile(q.subtitles(item)).openRead());
+        return captionFiles(context,q.subtitles(item),item.id,name(item,false,type),item.languageTag(),type,style,temp,check,percent);
+    }
+    static List<Asset> captionFiles(Context context,File input,String id,String name,String language,String type,
+                                   SubtitleStyle style,File temp,OpenAiTranslator.Cancel check,IntConsumer percent)throws Exception{
+        File file=new File(temp,id+"."+StudioFiles.extension(type));
+        if(type.equals("SRT"))return List.of(new Asset(name,StudioFiles.mime(type),input));
+        String srt=JobStore.read(new AtomicFile(input).openRead());
         if(type.equals("SUP")||type.equals("SUB/IDX")){
-            boolean dvd=type.equals("SUB/IDX");File sup=dvd?new File(temp,item.id+".sup"):file;
+            boolean dvd=type.equals("SUB/IDX");File sup=dvd?new File(temp,id+".sup"):file;
             PgsWriter.write(sup,srt,style,dvd,n->{percent.accept(dvd?n*4/5:n);});
             if(dvd){
-                check.check();File sub=new File(temp,item.id+".sub");
-                BitmapCaptions.dvd(context,sup,sub,file,item.languageTag());
+                check.check();File sub=new File(temp,id+".sub");
+                BitmapCaptions.dvd(context,sup,sub,file,language);
                 return List.of(new Asset(name,"application/octet-stream",file),new Asset(name.substring(0,name.length()-3)+"sub","application/octet-stream",sub));
             }
-        }else if(MovieCaptions.EXTRA.contains(type))Files.write(file.toPath(),MovieCaptions.render(type,srt,item.languageTag()).getBytes(StandardCharsets.UTF_8));
+        }else if(MovieCaptions.EXTRA.contains(type))Files.write(file.toPath(),MovieCaptions.render(type,srt,language).getBytes(StandardCharsets.UTF_8));
         else if(type.equals("STL"))Files.write(file.toPath(),EbuStl.write(srt,null));
         else{
             String text=(type.equals("VTT")||type.equals("TXT"))?MediaSubtitleFiles.render(srt,type):CaptionText.render(type,srt,null,"SRT",style);

@@ -37,7 +37,7 @@ public class VideoActivityTest {
     }
     @Test public void speechScreenReturnsHome() {
         View root = activity.getWindow().getDecorView();
-        assertNotNull(findText(root, HomeActivity.MOVIE));
+        assertNotNull(findText(root, "Prevod videa v datoteko za podnapise"));
         assertNull(findText(root, "Zapeči podnapise v film"));
         findText(root, "‹ Domov").performClick();
         assertEquals(HomeActivity.class.getName(), shadowOf(activity).getNextStartedActivity().getComponent().getClassName());

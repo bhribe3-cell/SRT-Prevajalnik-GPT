@@ -115,9 +115,9 @@ final class YoutubeMovie {
         if (lower.contains("no space left") || lower.contains("enospc"))
             return "Na telefonu je zmanjkalo prostora za prenos. Sprosti prostor in tapni Začni / nadaljuj.";
         if (lower.contains("private video") || lower.contains("members-only") || lower.contains("sign in") || lower.contains("login required"))
-            return "YouTube zahteva prijavo ali dovoljenje za ta videoposnetek. Če imaš film že na telefonu, ga izberi v modulu Convert Video to SRT.";
+            return "YouTube zahteva prijavo ali dovoljenje za ta videoposnetek. Če imaš film že na telefonu, odpri vijolični modul in izberi »Filmi iz naprave in oblaka«.";
         if (lower.contains("http error 403") || lower.contains("403 forbidden"))
-            return "Strežnik je zavrnil dostop do videa (HTTP 403). Če imaš film na telefonu, ga lahko obdelaš v modulu Convert Video to SRT.";
+            return "Strežnik je zavrnil dostop do videa (HTTP 403). Če imaš film že na telefonu, odpri vijolični modul in izberi »Filmi iz naprave in oblaka«.";
         if (lower.contains("requested format is not available"))
             return "YouTube ni ponudil združljive kombinacije slike in zvoka za ta videoposnetek.";
         if (lower.contains("video unavailable") || lower.contains("video is unavailable"))

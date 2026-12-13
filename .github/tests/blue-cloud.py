@@ -69,7 +69,8 @@ def open_remote(expected):
 def purple_roundtrip(root):
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
-    tap("Prevod videa v datoteko za podnapise")
+    tap("Pretvorba videa iz URL-povezave")
+    tap("Filmi iz naprave in oblaka")
     tap("Izvirni govor brez prevoda", scroll=True)
     tap("Odpri iz oblaka", scroll=True)
     tap("WebDAV")
@@ -115,6 +116,51 @@ def purple_roundtrip(root):
     raise AssertionError("No complete subtitle ZIP arrived on WebDAV")
 
 
+def url_roundtrip(root):
+    # Exercise the URL screen, foreground service, document tree grant and a real remote upload.
+    folder = root / "url-exports"
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
+    tap("Pretvorba videa iz URL-povezave", scroll=True)
+    field = next(n for n in nodes() if n.get("class") == "android.widget.EditText")
+    x, y, right, bottom = map(int, re.findall(r"\d+", field.get("bounds")))
+    adb("shell", "input", "tap", str((x+right)//2), str((y+bottom)//2))
+    link = ("https://raw.githubusercontent.com/bhribe3-cell/SRT-Prevajalnik-GPT/"
+            "bc97f5054a36d1b93664fd579170f76ce475af20/app/src/androidTest/assets/burn-sync.mp4")
+    adb("shell", "input", "text", link)
+    assert any(n.get("class") == "android.widget.EditText" and n.get("text") == link for n in nodes())
+    # Submit through the editor action. On edge-to-edge Android the soft keyboard may
+    # still be animating over the location of the button when adb finishes typing.
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        catalog = sp.run(["adb", "shell", "run-as", APP, "cat", "no_backup/url-video/catalog.json"],
+                         capture_output=True, text=True)
+        if catalog.returncode == 0 and json.loads(catalog.stdout)["page"] == link:
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("The submitted HTTPS video was not inspected")
+    tap("Shrani v napravo", scroll=True, timeout=100)
+    tap("Izberi oblačno mapo", scroll=True)
+    tap("WebDAV", scroll=True)
+    open_remote("url-exports")
+    tap("url-exports")
+    tap("Use this folder", "android:id/button1", "com.google.android.documentsui:id/button_select")
+    tap("Allow", "android:id/button1")
+    tap("Začni prenos in pretvorbo", scroll=True)
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        for output in folder.glob("*.video.mp4"):
+            probe = sp.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height", "-of", "csv=p=0", str(output)], capture_output=True, text=True)
+            if probe.returncode == 0 and probe.stdout.strip() == "640,360":
+                print("Verified HTTPS conversion and the exported video on authenticated WebDAV.", flush=True)
+                return
+        time.sleep(1)
+    raise AssertionError("URL conversion did not deliver a playable video to WebDAV")
+
+
 def run(root, password):
     sp.check_call(["adb", "reverse", f"tcp:{PORT}", f"tcp:{PORT}"])
     obscured = sp.check_output(["rclone", "obscure", password], text=True).strip()
@@ -148,7 +194,7 @@ def run(root, password):
     print("RSAF listed the video over authenticated WebDAV.", flush=True)
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
-    tap("Video v zvok in zvok v SRT")
+    tap("Pretvorba videa v zvok ter zvoka v datoteko s podnapisi")
     tap("Naloži iz oblaka", scroll=True)
     tap("WebDAV")
     open_remote("cloud-film.mp4")
@@ -178,6 +224,7 @@ if __name__ == "__main__":
         temp = pathlib.Path(location)
         root = temp / "remote"
         root.mkdir()
+        (root / "url-exports").mkdir()
         shutil.copy("app/src/androidTest/assets/burn-sync.mp4",root/"cloud-film.mp4")
         password = secrets.token_urlsafe(24)
         with (temp/"dav.log").open("w") as log:
@@ -186,6 +233,7 @@ if __name__ == "__main__":
             try:
                 run(root, password)
                 purple_roundtrip(root)
+                url_roundtrip(root)
             finally:
                 server.terminate()
                 server.wait(timeout=10)

@@ -13,6 +13,7 @@ enum MediaCloud {
     PCLOUD("pCloud", R.drawable.ic_cloud_pcloud, "com.pcloud.pcloud"),
     DROPBOX("Dropbox", R.drawable.ic_cloud_dropbox, "com.dropbox.android"),
     BOX("Box", R.drawable.ic_cloud_box, "com.box.android"),
+    MEGA("MEGA", R.drawable.ic_cloud_mega, "mega.privacy.android.app"),
     WEBDAV("WebDAV", R.drawable.ic_cloud_webdav, "");
 
     final String label;
