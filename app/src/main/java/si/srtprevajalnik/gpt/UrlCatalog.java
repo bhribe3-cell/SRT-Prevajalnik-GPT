@@ -88,13 +88,16 @@ final class UrlCatalog {
         return new Stream(id,link,extension,proto,f.optInt("height",0),f.optLong("filesize",-1),f.optLong("filesize_approx",-1),
             "none".equals(f.optString("vcodec")),"none".equals(f.optString("acodec")),requestHeaders,parts);
     }
-    UrlCatalog(JSONObject info)throws Exception{
-        data=info;page=UrlTransfer.https(info.getString("page")).toString();title=info.optString("title","Video");
-        durationMs=Math.max(0,Math.round(info.optDouble("duration",0)*1000));embedded=info.optInt("embedded",-1);
-        identity=digest(page+"\n"+info.optString("id")+"\n"+info.optString("revision")+"\n"+durationMs);
+    private static void requirePublicVod(JSONObject info)throws IOException{
         if(Set.of("private","premium_only","subscriber_only","needs_auth").contains(info.optString("availability")) || protectedMedia(info)||info.optBoolean("is_live")||Set.of("is_live","is_upcoming","post_live").contains(info.optString("live_status"))||
            info.has("entries")||Set.of("playlist","multi_video").contains(info.optString("_type")))
             throw new IOException("Podprti so le nezaščiteni dokončani videoposnetki.");
+    }
+    UrlCatalog(JSONObject info)throws Exception{
+        requirePublicVod(info);
+        data=info;page=UrlTransfer.https(info.getString("page")).toString();title=info.optString("title","Video");
+        durationMs=Math.max(0,Math.round(info.optDouble("duration",0)*1000));embedded=info.optInt("embedded",-1);
+        identity=digest(page+"\n"+info.optString("id")+"\n"+info.optString("revision")+"\n"+durationMs);
         var global=headers(info.optJSONObject("http_headers"));
         JSONArray formats=info.optJSONArray("formats");
         if(formats==null)formats=new JSONArray().put(info);
@@ -136,6 +139,44 @@ final class UrlCatalog {
         throw new IOException("Izbrana kakovost ni več na voljo. Ponovno pridobi video.");
     }
 
+    private static void readMetadata(JSONObject film,JSONObject format,String url,Map<String,String> headers,boolean readTitle)throws JSONException{
+        try(var retriever=new MediaMetadataRetriever()){
+            retriever.setDataSource(url,headers);
+            if(readTitle){
+                String title=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+                if(title!=null&&!title.isBlank())film.put("title",title);
+            }
+            String height=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            if(height!=null && format.optInt("height")<=0)format.put("height",Integer.parseInt(height));
+            String duration=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if(duration!=null && film.optDouble("duration",0)<=0)film.put("duration",Long.parseLong(duration)/1000.0);
+        }catch(IOException|RuntimeException unsupported){/* ffprobe reads the cached file if Android cannot probe its stream. */}
+    }
+    private static void inspectUnlabelledFormats(JSONObject film,JSONArray formats,UrlTransfer transfer,OpenAiTranslator.Cancel check)throws Exception{
+        // HTML video/source elements often supply just their media URLs. Query their actual metadata.
+        int remaining=8;
+        var defaults=headers(film.optJSONObject("http_headers"));
+        for(int i=formats.length()-1;i>=0 && remaining>0;i--){
+            JSONObject format=formats.getJSONObject(i);
+            var candidate=stream(format,defaults);
+            if(candidate==null || candidate.audioOnly() || !candidate.protocol().equals("https"))continue;
+            boolean probeMedia=candidate.height()<=0 || film.optDouble("duration",0)<=0;
+            if(!probeMedia && candidate.size()>0)continue;
+            check.check();remaining--;
+            if(candidate.size()<=0){
+                try{
+                    var head=transfer.open(candidate.url(),candidate.headers(),"HEAD",null,null);
+                    try{
+                        if(head.getResponseCode()/100==2 && head.getContentLengthLong()>0)
+                            format.put("filesize",head.getContentLengthLong());
+                    }finally{head.disconnect();}
+                }catch(IOException unsupported){/* The CDN may allow only GET. */}
+            }
+            check.check();
+            if(probeMedia && format.optLong("filesize",-1)<=VideoTimeline.MAX_VIDEO_BYTES)
+                readMetadata(film,format,candidate.url(),candidate.headers(),false);
+        }
+    }
     static UrlCatalog inspect(Context c,String address,UrlTransfer transfer,String processId,OpenAiTranslator.Cancel check)throws Exception{
         URI uri=UrlTransfer.https(address);
         String url=uri.toASCIIString(), name=new File(uri.getPath()).getName();
@@ -154,13 +195,7 @@ final class UrlCatalog {
             var info=new JSONObject().put("page",url).put("url",url).put("id","direct").put("format_id","direct")
                 .put("title",name.isBlank()?"Video":name).put("format_note","direct").put("ext",ext(name)).put("filesize",length)
                 .put("revision",revision+" "+length);
-            try(var retriever=new MediaMetadataRetriever()){
-                retriever.setDataSource(url,Map.of());
-                String title=retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
-                if(title!=null&&!title.isBlank())info.put("title",title);
-                info.put("height",Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)));
-                info.put("duration",Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION))/1000.0);
-            }catch(RuntimeException unavailable){/* Some containers can only be probed locally. */}
+            readMetadata(info,info,url,Map.of(),true);
             check.check();
             boolean encrypted=false;
             var extractor=new MediaExtractor();
@@ -186,6 +221,7 @@ final class UrlCatalog {
         try{info=new JSONObject(client.execute(request,processId).getOut());}
         catch(YoutubeDLException e){check.check();throw new IOException("Ni dostopne nezaščitene video sledi.");}
         check.check();
+        requirePublicVod(info);
         // Keep only fields used to select and transfer media, excluding extractor diagnostics and cookies.
         var out=new JSONObject().put("page",url);
         for(String field:List.of("_type","title","id","duration","availability","has_drm","is_live","live_status","url","ext","height","filesize","format_id","protocol"))
@@ -218,6 +254,8 @@ final class UrlCatalog {
             }
             out.put(field,clean);
         }
-        return new UrlCatalog(out);
+        var candidates=out.optJSONArray("formats");
+        inspectUnlabelledFormats(out,candidates==null?new JSONArray().put(out):candidates,transfer,check);
+        check.check();return new UrlCatalog(out);
     }
 }

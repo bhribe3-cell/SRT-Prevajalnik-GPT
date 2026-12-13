@@ -119,7 +119,6 @@ def purple_roundtrip(root):
 def url_roundtrip(root):
     # Exercise the URL screen, foreground service, document tree grant and a real remote upload.
     folder = root / "url-exports"
-    folder.mkdir()
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", APP+"/.HomeActivity")
     tap("Pretvorba videa iz URL-povezave", scroll=True)
@@ -213,6 +212,7 @@ if __name__ == "__main__":
         temp = pathlib.Path(location)
         root = temp / "remote"
         root.mkdir()
+        (root / "url-exports").mkdir()
         shutil.copy("app/src/androidTest/assets/burn-sync.mp4",root/"cloud-film.mp4")
         password = secrets.token_urlsafe(24)
         with (temp/"dav.log").open("w") as log:

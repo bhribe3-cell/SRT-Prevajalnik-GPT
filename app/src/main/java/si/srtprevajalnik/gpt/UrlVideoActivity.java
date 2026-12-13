@@ -203,7 +203,8 @@ public final class UrlVideoActivity extends MediaScreen {
             if(request==LOCAL||request==CLOUD){
                 Uri uri=Objects.requireNonNull(data.getData());
                 if(request==CLOUD)provider.validate(this,uri);
-                getContentResolver().takePersistableUriPermission(uri,data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+                getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 if(request==CLOUD){cloud=uri;provider.remember(prefs,uri);saveCloud.setChecked(true);}else{folder=uri;saveLocal.setChecked(true);}
                 showDestinations();remember();return;
             }

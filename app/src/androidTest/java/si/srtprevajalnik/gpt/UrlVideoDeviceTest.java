@@ -98,6 +98,7 @@ public class UrlVideoDeviceTest {
         transfer.file(q.video().url(),q.video().headers(),result,VideoTimeline.MAX_VIDEO_BYTES,(n,t,rate)->{});
         var info=new UrlVideoFiles(new MediaAudio(context),()->{}).probe(result);
         assertTrue(info.width()>0);assertTrue(info.duration()>0);
+        assertEquals(info.height(),q.video().height());assertEquals(info.duration(),catalog.durationMs,150);
     }
     @Test public void convertsFixtureToEveryContainerAndFindsMuxedText()throws Exception{
         var media=new UrlVideoFiles(new MediaAudio(context),()->{});
