@@ -16,6 +16,7 @@ public final class HomeActivity extends MediaScreen {
     static final String MOVIE = "Pretvorba videa iz URL-povezave";
     static final String VOICE = "Video v zvok (samo govor)";
     static final String UNBURN = "Unburn Subtitles – Odpeči podnapise iz videa";
+    static final String SYNC = "AI-sinhronizacija in urejanje podnapisov";
     static final String YOUTUBE = "Pretvorba videa YouTube";
 
     static void open(Activity from) {
@@ -48,6 +49,7 @@ public final class HomeActivity extends MediaScreen {
         LinearLayout last = row(content);
         tile(last,VOICE,R.drawable.ic_voice,0xff31535c,()->startActivity(new Intent(this,VoiceActivity.class)));
         tile(last,UNBURN,R.drawable.ic_unburn,0xff695128,()->startActivity(new Intent(this,UnburnActivity.class)));
+        tile(row(content),SYNC,R.drawable.ic_sync,0xff007871,()->startActivity(new Intent(this,SyncActivity.class)));
     }
     private void movie(MovieMode mode) { startActivity(mode.put(new Intent(this,VideoActivity.class))); }
     private LinearLayout row(LinearLayout content) {

@@ -1,0 +1,91 @@
+package si.srtprevajalnik.gpt;
+
+import android.content.*;
+import android.media.MediaMetadataRetriever;
+import android.provider.DocumentsContract;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.json.*;
+import java.util.zip.ZipFile;
+import java.io.*;
+import java.nio.file.*;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public class SyncDeviceTest {
+    @Test public void actualSpeechPairOcrTimelineExportZipAndBurn()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File dir=Files.createTempDirectory(app.getCacheDir().toPath(),"sync-provider").toFile();
+        Context c=new MediaBurnDocuments(dir).attach(app);
+        var library=new SyncStore(c);
+        try{
+            String folder=DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString();
+            String film="Oddaja.S01E02.mp4",name="Oddaja.1x02.sl.srt";
+            String srt="14\n00:00:00,440 --> 00:00:01,040\nŽivjo!\n\n15\n00:00:03,540 --> 00:00:04,960\nPreizkus časa.\n\n16\n00:00:08,560 --> 00:00:09,260\nŠe se vidimo.\n";
+            File movie=new File(dir,film);
+            try(var in=inst.getContext().getAssets().open("sync-dialogue.mp4")){Files.copy(in,movie.toPath());}
+            long size=movie.length();
+            JobStore.write(new File(dir,name),srt);
+            var video=SyncStore.item(film).put("bytes",size).put("uri",url(film));
+            library.videos.add(video);library.save();
+            var sub=SyncStore.item(name).put("uri",url(name)).put("style",new JSONObject().put("edge","#123456").put("underline",true).put("gap",3).put("y",65));
+            var request=new JSONObject().put("action","import").put("items",new JSONArray().put(sub)).put("folder",folder);
+            run(c,request);
+            String id=sub.getString("id");
+            library=new SyncStore(c);sub=SyncStore.find(library.subs,id);
+            assertEquals(video.getString("id"),sub.getString("video"));
+            run(c,request.put("action","fast"));
+            var synced=library.result(sub).getString("srt");
+            assertEquals(3,CaptionText.cues(synced).size());assertTrue(synced.startsWith("14\n"));
+            assertEquals(1440,CaptionText.cues(synced).get(0).start(),140);
+            assertEquals("Še se vidimo.",CaptionText.cues(synced).get(2).text());
+            assertEquals(10260,CaptionText.cues(synced).get(2).end(),180);
+            assertEquals(srt,library.original(sub));
+            var item=request.getJSONArray("items").getJSONObject(0);
+            item.put("output","sync.ass");
+            run(c,request.put("action","export").put("format","ASS"));
+            String ass=SyncStore.text(new File(dir,"sync.ass"));
+            assertTrue(ass.contains("Živjo!"));assertTrue(ass.contains("&H00563412"));assertTrue(ass.contains("\\pos(256,187)"));
+            item.put("output","sync.srt");run(c,request.put("action","zip").put("format","SRT"));
+            try(var zip=new ZipFile(new File(dir,"AI-Sync.zip"))){assertEquals(synced,JobStore.read(zip.getInputStream(zip.getEntry("sync.srt"))));}
+            item.put("output","sync.mp4");run(c,request.put("action","burn"));
+            assertEquals(size,movie.length());
+            try(var reader=new MediaMetadataRetriever()){
+                reader.setDataSource(new File(dir,"sync.mp4").getPath());
+                assertEquals("384",reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                assertEquals("yes",reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO));
+                for(long us:new long[]{700000,1700000}){
+                    var frame=reader.getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST);
+                    int lit=0;
+                    for(int y=0;y<frame.getHeight();y++)for(int x=0;x<frame.getWidth();x++)if(android.graphics.Color.red(frame.getPixel(x,y))>170)lit++;
+                    assertEquals(us==1700000,lit>15);frame.recycle();
+                }
+            }
+            String sup="studio.sup";
+            try(var in=inst.getContext().getAssets().open(sup)){Files.copy(in,new File(dir,sup).toPath());}
+            var decoded=library.decode(new StudioFiles.Selection(sup,android.net.Uri.parse(url(sup)),null),dir,n->{});
+            assertFalse(CaptionText.cues(decoded).isEmpty());
+
+            var home=(HomeActivity)inst.startActivitySync(new Intent(app,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            inst.waitForIdleSync();
+            var monitor=inst.addMonitor(SyncActivity.class.getName(),null,false);
+            inst.runOnMainSync(()->HomeNavigationDeviceTest.find(home.getWindow().getDecorView(),HomeActivity.SYNC).performClick());
+            var main=inst.waitForMonitorWithTimeout(monitor,6000);assertNotNull(main);inst.removeMonitor(monitor);inst.waitForIdleSync();
+            var edit=inst.addMonitor(SyncEditorActivity.class.getName(),null,false);
+            inst.runOnMainSync(()->HomeNavigationDeviceTest.find(main.getWindow().getDecorView(),"Uredi podnapise").performClick());
+            var editor=inst.waitForMonitorWithTimeout(edit,6000);assertNotNull(editor);inst.removeMonitor(edit);inst.waitForIdleSync();
+            inst.runOnMainSync(()->{
+                assertNotNull(HomeNavigationDeviceTest.find(editor.getWindow().getDecorView(),"Priljubljeni slogi"));
+                editor.finish();main.finish();home.finish();
+            });
+        }finally{SyncStore.delete(dir);SyncStore.delete(library.root);SyncService.plan(c).delete();}
+    }
+    private static String url(String name){return DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,name).toString();}
+    private static void run(Context c,JSONObject request)throws Exception{
+        int[] last={0};new SyncWork(c,()->{}).run(request.put("next",0),(s,p,t)->{assertTrue(t>=last[0]&&t<=100);last[0]=t;});
+        assertEquals(100,last[0]);
+    }
+}

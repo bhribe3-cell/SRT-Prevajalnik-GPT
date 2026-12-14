@@ -14,6 +14,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SyncActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".SyncEditorActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".SyncService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".ApiKeyActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <service android:name=".TranslationService" android:exported="false" android:foregroundServiceType="dataSync" />
