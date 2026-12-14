@@ -17,6 +17,27 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric resolves the Android 15 runtime outside the Gradle cache.
+      - name: Fetch and verify the Android 15 test runtime
+        run: |
+          set -euo pipefail
+          version=15-robolectric-12650502-i7
+          path=org/robolectric/android-all-instrumented/$version
+          mkdir -p "$HOME/.m2/repository/$path"
+          cd "$HOME/.m2/repository/$path"
+          fetch() {
+            local name="android-all-instrumented-$version.$1"
+            for repo in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do
+              if curl --fail --silent --show-error --location --retry 1 --max-time 120 "$repo/$path/$name" -o "$name.part" &&
+                 echo "$2  $name.part" | sha256sum -c; then
+                mv "$name.part" "$name"
+                return 0
+              fi
+            done
+            return 1
+          }
+          fetch pom 240192e23c3804d261947eca9cc7de028fcd6955d7f97ab1a7cd3d1315019e71
+          fetch jar 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
       - run: chmod +x gradlew
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assemblePreizkus
       - uses: actions/upload-artifact@v4
