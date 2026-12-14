@@ -130,15 +130,6 @@ print("The upgraded subtitle module loaded the original queue, source and confir
 
 adb("shell","am","force-stop",PACKAGE)
 launch()
-click("Pretvorba videa iz URL-povezave")
-click("Filmi iz naprave in oblaka")
-click("Odpri prejšnje opravilo")
-click("Shrani delne podnapise SRT")
-assert [file_digest(path) for path in files] == before
-print("The purple module opened the existing job and its partial subtitle export.", flush=True)
-
-adb("shell","am","force-stop",PACKAGE)
-launch()
 click("AI API ključ (AI API Key)")
 click("gpt-4.1-mini")
 click("GPT-6 Luna")
@@ -148,3 +139,12 @@ launch()
 click("AI API ključ (AI API Key)")
 click("GPT-6 Luna")
 print("Confirmed that the new GPT-6 selection persists across app launches.",flush=True)
+
+adb("shell","am","force-stop",PACKAGE)
+launch()
+click("Pretvorba videa iz URL-povezave")
+click("Filmi iz naprave in oblaka")
+click("Odpri prejšnje opravilo")
+click("Shrani delne podnapise SRT")
+assert [file_digest(path) for path in files] == before
+print("The purple module opened the existing job and its partial subtitle export.", flush=True)
