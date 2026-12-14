@@ -69,6 +69,7 @@ public class SyncDeviceTest {
             var decoded=library.decode(new StudioFiles.Selection(sup,android.net.Uri.parse(url(sup)),null),dir,n->{});
             assertFalse(CaptionText.cues(decoded).isEmpty());
 
+            SyncService.plan(c).delete();
             var home=(HomeActivity)inst.startActivitySync(new Intent(app,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
             inst.waitForIdleSync();
             var monitor=inst.addMonitor(SyncActivity.class.getName(),null,false);

@@ -70,8 +70,8 @@ final class SyncWork {
         var cues=CaptionText.cues(srt);
         SyncEngine.Result result;
         List<SyncEngine.Span> speech=new ArrayList<>();
+        if(plan.has("run")&&plan.getString("run").equals(state.optString("run")))return;
         if(action.equals("offset")){
-            if(plan.getString("run").equals(state.optString("run")))return;
             result=SyncEngine.manual(cues,plan.getLong("ms"));
         }else if(action.equals("reference")){
             var ref=CaptionText.cues(SyncStore.text(store.file(row,"ref")));
@@ -151,7 +151,10 @@ final class SyncWork {
                     if(!zip)JobStore.write(SyncService.plan(c),plan.put("next",i+1).toString());
                 }
             }
-            if(zip)publish(plan,archive,"AI-Sync.zip","application/zip",n->status.show("ZIP",n,85+n*15/100));
+            if(zip){
+                publish(plan,archive,"AI-Sync.zip","application/zip",n->status.show("ZIP",n,85+n*15/100));
+                status.show("ZIP",100,100);
+            }
         }finally{SyncStore.delete(tmp);archive.delete();}
     }
 }

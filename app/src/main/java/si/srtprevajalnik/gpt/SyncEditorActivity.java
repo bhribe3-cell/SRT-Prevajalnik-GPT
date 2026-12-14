@@ -31,6 +31,7 @@ public final class SyncEditorActivity extends MediaScreen {
     private SeekBar opacity,outline,shadow,gap;
     private LinearLayout panel;
     private boolean ready;
+    private TextView metrics;
     private long length;
     private String family="";
     private Typeface face;
@@ -40,6 +41,7 @@ public final class SyncEditorActivity extends MediaScreen {
         super.onCreate(b);
         try{
             store=new SyncStore(this);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(dialog==null||apply(false))finish();});
             row=SyncStore.find(store.subs,getIntent().getStringExtra("id"));
             state=store.result(row);flags=SyncWork.flags(state);spans=state.optJSONArray("spans");
             original=CaptionText.cues(store.original(row));cues=CaptionText.cues(state.getString("srt"));
@@ -61,7 +63,7 @@ public final class SyncEditorActivity extends MediaScreen {
             clock=text(content,"",15,false);
             var movie=SyncStore.find(store.videos,row.optString("video"));
             if(movie!=null){
-                button(content,"Predvajaj / premor",()->{if(ready){if(video.isPlaying())video.pause();else video.start();}});
+                button(content,"Predvajaj / premor",()->{if(ready){if(video.isPlaying()){video.pause();jump(video.getCurrentPosition());}else if(apply(false))video.start();}});
                 video.setOnErrorListener((mp,w,e)->{ready=false;error(new IOException("Predvajalnik ne more odpreti te sledi. Poskusi predogled prenesene datoteke."));return true;});
                 video.setOnPreparedListener(mp->{ready=true;seek.setMax(Math.max(1,video.getDuration()));video.seekTo(seek.getProgress());});
                 video.setVideoURI(Uri.parse(movie.getString("uri")));
@@ -69,7 +71,7 @@ public final class SyncEditorActivity extends MediaScreen {
             compare=option(content,"Prikaži izvirnik",false);
             text(content,Ui.t(state.optBoolean("reference")?"Referenca":"Govor")+"  /  "+Ui.t("Podnapisi")+"  /  ⚠ "+Ui.t("Preveri"),15,true);
             content.addView(new Timeline(),-1,dp(62));
-            if(state.has("scale"))text(content,String.format(Locale.ROOT,"%+d ms  ·  × %.6f  ·  ⚠ %d",state.getLong("shift"),state.getDouble("scale"),flags.cardinality()),16,false);
+            metrics=text(content,"",16,false);
             heading=text(content,"",20,true);
             button(content,"‹ Prejšnji",()->change(Math.max(0,index-1)));
             button(content,"Naslednji ›",()->change(Math.min(cues.size()-1,index+1)));
@@ -113,6 +115,7 @@ public final class SyncEditorActivity extends MediaScreen {
     }
     private void display(int n){
         index=n;
+        if(state.has("scale"))metrics.setText(String.format(Locale.ROOT,"%+d ms  ·  × %.6f  ·  ⚠ %d",state.optLong("shift"),state.optDouble("scale"),flags.cardinality()));
         heading.setText((n+1)+" / "+cues.size()+(flags.get(n)?"   ⚠ "+Ui.t("Preveri"):""));
         Cue old=original.get(n);
         source.setText(VideoTimeline.timestamp(old.start())+" → "+VideoTimeline.timestamp(old.end())+"\n"+old.text());
@@ -125,7 +128,8 @@ public final class SyncEditorActivity extends MediaScreen {
         try{
             long a=Long.parseLong(value(start)),b=Long.parseLong(value(end));
             if(b<=a||a<0||b>Integer.MAX_VALUE||dialog.getText().toString().isBlank())throw new IOException("Neveljavna časovna oznaka.");
-            var changed=new Cue(a,b,VideoTimeline.normalizeText(dialog.getText().toString()));
+            String raw=dialog.getText().toString();
+            var changed=new Cue(a,b,raw.equals(cues.get(index).text())?raw:VideoTimeline.normalizeText(raw));
             if(!approve&&changed.equals(cues.get(index)))return true;
             var copy=new ArrayList<>(cues);copy.set(index,changed);
             var next=(BitSet)flags.clone();if(approve)next.clear(index);
