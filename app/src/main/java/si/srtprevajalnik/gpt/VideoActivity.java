@@ -32,7 +32,7 @@ public final class VideoActivity extends Activity {
     private LanguageFields languages;
     private String draftLink = "";
     private Button choose, start, stop, save;
-    private TextView status, notice, detail;
+    private TextView status, notice, detail, price;
     private ProgressBar progress;
     private final Runnable poll = new Runnable() { public void run() { refresh(); handler.postDelayed(this, 700); } };
     @Override public void onCreate(Bundle state) {
@@ -74,6 +74,7 @@ public final class VideoActivity extends Activity {
             link.setText(draftLink); root.addView(link);
             choose = button(root, Ui.t("Prenesi in prevedi"), v -> chooseYoutube());
         } else choose = button(root, Ui.t("Izberi film (do 25 GB)"), v -> chooseMovie());
+        price = text(root,"",15,false);
         start = button(root, Ui.t("Začni / nadaljuj"), v -> begin());
         stop = button(root, Ui.t("Ustavi"), v -> {
             startService(new Intent(this, VideoProcessingService.class).setAction("cancel")); notice.setText(Ui.t("Ustavljam obdelavo …"));
@@ -285,6 +286,9 @@ public final class VideoActivity extends Activity {
         try {
             VideoJobStore store = new VideoJobStore(this, mode);
             VideoJobStore.Job job = store.load();
+            long lines=job==null ? -1 : ApiUsage.linesFromDuration(job.durationMs);
+            if (job!=null && job.source.equals(job.target)) lines=0;
+            ApiUsage.show(price,mode.directory,lines,1);
             boolean running = VideoProcessingService.RUNNING.get(), activeHere = running && mode == VideoProcessingService.activeMode;
             boolean busy = running || TranslationService.RUNNING.get() || FILE_IO.get();
             choose.setEnabled(!busy); start.setEnabled(!busy && job != null && !"Končano".equals(job.status));

@@ -8,7 +8,7 @@ public class SpeechSubtitleProcessorTest {
     @Test public void producesSlovenianSrtWithOriginalWindowOffsets() throws Exception {
         List<SpeechTimeline.Window> speech = new ArrayList<>(); Map<String, String> translations = new LinkedHashMap<>();
         OpenAiTranslator translator = new OpenAiTranslator("fake", "gpt-4.1-mini", body -> {
-            assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("Slovenian"));
+            assertTrue(body.getString("instructions").contains("Slovenian"));
             return "{\"translations\":{\"c0_l0\":\"Živjo!\",\"c1_l0\":\"Dobro jutro.\"}}";
         });
         String output = SpeechSubtitleProcessor.run(10_000, speech, (start, end) -> new SpeechTranscriptionEngine.Audio(start, end, new byte[48]),

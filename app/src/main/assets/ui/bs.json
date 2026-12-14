@@ -720,5 +720,19 @@
   "Število že shranjenih datotek:": "Broj već sačuvanih datoteka:",
   "Ženski glas": "Ženski glas",
   "‹ Domov": "‹ Početna",
-  "‹ Video in zvok": "‹ Video i zvuk"
+  "‹ Video in zvok": "‹ Video i zvuk",
+  "Cena ni na voljo": "Cijena nije dostupna",
+  "Zadnji zagon": "Posljednja obrada",
+  "Nepopolni podatki o porabi": "Nepotpuni podaci o potrošnji",
+  "Ocena prevoda": "Procijenjena cijena prijevoda",
+  "Za 1.000 vrstic": "Za 1.000 redova",
+  "Zadnja ocena iz besedila": "Posljednja procjena na osnovu teksta",
+  "Ni na seznamu računa": "Nije na listi za ovaj račun",
+  "Preizkus modela": "Test modela",
+  "Preizkusi prevod z izbranim modelom": "Testiraj prijevod odabranim modelom",
+  "Preizkusi dostopne modele GPT-6": "Testiraj dostupne modele GPT-6",
+  "Preizkus pošlje vsakemu izbranemu modelu en kratek primer. OpenAI ga obračuna po ceniku modela.": "Test šalje po jedan kratak primjer svakom odabranom modelu. OpenAI ga naplaćuje po cjenovniku modela.",
+  "Poraba vključuje besedilne prevode in preizkuse modela. Prepis in sinteza govora se obračunata posebej.": "Potrošnja uključuje prijevode teksta i testove modela. Transkripcija i sinteza govora naplaćuju se zasebno.",
+  "Preizkus prevoda je uspel.": "Test prijevoda je uspio.",
+  "Preizkus prevoda ni uspel. Preveri povezavo in podporo za strukturirane odgovore.": "Test prijevoda nije uspio. Provjeri vezu i podršku za strukturirane odgovore."
 }

@@ -32,7 +32,7 @@ public final class UrlVideoActivity extends MediaScreen {
     private CheckBox translate,video,original,sidecar,soft,burn,zip,saveLocal,saveCloud;
     private LanguageFields languages;private UrlStyleControls styles;
     private LinearLayout form,importsView;
-    private TextView metadata,notice,status,destinations;
+    private TextView metadata,notice,status,destinations,price;
     private Button start,pause,stop,preview,styled;
     private ProgressBar bar;
     private Uri folder,cloud;
@@ -105,6 +105,7 @@ public final class UrlVideoActivity extends MediaScreen {
         saveCloud=option(form,"Shrani v oblak",draft.optBoolean("saveCloud"));
         button(form,"Izberi oblačno mapo",()->chooseCloudProvider("Shrani v oblak",p->{provider=p;destination(true);}));
         destinations=text(form,"",14,false);showDestinations();
+        price=text(root,"",15,false);
         start=button(root,"Začni prenos in pretvorbo",this::begin);
         pause=button(root,"Premor",()->action("pause-url"));stop=button(root,"Prekliči obdelavo",()->{if(inspecting)stopInspection();else action("cancel");});
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);root.addView(bar);
@@ -321,6 +322,15 @@ public final class UrlVideoActivity extends MediaScreen {
     }
     private void refresh(){
         if(status==null)return;
+        boolean pricing=translate.isChecked() && (soft.isChecked() || sidecar.isChecked() || burn.isChecked());
+        price.setVisibility(pricing ? View.VISIBLE : View.GONE);
+        if (pricing) {
+            long duration=matches() ? catalog.durationMs : 0;
+            if (matches() && local(chosen())) duration=prefs.getLong("duration",duration);
+            long count=mode.getSelectedItemPosition()==2 ? Math.max(1,imports.length()) : 1;
+            long rows=ApiUsage.linesFromDuration(duration);
+            ApiUsage.show(price,MovieMode.URL.directory,languages.source().equals(languages.target()) ? 0 : rows*count,count);
+        }
         boolean busy=busy(),running=active();
         if(busy!=locked){enable(form,!busy);locked=busy;if(!busy){languages.target.setEnabled(translate.isChecked());styles.sync();describe();}}
         start.setEnabled(!busy&&matches()&&chosen()!=null);preview.setEnabled(!busy&&matches());styled.setEnabled(preview.isEnabled());

@@ -2,12 +2,12 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.12.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.12.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.12.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.13.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.13.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.13.0-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
 - **Prevajanje in pretvorba podnapisov** ima dve čakalni vrsti. **Prevod podnapisov** shrani izvorni in ciljni jezik ob dodajanju vsake datoteke. **Pretvorba podnapisov** dela na telefonu brez ključa API. Izberi obliko vsake datoteke posebej ali uporabi isto obliko in velikost za celotno vrsto. Vsaka vrsta sprejme do 30 datotek, par IDX in SUB šteje kot ena. Rezultate lahko shraniš posamično, v mapo ali v skupni ZIP.
-- **AI API ključ (AI API Key)** odpre obstoječi varni pomnilnik Android Keystore. Tu lahko zamenjaš, prikažeš ali izbrišeš ključ. **Preveri ključ in povezavo** pridobi seznam modelov iz tvojega računa OpenAI in prikaže modele družin GPT-4.1 in GPT-4o, združljive s strukturiranim prevodom. Prikazan je tudi seštevek žetonov, ki ga je od te različice sporočil API za prevode v prvem modulu, z oceno v USD.
+- **AI API ključ (AI API Key)** odpre nastavitve za ključ in model. Po shranjevanju ključa in ob ponovnem odprtju nastavitev aplikacija osveži seznam modelov za račun. **Preveri ključ in povezavo** to naredi ročno. **Preizkusi prevod z izbranim modelom** pošlje en kratek plačljiv primer v Responses API. Preveri tudi, ali model vrne veljaven strukturiran prevod. Če račun prikazuje več navedenih modelov GPT-6, lahko z gumbom **Preizkusi dostopne modele GPT-6** pošlješ en plačljiv primer vsakemu od njih in pregledaš rezultate.
 - Modri gumb **Pretvorba videa v zvok ter zvoka v datoteko s podnapisi** odpre **Video v zvok** in **Zvok v podnapise**. Prvi sklop pretvori prvo zvočno sled videa do 25 GB v MP3, M4A, zvočni MP4, AAC, WAV, FLAC, OGG Vorbis, WMA, Opus ali AC3. Izločanje govora uporabi nevronsko zmanjšanje šuma in filter ponavljajoče se glasbene spremljave. Drugi sklop sprejme do 30 zvočnih datotek, po odsekih prepozna govor in uporabi izbrana jezika. Rezultate lahko urediš ter večkrat izvoziš posamično, v mapo ali ZIP. Za slikovni SUP in DVD SUB/IDX izberi tudi velikost pisave.
 - **Pretvorba videa iz URL-povezave** odpre prenos in pretvorbo javno dostopnega videa. Gumb **Filmi iz naprave in oblaka** sprejme do 30 filmov iz naprave ali oblaka, vsak do 25 GB. Pred dodajanjem nastavi izvorni jezik ali samodejno zaznavo, nato ciljni jezik ali **Izvirni govor brez prevoda**. Z možnostjo **Jezik in oblika** spremeni cilj ali obliko posameznega filma. Shraniš lahko datoteko, mapo ali ZIP. Če si pred posodobitvijo že začel prevod, ga najdeš pod **Odpri prejšnje opravilo**.
 - **YouTube Convert** za dovoljeni video najprej poišče ustrezno objavljeno podnapisno sled. Kadar je ne najde, poskusi prepisati dostopen zvok. Izvoziš lahko SRT, zvok M4A ali dostopen film MP4. Dostop omejuje YouTube.
@@ -72,6 +72,14 @@ Aplikacija dobi Androidovo dovoljenje za izbrane dokumente. Prijavo in osveževa
 - Neveljavna izvorna datoteka se zavrne z opisom napake. Aplikacija ne izvozi delno prevedenega SRT. To preverjanje zagotavlja strukturo; pomensko zvestobo strojnega prevoda je treba pregledati.
 - Vhod podpira UTF-8 z BOM ali brez, UTF-16 z BOM in starejše angleške datoteke Windows-1252. Izhod je UTF-8, z ohranjenim tipom prelomov LF oziroma CRLF. Največja velikost posameznega SRT je 8 MB.
 - Enaka izhodna imena v ZIP-u oziroma enem izvozu dobijo zaporedno pripono. Androidov ponudnik dokumentov pri shranjevanju v mapo ureja trke z že obstoječimi imeni.
+
+## Model in cena prevoda
+
+Izbrani model velja za besedilno prevajanje v vseh modulih. Na voljo so GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna in modeli iz seznama računa. Pri menjavi računa preveri oznako **Ni na seznamu računa**. Dostop do seznama modelov in dovoljenje za pošiljanje prevodov sta ločeni pravici. Za prepis zvoka in sintezo govora aplikacija uporablja namenska zvočna modela.
+
+Ocena pred začetkom temelji na preostalih vrsticah. Pri videu ali zvoku uporabi povprečno eno vrstico na štiri sekunde, kadar pozna trajanje. Pri neznanem obsegu pokaže primer za 1.000 vrstic. Ko dobi besedilo, izračuna tudi oceno za zadnji dokument oziroma skupino vrstic iz prepisa. Na znesek vplivajo dolžina vrstic, dodatne zahteve in sklepanje modela.
+
+**Zadnji zagon** prikazuje žetone, ki jih je za ta zagon sporočil Responses API, tudi pri ponovitvah. Nastavitve prikažejo skupno porabo na tej napravi. Informativni znesek v USD uporablja standardne cene kratkega konteksta in upošteva prijavljene zadetke ter zapise v predpomnilnik. Pri neznanem ceniku aplikacija prikaže žetone brez izračuna cene. Ob prekinitvi povezave pred prejemom odgovora lahko na napravi manjka podatek o porabi. Prepis in sinteza govora se obračunata posebej. Končni znesek je na računu OpenAI. [Cenik OpenAI](https://developers.openai.com/api/docs/pricing/)
 
 ## Ključ in podatki
 

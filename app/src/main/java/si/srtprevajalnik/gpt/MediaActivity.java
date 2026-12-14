@@ -34,6 +34,7 @@ public final class MediaActivity extends MediaScreen {
     private TextView notice, summary;
     private Button select, start, stop, folder, export, cloud, zip, cloudInput;
     private LinearLayout items;
+    private MediaEstimate estimate;
     private ProgressBar progress;
     private String previous = "";
     private final Runnable tick = new Runnable() {
@@ -87,6 +88,7 @@ public final class MediaActivity extends MediaScreen {
         select = button(root,studio?"Dodaj videoposnetke (do 25 GB)":extract?"Izberi videoposnetek (do 25 GB)":"Izberi zvok ali zvočni posnetek",()->choose(false));
         text(root,Ui.t("Izbereš lahko do 30 datotek hkrati."),14,false);
         cloudInput=button(root,cloudOpen(),()->choose(true));
+        estimate=extract ? null : new MediaEstimate(text(root,"",15,false),mode());
         start=button(root,extract?"Pretvori v zvok":"Ustvari podnapise / nadaljuj",()->begin(null));
         start.setCompoundDrawablesWithIntrinsicBounds(extract?android.R.drawable.ic_media_play:R.drawable.ic_srt,0,0,0);
         stop = button(root,Ui.t("Prekliči obdelavo"),() -> startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
@@ -338,6 +340,9 @@ public final class MediaActivity extends MediaScreen {
         if (notice == null) return;
         try {
             var q = queue();
+            if (estimate!=null) estimate.show(q.items.stream()
+                .filter(i->!i.complete() && !i.original && !i.target.equals(i.source))
+                .map(i->i.uri).collect(java.util.stream.Collectors.toList()));
             boolean busy = busy();
             boolean active = VideoProcessingService.RUNNING.get() && VideoProcessingService.activeMode == mode() && VideoProcessingService.extracting == extract;
             var live = active ? VideoProcessingService.mediaProgress : null;

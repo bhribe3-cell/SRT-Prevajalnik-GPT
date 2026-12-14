@@ -10,7 +10,7 @@ public class VideoOcrProcessorTest {
     @Test public void scansFramesTranslatesAndProducesTimedSrt() throws Exception {
         List<VideoTimeline.Sample> frames = new ArrayList<>(); Map<String, String> translations = new LinkedHashMap<>();
         OpenAiTranslator translator = new OpenAiTranslator("fake", "gpt-4.1-mini", TargetLanguage.CROATIAN, body -> {
-            assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("Croatian"));
+            assertTrue(body.getString("instructions").contains("Croatian"));
             return "{\"translations\":{\"c0_l0\":\"Bok!\",\"c1_l0\":\"Dobro jutro.\"}}";
         });
         String result = VideoOcrProcessor.run(2250, frames, t -> new VideoFrameRecognizer.Frame(t, "YWJj"), batch -> {

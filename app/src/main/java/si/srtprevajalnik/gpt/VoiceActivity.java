@@ -22,6 +22,7 @@ public final class VoiceActivity extends MediaScreen {
     private Spinner output, format, voice, speed;
     private Button pick,start,stop,preview,save,saveAss,burn;
     private TextView file,status;
+    private MediaEstimate estimate;
     private ProgressBar bar;
     private MediaPlayer player;
     private boolean starting;
@@ -40,6 +41,7 @@ public final class VoiceActivity extends MediaScreen {
         format=spinner(root,FORMATS,prefs.getInt("format",0),"Oblika zvoka");
         voice=spinner(root,List.of(Ui.t("Moški glas"),Ui.t("Ženski glas")),prefs.getInt("voice",0),"Umetni glas");
         speed=spinner(root,List.of("0.75×","1×","1.25×","1.5×"),prefs.getInt("speed",1),"Hitrost govora");
+        estimate=new MediaEstimate(text(root,"",15,false),MovieMode.VOICE);
         start=button(root,"Začni / nadaljuj",this::begin);
         stop=button(root,"Prekliči obdelavo",()->startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
         status=text(root,"",16,true); status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -134,6 +136,7 @@ public final class VoiceActivity extends MediaScreen {
         if(bar==null)return;
         boolean busy=busy(), active=VideoProcessingService.RUNNING.get() && VideoProcessingService.activeMode==MovieMode.VOICE;
         var mode=VoiceWork.Output.values()[output.getSelectedItemPosition()];
+        estimate.single(prefs.getString("uri",""),mode!=VoiceWork.Output.ORIGINAL && !languages.source().equals(languages.target()));
         boolean tts=mode!=VoiceWork.Output.ORIGINAL && mode!=VoiceWork.Output.SUBTITLES;
         file.setText(prefs.getString("name","")); pick.setEnabled(!busy); start.setEnabled(!busy && prefs.contains("id"));
         for(var field:List.of(languages.source,languages.target))field.setEnabled(!busy && mode!=VoiceWork.Output.ORIGINAL);

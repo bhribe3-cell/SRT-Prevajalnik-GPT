@@ -260,13 +260,14 @@ public class MediaConversionDeviceTest {
                 new VideoTimeline.Interval(100,300,"One"), new VideoTimeline.Interval(400,700,"Two")))));
             var calls = new AtomicInteger();
             var api = new OpenAiTranslator("test","test",body -> {
-                var entries = new org.json.JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+                var entries = new org.json.JSONArray(body.getString("input"));
                 if (calls.incrementAndGet() == 1) {
                     assertEquals(2,entries.length());
                     String prefix = "{\"translations\":{\"c0_l0\":\"Že shranjeno\",\"c1_l0\":\"nedok";
-                    return OpenAiTranslator.completionText(new org.json.JSONObject().put("choices",new org.json.JSONArray()
-                        .put(new org.json.JSONObject().put("finish_reason","length")
-                            .put("message",new org.json.JSONObject().put("content",prefix)))));
+                    return OpenAiTranslator.completionText(new org.json.JSONObject().put("status","incomplete")
+                .put("incomplete_details",new org.json.JSONObject().put("reason","max_output_tokens"))
+                .put("output",new org.json.JSONArray().put(new org.json.JSONObject().put("type","message")
+                    .put("content",new org.json.JSONArray().put(new org.json.JSONObject().put("type","output_text").put("text",prefix))))));
                 }
                 assertEquals(1,entries.length());
                 assertEquals("c1_l0",entries.getJSONObject(0).getString("id"));
@@ -309,7 +310,7 @@ public class MediaConversionDeviceTest {
             var translated = new AtomicInteger();
             var translator = new OpenAiTranslator("test", "test", body -> {
                 if (translated.incrementAndGet() <= 3) return OpenAiTranslator.completionText(
-                    new org.json.JSONObject("{\"choices\":[{\"finish_reason\":\"length\"}]}"));
+                    new org.json.JSONObject("{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}"));
                 return "{\"translations\":{\"c0_l0\":\"Živjo\"}}";
             });
             new MovieSpeechWork(store, store.load(), translator, () -> {}, ignored -> {})

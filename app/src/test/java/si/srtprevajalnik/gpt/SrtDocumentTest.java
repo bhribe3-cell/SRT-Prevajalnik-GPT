@@ -12,8 +12,8 @@ public class SrtDocumentTest {
     static OpenAiTranslator fake(AtomicInteger calls) {
         return new OpenAiTranslator("fake-key", "gpt-4.1-mini", body -> {
             calls.incrementAndGet();
-            assertEquals("json_schema", body.getJSONObject("response_format").getString("type"));
-            JSONArray input = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+            assertEquals("json_schema", body.getJSONObject("text").getJSONObject("format").getString("type"));
+            JSONArray input = new JSONArray(body.getString("input"));
             JSONArray output = new JSONArray();
             for (int i = 0; i < input.length(); i++) {
                 JSONObject item = input.getJSONObject(i); String source = item.getString("text");

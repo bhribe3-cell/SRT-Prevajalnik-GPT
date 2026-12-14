@@ -140,6 +140,7 @@ final class MovieSpeechWork {
         }
         if (pending.isEmpty()) return cached.size() == document.lines.size();
         status("Prevajam");
+        translator.estimate(pending);
         for (var batch : SrtDocument.batches(pending)) {
             cancel.check();
             var missing = translator.translateMovieBatch(batch, document.lines, cancel, confirmed -> {

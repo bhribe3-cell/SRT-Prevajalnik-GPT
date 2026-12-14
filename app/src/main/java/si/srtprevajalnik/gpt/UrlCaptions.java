@@ -89,10 +89,11 @@ final class UrlCaptions {
     }
     private String translate(String srt,String lang,Progress progress)throws Exception{
         if(!plan.translate || plan.target.equals(lang))return srt;
-        String model=c.getSharedPreferences("settings",0).getString("model","gpt-4.1-mini");
+        String model=ApiUsage.selected(c);
         var store=new VideoJobStore(new File(cache,"translation-"+UrlCatalog.digest(srt+"\n"+lang+"\n"+plan.target+"\n"+model)));
         if(store.outputFile().isFile())return read(store.outputFile());
-        translator=new OpenAiTranslator(key(),model,lang,TargetLanguage.fromCode(plan.target),null);
+        translator=new OpenAiTranslator(key(),model,lang,TargetLanguage.fromCode(plan.target),null)
+            .track(c, MovieMode.URL.directory);
         var document=SrtDocument.parse(srt);
         String result=TranslationEngine.translate(document,store.loadTranslations(document),translator,check,lines->{
             store.saveTranslations(lines);progress.update("Prevajam",Math.min(99,100*lines.size()/document.lines.size()));

@@ -27,7 +27,7 @@ public class TargetLanguageTest {
             JobStore.Job loaded = store.load().get(0);
             assertEquals("film." + lang.code + ".srt", loaded.outputName());
             OpenAiTranslator translator = new OpenAiTranslator("fake", "gpt-4.1-mini", TargetLanguage.fromCode(loaded.targetLanguage), request -> {
-                String instruction = request.getJSONArray("messages").getJSONObject(0).getString("content");
+                String instruction = request.getString("instructions");
                 assertTrue(instruction.contains("into natural " + lang.prompt));
                 return "{\"translations\":{\"c0_l0\":\"Dober dan\"}}";
             });

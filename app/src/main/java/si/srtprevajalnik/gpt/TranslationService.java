@@ -26,6 +26,7 @@ public final class TranslationService extends Service {
         startForeground(1, notification(conversion?"Pretvarjam podnapise":"Pripravljam prevod …"));
         if (VideoProcessingService.RUNNING.get()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY; }
         if (!RUNNING.compareAndSet(false, true)) return START_NOT_STICKY;
+        if (!conversion) ApiUsage.begin(this, ApiUsage.SRT, ApiUsage.selected(this));
         String only=intent==null?null:intent.getStringExtra("job");
         cancelled = false; worker = new Thread(()->runTranslation(only), "srt-translation"); worker.start();
         return START_NOT_STICKY;
@@ -50,7 +51,7 @@ public final class TranslationService extends Service {
             wakeLock.acquire(6 * 60 * 60 * 1000L);
             jobs = store.load(); String key = conversion?"":KeyVault.load(this);
 
-            String model = getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
+            String model = ApiUsage.selected(this);
             for (JobStore.Job job : jobs) {
                 checkCancel();
                 if(only!=null&&!only.equals(job.id))continue;
@@ -85,8 +86,8 @@ public final class TranslationService extends Service {
                     }
                     if (key.isEmpty() && !job.sourceLanguage.equals(job.targetLanguage))
                         throw new OpenAiTranslator.FatalException("Najprej vnesi in shrani OpenAI API-ključ.");
-                    translator = new OpenAiTranslator(key, model, job.sourceLanguage, TargetLanguage.fromCode(job.targetLanguage), null);
-                    translator.usage=(input,cached,output)->ApiUsage.record(this,model,input,cached,output);
+                    translator = new OpenAiTranslator(key, model, job.sourceLanguage, TargetLanguage.fromCode(job.targetLanguage), null)
+                        .track(this, ApiUsage.SRT);
                     job.status = "Prevajam"; job.error = ""; store.save(jobs);
                     SrtDocument document = SrtDocument.parse(JobStore.read(new FileInputStream(store.source(job))));
                     Map<String, String> translations = new LinkedHashMap<>();

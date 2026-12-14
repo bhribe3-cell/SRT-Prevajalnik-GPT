@@ -12,11 +12,11 @@ public class KeyedTranslationTest {
         while (names.hasNext()) keys.add(names.next()); return keys;
     }
     private static JSONObject translationSchema(JSONObject request) throws JSONException {
-        return request.getJSONObject("response_format").getJSONObject("json_schema").getJSONObject("schema")
+        return request.getJSONObject("text").getJSONObject("format").getJSONObject("schema")
             .getJSONObject("properties").getJSONObject("translations");
     }
     private static String keyedReply(JSONObject request) throws JSONException {
-        JSONArray input = new JSONArray(request.getJSONArray("messages").getJSONObject(1).getString("content"));
+        JSONArray input = new JSONArray(request.getString("input"));
         JSONObject output = new JSONObject();
         for (int i = 0; i < input.length(); i++) {
             JSONObject line = input.getJSONObject(i);
@@ -30,7 +30,7 @@ public class KeyedTranslationTest {
             new SrtDocument.Line("c270_l0", "Hello!", "Hello!", "", List.of()),
             new SrtDocument.Line("c270_l1", "How are you?", "How are you?", "", List.of()));
         OpenAiTranslator translator = new OpenAiTranslator("fake", "gpt-4.1-mini", request -> {
-            JSONObject schema = request.getJSONObject("response_format").getJSONObject("json_schema").getJSONObject("schema")
+            JSONObject schema = request.getJSONObject("text").getJSONObject("format").getJSONObject("schema")
                 .getJSONObject("properties").getJSONObject("translations");
             assertEquals("object", schema.getString("type"));
             assertFalse(schema.getBoolean("additionalProperties"));

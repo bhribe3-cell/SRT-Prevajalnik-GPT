@@ -123,8 +123,9 @@ final class MediaBatch {
             }
             SrtDocument doc = SrtDocument.parse(raw);
             var store = new VideoJobStore(q.studio ? new File(q.dir(item),"translation-"+item.target) : work);
-            String model = context.getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
-            translator = new OpenAiTranslator(key, model, item.source, TargetLanguage.fromCode(item.target), null);
+            String model = ApiUsage.selected(context);
+            translator = new OpenAiTranslator(key, model, item.source, TargetLanguage.fromCode(item.target), null)
+                .track(context, (q.studio ? MovieMode.STUDIO : MovieMode.MEDIA).directory);
             update(item, "Pripravljam podnapise · " + TargetLanguage.fromCode(item.target).display, 80);
             String result = TranslationEngine.translate(doc, store.loadTranslations(doc), translator, check, lines -> {
                 store.saveTranslations(lines);
