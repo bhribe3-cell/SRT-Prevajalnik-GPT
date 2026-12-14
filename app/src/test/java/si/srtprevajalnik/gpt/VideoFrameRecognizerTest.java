@@ -10,10 +10,10 @@ public class VideoFrameRecognizerTest {
     private final List<VideoFrameRecognizer.Frame> frames = List.of(new VideoFrameRecognizer.Frame(0, "YWJj"), new VideoFrameRecognizer.Frame(500, "ZGVm"));
     @Test public void requiresEveryFrameAndPreservesTimestampWhenRepliesAreReordered() throws Exception {
         VideoFrameRecognizer recognizer = new VideoFrameRecognizer("fake", "gpt-4.1-mini", request -> {
-            JSONObject schema = request.getJSONObject("response_format").getJSONObject("json_schema").getJSONObject("schema")
+            JSONObject schema = request.getJSONObject("text").getJSONObject("format").getJSONObject("schema")
                 .getJSONObject("properties").getJSONObject("frames");
             assertFalse(schema.getBoolean("additionalProperties")); assertEquals(2, schema.getJSONArray("required").length());
-            assertEquals(4, request.getJSONArray("messages").getJSONObject(1).getJSONArray("content").length());
+            assertEquals(4, request.getJSONArray("input").getJSONObject(0).getJSONArray("content").length());
             return "{\"frames\":{\"f1\":\"Hello!\",\"f0\":\"\"}}";
         });
         assertEquals(List.of(new VideoTimeline.Sample(0, ""), new VideoTimeline.Sample(500, "Hello!")), recognizer.recognize(frames, () -> {}));

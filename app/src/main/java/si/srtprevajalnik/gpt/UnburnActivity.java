@@ -27,6 +27,7 @@ public final class UnburnActivity extends MediaScreen {
     private Spinner tracks,region,format;
     private CheckBox translate;
     private Button pick,start,cancel,preview,save,raw;
+    private MediaEstimate estimate;
     private ProgressBar bar;
     private final List<Integer> indices=new ArrayList<>();
     private String previousTracks;
@@ -63,6 +64,7 @@ public final class UnburnActivity extends MediaScreen {
         videoPreview=button(cleanup,"Predogled videoposnetka",()->startActivity(new Intent(this,CleanPreviewActivity.class)));
         language=new LanguageFields(root,"unburn");
         translate=new CheckBox(this);translate.setMinimumHeight(dp(52));translate.setText(Ui.t("Prevedi pridobljene podnapise"));translate.setChecked(prefs.getBoolean("translate",false));root.addView(translate);
+        estimate=new MediaEstimate(text(root,"",15,false),MovieMode.UNBURN);
         start=button(root,"Začni / nadaljuj",this::runSelection);
         cancel=button(root,"Prekliči obdelavo",()->startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
         status=text(root,"",16,true);bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);root.addView(bar);
@@ -167,6 +169,7 @@ public final class UnburnActivity extends MediaScreen {
         boolean clean=!mode.equals("scan"),captions=!mode.equals("remove");
         extraction.setVisibility(clean?View.GONE:View.VISIBLE);cleanup.setVisibility(clean?View.VISIBLE:View.GONE);
         subtitleControls.setVisibility(captions?View.VISIBLE:View.GONE);raw.setVisibility(clean?View.GONE:View.VISIBLE);
+        estimate.single(prefs.getString("uri",""),captions && translate.isChecked() && !language.source().equals(language.target()));
         translate.setVisibility(captions?View.VISIBLE:View.GONE);
         for(int i=0;i<modes.getChildCount();i++)modes.getChildAt(i).setEnabled(!busy);
         manual.setEnabled(!busy);maskButton.setEnabled(!busy && picked);folderButton.setEnabled(!busy);

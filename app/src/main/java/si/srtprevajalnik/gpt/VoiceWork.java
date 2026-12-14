@@ -143,8 +143,9 @@ final class VoiceWork {
             var intervals=MediaCaptions.scan(pcm,transcript,a->speech.transcribeMovie(a,check::check),check,
                 n->update("Prepisujem govor",20+n*35/100));
             File translation=new File(transcript,target.code); var store=new VideoJobStore(translation);
-            String model=context.getSharedPreferences("settings",0).getString("model","gpt-4.1-mini");
-            translator=new OpenAiTranslator(key,model,source,target,textExchange);
+            String model=ApiUsage.selected(context);
+            translator=new OpenAiTranslator(key,model,source,target,textExchange)
+                .track(context, MovieMode.VOICE.directory);
             SrtDocument doc=SrtDocument.parse(VideoTimeline.toSrt(intervals));
             update("Prevajam",55);
             String complete=TranslationEngine.translate(doc,store.loadTranslations(doc),translator,check,lines->{

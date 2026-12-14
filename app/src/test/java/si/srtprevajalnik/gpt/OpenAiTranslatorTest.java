@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 
 public class OpenAiTranslatorTest {
     private static JSONArray inputs(JSONObject request) throws JSONException {
-        return new JSONArray(request.getJSONArray("messages").getJSONObject(1).getString("content"));
+        return new JSONArray(request.getString("input"));
     }
     private static String reply(JSONArray input, String blank, String omitted) throws JSONException {
         JSONArray output = new JSONArray();

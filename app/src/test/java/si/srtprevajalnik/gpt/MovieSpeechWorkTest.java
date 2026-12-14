@@ -19,7 +19,7 @@ public class MovieSpeechWorkTest {
     private final List<Long> reads = new ArrayList<>();
     private final byte[] wave = new PcmWindow(0, 1000, 8000, 1).wav();
     private final OpenAiTranslator translator = new OpenAiTranslator("test", "test", body -> {
-        var entries = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+        var entries = new JSONArray(body.getString("input"));
         var result = new JSONObject();
         for (int i = 0; i < entries.length(); i++) {
             var entry = entries.getJSONObject(i);
@@ -194,7 +194,7 @@ public class MovieSpeechWorkTest {
         var attempts = new HashMap<String,Integer>();
         var accepted = new HashSet<String>();
         var translator = new OpenAiTranslator("test","test",body -> {
-            var entries = new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+            var entries = new JSONArray(body.getString("input"));
             var result = new JSONObject();
             boolean truncated = false;
             for (int i = 0; i < entries.length(); i++) {
@@ -213,7 +213,7 @@ public class MovieSpeechWorkTest {
                 result.put(entry.getString("id"),"Prevod " + words);
             }
             if (truncated) return OpenAiTranslator.completionText(
-                new JSONObject("{\"choices\":[{\"finish_reason\":\"length\"}]}"));
+                new JSONObject("{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}"));
             for (int i = 0; i < entries.length(); i++) accepted.add(entries.getJSONObject(i).getString("text"));
             return new JSONObject().put("translations",result).toString();
         });
@@ -255,7 +255,7 @@ public class MovieSpeechWorkTest {
         var refusals = new java.util.concurrent.atomic.AtomicInteger();
         var rejected = new OpenAiTranslator("test","test",body -> {
             refusals.incrementAndGet();
-            return OpenAiTranslator.completionText(new JSONObject("{\"choices\":[{\"finish_reason\":\"content_filter\"}]}"));
+            return OpenAiTranslator.completionText(new JSONObject("{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"content_filter\"}}"));
         });
         new MovieSpeechWork(store,store.load(),rejected,() -> {},ignored -> {}).run(this::read,
             audio -> List.of(new VideoTimeline.Interval(20,200,"First")));

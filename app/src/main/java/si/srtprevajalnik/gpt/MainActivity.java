@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private static final int SINGLE = 103, APPEND = 104, ASS = 105;
     private Button select, append, start, stop, export, zip;
     private LinearLayout fileList;
-    private TextView summary, notice;
+    private TextView summary, notice, price;
     static final java.util.concurrent.atomic.AtomicBoolean FILE_IO = new java.util.concurrent.atomic.AtomicBoolean(false);
     private String signature = "";
     private final Runnable poll = new Runnable() { public void run() { refresh(); handler.postDelayed(this, 700); } };
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
         text(work,Ui.t("Pri menjavi formata se lahko izgubijo slogi in položaji. TXT brez časov dobi tri sekunde na vrstico. Za slikovne podnapise izberi SUP ali obe datoteki IDX in SUB."),14,false);
         select=button(work,Ui.t("Izberi datoteke podnapisov (do 30)"),v->chooseFiles());
         append=button(work,Ui.t("Dodaj datoteke"),v->openPicker(APPEND));
+        if (!convert) price=text(work,"",15,false);
         start=button(work,Ui.t(convert?"Pretvori vse":"Prevedi vse"),v->beginTranslation(null));
         stop=button(work,Ui.t("Ustavi"),v->startService(new Intent(this,TranslationService.class).setAction("cancel")));
         summary = text(work, Ui.t("Izbranih ni še nobenih datotek."), 15, true);
@@ -261,6 +262,17 @@ public class MainActivity extends Activity {
             export.setEnabled(!busy&&complete>0);zip.setEnabled(!busy&&complete>0);
             if(apply!=null)apply.setEnabled(!busy&&!jobs.isEmpty());
             summary.setText(jobs.isEmpty()?Ui.t("Izbranih ni še nobenih datotek."):Ui.t("Datoteke: ")+jobs.size()+Ui.t("/30 · Dokončano: ")+complete+"/"+jobs.size()+" · "+(total==0?0:100*done/total)+" %");
+            if (!convert) {
+                long pending=0, files=0;
+                for (var job:jobs) {
+                    if (job.sourceLanguage.equals(job.targetLanguage) || "Končano".equals(job.status)) continue;
+                    files++;
+                    if (job.total<=0) {pending=-1;break;}
+                    pending+=Math.max(0,job.total-job.done);
+                }
+                ApiUsage.show(price,ApiUsage.SRT,pending,files);
+                sig.append(ApiUsage.selected(this));
+            }
             sig.append(busy);
             if(signature.contentEquals(sig))return;
             signature=sig.toString();fileList.removeAllViews();
@@ -273,6 +285,8 @@ public class MainActivity extends Activity {
                 progress.setMax(Math.max(1,j.total));progress.setProgress(j.done);fileList.addView(progress);
                 if(convert)button(fileList,Ui.t("Oblika izvoza")+" · "+j.format,v->
                     new AlertDialog.Builder(this).setTitle(Ui.t("Oblika izvoza")).setItems(CaptionText.FORMATS.toArray(new String[0]),(d,i)->setFormat(j.id,CaptionText.FORMATS.get(i))).show()).setEnabled(!busy);
+                if (!convert && !ready && jobs.size()>1 && !j.sourceLanguage.equals(j.targetLanguage))
+                    text(fileList, ApiUsage.forecast(ApiUsage.selected(this),j.total==0?-1:Math.max(0,j.total-j.done),1),14,false);
                 if(ready){
                     button(fileList,Ui.t("Shrani ")+StudioFiles.name(j,convert?j.format:format(),convert),v->chooseOutput(j)).setEnabled(!busy);
                     if(!convert)button(fileList,Ui.t("Zapeči podnapise v film"),v->startActivity(new Intent(this,MediaBurnActivity.class).putExtra("srtJob",j.id))).setEnabled(!busy);

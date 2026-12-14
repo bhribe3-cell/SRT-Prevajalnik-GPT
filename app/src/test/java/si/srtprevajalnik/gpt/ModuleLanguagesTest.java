@@ -14,7 +14,7 @@ public class ModuleLanguagesTest {
         for (var from : TargetLanguage.values()) for (var to : TargetLanguage.values()) {
             var translator = new OpenAiTranslator("test","test",from.code,to,body -> {
                 assertNotEquals(from,to);
-                String prompt=body.getJSONArray("messages").getJSONObject(0).getString("content");
+                String prompt=body.getString("instructions");
                 assertTrue(prompt.contains("source language is "+from.prompt+" and"));
                 assertTrue(prompt.contains("into natural "+to.prompt+"."));
                 return "{\"translations\":{\"c0_l0\":\"Prevod\"}}";

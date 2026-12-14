@@ -8,11 +8,13 @@ import static org.junit.Assert.*;
 
 public class LengthLimitTest {
     private static String limited(String content) throws Exception {
-        return OpenAiTranslator.completionText(new JSONObject().put("choices",new JSONArray().put(new JSONObject()
-            .put("finish_reason","length").put("message",new JSONObject().put("content",content)))));
+        return OpenAiTranslator.completionText(new JSONObject().put("status","incomplete")
+                .put("incomplete_details",new org.json.JSONObject().put("reason","max_output_tokens"))
+                .put("output",new org.json.JSONArray().put(new org.json.JSONObject().put("type","message")
+                    .put("content",new org.json.JSONArray().put(new org.json.JSONObject().put("type","output_text").put("text",content))))));
     }
     private static JSONArray input(JSONObject body) throws JSONException {
-        return new JSONArray(body.getJSONArray("messages").getJSONObject(1).getString("content"));
+        return new JSONArray(body.getString("input"));
     }
     private final SrtDocument doc = SrtDocument.parse("1\n00:00:00,120 --> 00:00:00,867\nFirst\nSecond\nThird\nFourth\n");
 
@@ -24,7 +26,7 @@ public class LengthLimitTest {
             if (sizes.size() == 1)
                 return limited("{\"translations\":{\"c0_l0\":\"Rekla je: \\\"Živjo!\\\"\" , \"c0_l1\":\"necela");
             assertEquals("Rekla je: \"Živjo!\"",disk.get("c0_l0"));
-            assertEquals(32768,body.getInt("max_completion_tokens"));
+            assertEquals(32768,body.getInt("max_output_tokens"));
             JSONObject out = new JSONObject();
             for (int i=0;i<entries.length();i++) {
                 String id = entries.getJSONObject(i).getString("id"); assertFalse(disk.containsKey(id));

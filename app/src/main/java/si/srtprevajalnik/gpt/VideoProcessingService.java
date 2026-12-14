@@ -50,6 +50,13 @@ public final class VideoProcessingService extends Service {
         if (TranslationService.RUNNING.get() || !RUNNING.compareAndSet(false, true)) {
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY;
         }
+        boolean exporting = intent != null && (intent.hasExtra("destination") || intent.hasExtra("mediaDestination"));
+        boolean translation = switch (mode) {
+            case MEDIA -> !extracting;
+            case SPEECH, YOUTUBE, STUDIO, URL, VOICE, UNBURN -> true;
+            default -> false;
+        };
+        if (translation && !exporting) ApiUsage.begin(this, mode.directory, ApiUsage.selected(this));
         downloadPercent = -1; urlPaused=false; activeMode = mode; cancelled = false; worker = new Thread(() -> process(mode,intent), "movie-subtitles"); worker.start();
         return START_NOT_STICKY;
     }
@@ -138,7 +145,7 @@ public final class VideoProcessingService extends Service {
             }
             job = store.load(); if (job == null) throw new IllegalArgumentException("Najprej izberi film.");
             String key = KeyVault.load(this);
-            String model = getSharedPreferences("settings", 0).getString("model", "gpt-4.1-mini");
+            String model = ApiUsage.selected(this);
             if (mode == MovieMode.YOUTUBE && job.fingerprint.isEmpty()) {
                 job.status = "Iščem objavljene podnapise"; job.error = ""; store.save(job);
                 var captions = store.captionsFile().isFile() ? YoutubeCaptions.Captions.load(store.captionsFile())
@@ -182,7 +189,8 @@ public final class VideoProcessingService extends Service {
                 VideoAudioReader audio = new VideoAudioReader(this, uri);
                 if (mode == MovieMode.SPEECH && job.speechVersion == 2) {
                     timedSpeechApi = new TimedSpeechTranscriber(key, job.source, null);
-                    translator = new OpenAiTranslator(key, model, job.source, TargetLanguage.fromCode(job.target), null);
+                    translator = new OpenAiTranslator(key, model, job.source, TargetLanguage.fromCode(job.target), null)
+                        .track(this, mode.directory);
                     MovieSpeechWork work = new MovieSpeechWork(store, job, translator, this::check,
                         message -> getSystemService(NotificationManager.class).notify(2, notification(message, mode)));
                     work.run(audio::readTimed, part -> timedSpeechApi.transcribeMovie(part, this::check));
@@ -239,7 +247,8 @@ public final class VideoProcessingService extends Service {
             String key,String model,String source,MovieMode mode) throws Exception {
         Map<String, String> checkpoint = store.loadTranslations(document);
         job.status = "Prevajam"; job.done = checkpoint.size(); job.total = document.lines.size(); store.save(job);
-        translator = new OpenAiTranslator(key, model, source, TargetLanguage.fromCode(job.target), null);
+        translator = new OpenAiTranslator(key, model, source, TargetLanguage.fromCode(job.target), null)
+            .track(this, mode.directory);
         String output = TranslationEngine.translate(document, checkpoint, translator, this::check, translated -> {
             store.saveTranslations(translated); job.done = translated.size(); store.save(job);
             getSystemService(NotificationManager.class).notify(2, notification("Prevajam · " + job.done + "/" + job.total, mode));

@@ -12,8 +12,14 @@ public final class OpenAiTranslator {
     public interface Progress { void confirmed(Map<String, String> translations) throws Exception; }
     interface Exchange { String complete(JSONObject request) throws Exception; }
     private static final int LENGTH_REPAIR = 3;
-    interface Usage { void record(long input,long cached,long output); }
-    Usage usage;
+    private ApiUsage usage;
+    OpenAiTranslator track(android.content.Context context, String module) {
+        usage = new ApiUsage(context, module, model);
+        return this;
+    }
+    void estimate(List<SrtDocument.Line> pending) {
+        if (usage != null && target != source && !pending.isEmpty()) usage.estimate(pending);
+    }
     private final String key, model;
     private final TargetLanguage target;
     private final TargetLanguage source;
@@ -256,13 +262,15 @@ public final class OpenAiTranslator {
             + "previous_line and next_line, when present, are CONTEXT ONLY. Translate only the text field for each requested id. "
             + "Preserve every ⟦Tn⟧ formatting placeholder exactly once in the original order, with translated words between the corresponding placeholders. "
             + "Do not add markup, explanations, markdown or quotes around translations. Translate for subtitles; adjacent entries provide context.";
-        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.2).put("max_completion_tokens", pass == LENGTH_REPAIR ? (model.startsWith("gpt-4o")?16384:32768) : 12000)
-            .put("messages", new JSONArray().put(new JSONObject().put("role", "system").put("content", instructions))
-                .put(new JSONObject().put("role", "user").put("content", entries.toString())))
-            .put("response_format", new JSONObject().put("type", "json_schema").put("json_schema", new JSONObject()
+        int limit = pass == LENGTH_REPAIR ? (model.startsWith("gpt-4o") ? 16384 : 32768) : 12000;
+        JSONObject body = new JSONObject().put("model", model).put("store", false).put("service_tier", "default")
+            .put("instructions", instructions).put("input", entries.toString()).put("max_output_tokens", limit)
+            .put("text", new JSONObject().put("format", new JSONObject().put("type", "json_schema")
                 .put("name", "subtitle_translations").put("strict", true).put("schema", schema)));
+        if (ApiUsage.GPT6.contains(model))
+            body.put("prompt_cache_options", new JSONObject().put("ttl","30m"));
         if (exchange != null) return exchange.complete(body);
-        HttpsURLConnection connection = (HttpsURLConnection)new URL("https://api.openai.com/v1/chat/completions").openConnection();
+        HttpsURLConnection connection = (HttpsURLConnection)new URL("https://api.openai.com/v1/responses").openConnection();
         activeConnection = connection;
         try {
             connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(120000);
@@ -280,34 +288,49 @@ public final class OpenAiTranslator {
             if (status >= 400 && status < 500) throw new FatalException("OpenAI je zavrnil zahtevo (HTTP " + status + "). Preveri dostop do izbranega modela.");
             if (status != 200) throw new IOException("Strežnik OpenAI ni dosegljiv (HTTP " + status + ").");
             JSONObject response=new JSONObject(read(connection.getInputStream()));
-            var tokens=response.optJSONObject("usage");
-            if(usage!=null && tokens!=null){
-                var details=tokens.optJSONObject("prompt_tokens_details");
-                usage.record(tokens.optLong("prompt_tokens"),details==null?0:details.optLong("cached_tokens"),tokens.optLong("completion_tokens"));
-            }
-            return completionText(response);
+            return decode(response);
         } finally { activeConnection = null; connection.disconnect(); }
     }
+
+    String decode(JSONObject response) throws JSONException, IOException {
+        // Even incomplete or refused requests can have billable usage.
+        if (usage != null) usage.record(response);
+        return completionText(response);
+    }
+
     static String completionText(JSONObject response) throws JSONException, IOException {
-        JSONObject choice = response.getJSONArray("choices").getJSONObject(0);
-        String reason = choice.optString("finish_reason");
-        if ("length".equals(reason)) {
-            JSONObject message = choice.optJSONObject("message");
-            if (message != null && !message.isNull("refusal") && !message.optString("refusal").isEmpty())
-                throw new InvalidReplyException("OpenAI je zavrnil prevod.", "OpenAI je zavrnil prevod.", true);
-            throw new LengthLimit(message == null ? "" : message.optString("content",""));
+        StringBuilder text = new StringBuilder();
+        JSONArray output = response.optJSONArray("output");
+        for (int i = 0; output != null && i < output.length(); i++) {
+            JSONObject item = output.getJSONObject(i);
+            if (!"message".equals(item.optString("type")) || !"assistant".equals(item.optString("role", "assistant"))) continue;
+            JSONArray content = item.getJSONArray("content");
+            for (int j = 0; j < content.length(); j++) {
+                JSONObject part = content.getJSONObject(j);
+                if ("refusal".equals(part.optString("type")))
+                    throw new InvalidReplyException("OpenAI je zavrnil prevod.", "OpenAI je zavrnil prevod.", true);
+                if ("output_text".equals(part.optString("type"))) text.append(part.getString("text"));
+            }
         }
-        if (!"stop".equals(reason)) {
-            String detail = switch (reason) {
-                case "content_filter" -> "OpenAI je odgovor ustavil zaradi filtra vsebine.";
-                default -> "OpenAI je končal odgovor brez celotnega prevoda.";
-            };
-            throw new InvalidReplyException("Odgovor je bil prekinjen; zahtevane vrstice se bodo ponovile.", detail, "content_filter".equals(reason));
-        }
-        JSONObject message = choice.getJSONObject("message");
-        if (!message.isNull("refusal") && !message.optString("refusal").isEmpty())
-            throw new InvalidReplyException("Model ni vrnil prevoda za vse dialoge.", "OpenAI je zavrnil prevod.", true);
-        return message.getString("content");
+        String status = response.optString("status");
+        if ("completed".equals(status) && text.length() > 0) return text.toString();
+        JSONObject details = response.optJSONObject("incomplete_details");
+        String reason = details == null ? "" : details.optString("reason");
+        if ("incomplete".equals(status) && "max_output_tokens".equals(reason))
+            throw new LengthLimit(text.toString());
+        if ("content_filter".equals(reason))
+            throw new InvalidReplyException("Odgovor je bil prekinjen; zahtevane vrstice se bodo ponovile.",
+                "OpenAI je odgovor ustavil zaradi filtra vsebine.", true);
+        if ("failed".equals(status)) throw new FatalException("OpenAI je končal odgovor brez celotnega prevoda.");
+        throw new InvalidReplyException("Odgovor je bil prekinjen; zahtevane vrstice se bodo ponovile.",
+            "OpenAI je končal odgovor brez celotnega prevoda.", false);
+    }
+
+    // One small real Responses request with the same strict schema as a full translation.
+    String probe() throws Exception {
+        var lines = SrtDocument.parse("1\n00:00:00,000 --> 00:00:01,000\nGood morning!\n").lines;
+        String reply = request(lines, List.of(), 0);
+        return parseResponse(reply, lines).get(lines.get(0).id());
     }
 
     private static String replyProblem(Exception failure, boolean movie) {

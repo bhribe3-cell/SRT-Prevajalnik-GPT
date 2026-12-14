@@ -16,7 +16,8 @@ final class TranslationEngine {
         }
         List<SrtDocument.Line> pending = new ArrayList<>();
         for (SrtDocument.Line line : document.lines) if (!translated.containsKey(line.id())) pending.add(line);
-        for (List<SrtDocument.Line> batch : SrtDocument.batches(pending)) {
+        translator.estimate(pending);
+        for (var batch : SrtDocument.batches(pending)) {
             cancel.check();
             translated.putAll(translator.translate(batch, document.lines, cancel, confirmed -> {
                 translated.putAll(confirmed);
