@@ -124,4 +124,18 @@ public class TimedSpeechTranscriberTest {
         assertThrows(IOException.class, () -> new TimedSpeechTranscriber("fake", body -> "{\"text\":\"hello\",\"segments\":[{\"start\":0.1,\"end\":2,\"text\":\"hello\"}]}").transcribe(audio, () -> {}));
         assertEquals(List.of(), new TimedSpeechTranscriber("fake", body -> "{\"text\":\"\",\"segments\":[]}").transcribe(audio, () -> {}));
     }
+
+    @Test public void whisperRoundingCannotHideOutsideNonfinalOrIncompleteSegments(){
+        var audio=new SpeechTranscriptionEngine.Audio(0,118_420,new PcmWindow(0,1000,8000,1).wav());
+        for(String invalid:List.of(
+                "{\"text\":\"A\",\"segments\":[{\"start\":118.42,\"end\":119,\"text\":\"A\"}]}",
+                "{\"text\":\"A\",\"segments\":[{\"start\":118,\"end\":119.01,\"text\":\"A\"}]}",
+                "{\"text\":\"AB\",\"segments\":[{\"start\":118,\"end\":119,\"text\":\"A\"},{\"start\":118.1,\"end\":118.4,\"text\":\"B\"}]}",
+                "{\"text\":\"AB\",\"segments\":[{\"start\":118,\"end\":119,\"text\":\"A\"}]}")){
+            int[] calls={0};
+            var api=new TimedSpeechTranscriber("test",body->{calls[0]++;return invalid;});
+            assertThrows(TimedSpeechTranscriber.InvalidResponse.class,()->api.transcribeStudio(audio,()->{}));
+            assertEquals(4,calls[0]);
+        }
+    }
 }

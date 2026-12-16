@@ -71,4 +71,43 @@ public class SyncStudioTest {
         }
         assertEquals(2,sent[0]);
     }
+
+    @Test public void resumeAfterWhisperRoundsSegment104To119Seconds()throws Exception{
+        File pcm=new File(c.getCacheDir(),"rounded-whisper.pcm");
+        try(var file=new RandomAccessFile(pcm,"rw")){
+            file.setLength(0);
+            file.setLength(250_000L*32);
+            // The first window ends at 120 s. Force the next quiet split at 118.420 s.
+            file.seek(238_420L*32);
+            for(int i=0;i<79;i++){file.write(1);file.skipBytes(639);}
+        }
+        var dir=new SyncStore(c).root;
+        var first=new File(dir,"odsek-0.json");
+        String checkpoint="{\"size\":3840000,\"rows\":[[0,500,\"Začetek\"]]}";
+        JobStore.write(first,checkpoint);
+        var segments=new JSONArray();
+        for(int i=0;i<103;i++)segments.put(new JSONObject().put("text","A").put("start",i).put("end",i+0.5));
+        segments.put(new JSONObject().put("text","Živjo").put("start",118.0).put("end",119.0));
+        segments.put(new JSONObject().put("text"," "));
+        var reply=new JSONObject().put("text","A".repeat(103)+" Živjo").put("segments",segments);
+        int[] requests={0};
+        var api=new TimedSpeechTranscriber("test",body->{
+            requests[0]++;
+            if(requests[0]==1){
+                assertEquals(44+118_420*32,body.audio().length);
+                return reply.toString();
+            }
+            assertEquals(2,requests[0]);
+            assertEquals(44+11_580*32,body.audio().length);
+            return "{\"text\":\"Konec\",\"segments\":[{\"text\":\"Konec\",\"start\":0,\"end\":1}]}";
+        });
+        for(int pass=0;pass<2;pass++){
+            var items=MediaCaptions.scan(pcm,dir,a->api.transcribeStudio(a,()->{}),()->{},n->{});
+            assertEquals(106,items.size());
+            assertEquals(new VideoTimeline.Interval(238_000,238_420,"Živjo"),items.get(104));
+            assertEquals(new VideoTimeline.Interval(238_420,239_420,"Konec"),items.get(105));
+            assertEquals(checkpoint,SyncStore.text(first));
+            assertEquals(2,requests[0]);
+        }
+    }
 }
