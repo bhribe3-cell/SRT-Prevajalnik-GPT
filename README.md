@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.14.2 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.2-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.2-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.14.3 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.3-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.3-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -125,6 +125,8 @@ Za obdelavo celovečernega filma je potreben prostor za delno obnovljene sličic
 Model MI-GAN je distribuiran pod licenco MIT (app/src/main/assets/licenses/migan.txt). SHA-256 datoteke migan.tflite je ef53f8dca69e5ce29629441128322c4d9a0a527b2a043703e0ab497f2463c25f.
 
 ## AI-sinhronizacija in urejanje podnapisov
+
+Različica 1.14.3 poveže več podnapisov z isto epizodo. Prepozna tudi zapisa 1x02 in Season 1 Episode 2. Ko za podnapise manjka video, tapni ime podnapisov v opozorilu in izberi video s seznama ali **Dodaj film**. Nato znova tapni **Sinhroniziraj izbrane** ali **Sinhroniziraj vse**. Pri obdelavi več datotek lahko izbereš **Sinhroniziraj samo povezane**. Nepovezane datoteke ostanejo na seznamu.
 
 Različica 1.14.2 pri AI-sinhronizaciji popravi do sekundo prepozen konec govora tako, da ga omeji na dejansko dolžino posnetka. Če časov ni mogoče uporabiti, telefon lokalno analizira isti del zvoka, označi pripadajoče podnapise za pregled in nadaljuje. Napake povezave, ključa ali dobroimetja še vedno ustavijo postopek. Izvirno besedilo se ohrani.
 

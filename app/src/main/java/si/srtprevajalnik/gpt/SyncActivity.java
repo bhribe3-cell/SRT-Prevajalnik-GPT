@@ -12,7 +12,7 @@ import java.util.*;
 import org.json.*;
 
 public final class SyncActivity extends MediaScreen {
-    static final int FILM=1,SERIES=2,FOLDER=3,SUB=4,REF=5,OUTPUT=6;
+    static final int FILM=1,SERIES=2,FOLDER=3,SUB=4,REF=5,OUTPUT=6,LINK=7;
     private SyncStore store;
     private LinearLayout body,controls;
     private TextView status,label,info;
@@ -22,6 +22,7 @@ public final class SyncActivity extends MediaScreen {
     private EditText shift;
     private String selected="",pending="",provider="";
     private boolean running,loading;
+    private int savedMode;
     private final Handler handler=new Handler(Looper.getMainLooper());
     interface Task {void run()throws Exception;}
     private void safe(Task task){try{task.run();}catch(Exception e){error(e);}}
@@ -35,7 +36,7 @@ public final class SyncActivity extends MediaScreen {
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        if(b!=null){selected=b.getString("selected","");pending=b.getString("pending","");provider=b.getString("cloud","");}
+        if(b!=null){savedMode=b.getInt("mode");selected=b.getString("selected","");pending=b.getString("pending","");provider=b.getString("cloud","");}
         var scroll=new ScrollView(this);insets(scroll);scroll.setBackgroundColor(getColor(R.color.canvas));setContentView(scroll);
         body=column();scroll.addView(body);body.setPadding(dp(18),dp(12),dp(18),dp(32));
         button(body,"‹ Domov",()->HomeActivity.open(this));
@@ -49,6 +50,7 @@ public final class SyncActivity extends MediaScreen {
         reload();
     }
     @Override public void onSaveInstanceState(Bundle b){
+        b.putInt("mode",mode==null?savedMode:mode.getSelectedItemPosition());
         b.putString("selected",selected);b.putString("pending",pending);b.putString("cloud",provider);super.onSaveInstanceState(b);
     }
     private ProgressBar bar(){
@@ -75,6 +77,8 @@ public final class SyncActivity extends MediaScreen {
         if(SyncService.busy||loading)return;
         safe(()->{
             store=new SyncStore(this);
+            if(!SyncService.plan(this).exists()&&store.pair())store.save();
+            if(mode!=null)savedMode=mode.getSelectedItemPosition();
             controls.removeAllViews();
             heading("1 · Uvoz");
             text(controls,store.videos.size()+"/30 · "+Ui.t("Video")+"   "+store.subs.size()+"/30 · "+Ui.t("Podnapisi")+"   · 25 GB",16,false);
@@ -92,7 +96,7 @@ public final class SyncActivity extends MediaScreen {
             int idx=0;var names=new ArrayList<String>();
             for(var sub:store.subs){
                 if(selected.equals(sub.optString("id")))idx=names.size();
-                names.add((names.size()+1)+". "+sub.optString("name")+(sub.optString("video").isEmpty()?"  ⚠":"  ✓"));
+                names.add((store.videoFor(sub)==null?"⚠ ":"✓ ")+(names.size()+1)+". "+sub.optString("name"));
             }
             chosen=spinner(controls,names,idx,"Podnapisi");
             info=text(controls,"",16,false);
@@ -103,7 +107,8 @@ public final class SyncActivity extends MediaScreen {
             button(controls,"Poveži z videom",()->selectVideo(true));
             button(controls,"Dodaj referenčne podnapise",()->pick(REF,null));
             button(controls,"Odstrani podnapise s seznama",()->confirm("Odstranim tudi shranjene popravke?",()->safe(()->{store.remove(current());reload();})));
-            mode=spinner(controls,List.of(Ui.t("Hitra · lokalno"),Ui.t("Napredna · Whisper AI"),Ui.t("Po referenčnih podnapisih"),Ui.t("Ročni zamik")),0,"Način sinhronizacije");
+            mode=spinner(controls,List.of(Ui.t("Hitra · lokalno"),Ui.t("Napredna · Whisper AI"),Ui.t("Po referenčnih podnapisih"),Ui.t("Ročni zamik")),savedMode,"Način sinhronizacije");
+            mode.setTag("sync-mode");
             shift=new EditText(this);shift.setHint(Ui.t("Zamik v ms (npr. −500)"));shift.setInputType(4098);shift.setMinHeight(dp(52));controls.addView(shift);
             mode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> v){}
@@ -128,19 +133,50 @@ public final class SyncActivity extends MediaScreen {
     private JSONObject current(){return store.subs.get(Math.max(0,chosen.getSelectedItemPosition()));}
     private void describe(){
         var sub=current();selected=sub.optString("id");
-        var movie=SyncStore.find(store.videos,sub.optString("video"));
-        info.setText((movie==null?Ui.t("Brez videa"):movie.optString("name"))+(sub.has("ref")?"\n↔ "+sub.optString("ref"):""));
+        var movie=store.videoFor(sub);
+        info.setText(sub.optString("name")+"\n"+(movie==null?Ui.t("Brez videa"):movie.optString("name"))+(sub.has("ref")?"\n↔ "+sub.optString("ref"):""));
     }
     private void selectVideo(boolean assign){
+        if(assign){chooseVideo(current());return;}
         var names=new ArrayList<String>();for(var v:store.videos)names.add(v.optString("name"));
-        if(assign)names.add(Ui.t("Brez videa"));
-        new AlertDialog.Builder(this).setItems(names.toArray(new String[0]),(d,n)->safe(()->{
-            if(assign){current().put("video",n==store.videos.size()?"":store.videos.get(n).getString("id"));store.save();reload();}
-            else confirm("Odstrani video s seznama",()->safe(()->{store.remove(store.videos.get(n));reload();}));
-        })).show();
+        new AlertDialog.Builder(this).setItems(names.toArray(new String[0]),(d,n)->
+            confirm("Odstrani video s seznama",()->safe(()->{store.remove(store.videos.get(n));reload();}))).show();
     }
-    private JSONObject plan(String action,boolean batch)throws Exception{
-        var rows=batch?store.subs:List.of(current());
+    private void chooseVideo(JSONObject sub){
+        String id=sub.optString("id");
+        selected=id;
+        chosen.setSelection(store.subs.indexOf(sub));
+        var names=new ArrayList<String>();
+        names.add(Ui.t("Dodaj film"));
+        for(var video:store.videos)names.add(video.optString("name"));
+        names.add(Ui.t("Brez videa"));
+        new AlertDialog.Builder(this).setTitle(sub.optString("name"))
+            .setItems(names.toArray(new String[0]),(d,n)->safe(()->{
+                if(n==0){pending=id;pick(LINK,null);return;}
+                sub.put("video",n>store.videos.size()?"":store.videos.get(n-1).getString("id"));
+                store.save();reload();
+            })).show();
+    }
+    private void missingVideos(String action,List<JSONObject> ready,List<JSONObject> missing){
+        var scroll=new ScrollView(this);
+        var list=column();scroll.addView(list);
+        list.setPadding(dp(18),dp(10),dp(18),dp(12));
+        var dialog=new AlertDialog.Builder(this).setTitle(Ui.t("Poveži z videom"))
+            .setView(scroll).setNegativeButton(Ui.t("Prekliči"),null).create();
+        text(list,Ui.t("Brez videa")+" · "+missing.size(),18,true);
+        text(list,Ui.t("Tapni podnapise in izberi ustrezni video ali ga dodaj."),16,false);
+        if(!ready.isEmpty()){
+            button(list,Ui.t("Sinhroniziraj samo povezane")+" ("+ready.size()+")",()->{
+                dialog.dismiss();safe(()->startSync(action,ready));
+            });
+        }
+        for(var sub:missing){
+            var link=button(list,"Poveži z videom",()->{dialog.dismiss();chooseVideo(sub);});
+            link.setText(sub.optString("name"));
+        }
+        dialog.show();
+    }
+    private JSONObject plan(String action,List<JSONObject> rows)throws Exception{
         String type=format.getSelectedItem().toString();
         JSONArray tasks=new JSONArray();List<String> names=new ArrayList<>();
         for(var sub:rows){
@@ -164,17 +200,26 @@ public final class SyncActivity extends MediaScreen {
     private void sync(boolean batch){
         safe(()->{
             String action=List.of("fast","ai","reference","offset").get(mode.getSelectedItemPosition());
-            var task=plan(action,batch);
-            Runnable run=()->safe(()->{SyncService.start(this,task);tick();});
-            if(action.equals("ai")){
-                if(KeyVault.load(this).isBlank())throw new IOException("Najprej shrani API-ključ.");
-                confirm("Whisper pošlje zvok po delih v OpenAI. Prepis se obračuna posebej. Nadaljujem?",run);
-            }else run.run();
+            var rows=batch?store.subs:List.of(current());
+            if(action.equals("ai")||action.equals("fast")){
+                var ready=new ArrayList<JSONObject>();var missing=new ArrayList<JSONObject>();
+                for(var row:rows)(store.videoFor(row)==null?missing:ready).add(row);
+                if(!missing.isEmpty()){missingVideos(action,ready,missing);return;}
+            }
+            startSync(action,rows);
         });
+    }
+    private void startSync(String action,List<JSONObject> rows)throws Exception{
+        var task=plan(action,rows);
+        Runnable run=()->safe(()->{SyncService.start(this,task);tick();});
+        if(action.equals("ai")){
+            if(KeyVault.load(this).isBlank())throw new IOException("Najprej shrani API-ključ.");
+            confirm("Whisper pošlje zvok po delih v OpenAI. Prepis se obračuna posebej. Nadaljujem?",run);
+        }else run.run();
     }
     private void destination(String action,boolean batch,MediaCloud service){
         safe(()->{
-            var plan=plan(action,batch);pending=plan.toString();
+            var plan=plan(action,batch?store.subs:List.of(current()));pending=plan.toString();
             Runnable go=()->pick(OUTPUT,service);
             if(action.equals("burn"))confirm("Vžig ustvari nov MP4 in zahteva dovolj prostora za začasni video.",go);
             else if(!"ASS".equals(plan.optString("format")))confirm("Ta oblika ne ohrani celotnega sloga. Za oblikovanje izberi ASS.",go);
@@ -184,7 +229,7 @@ public final class SyncActivity extends MediaScreen {
     private void pick(int code,MediaCloud cloud){
         provider=cloud==null?"":cloud.name();
         Intent intent=new Intent(code==FOLDER||code==OUTPUT?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
-        if(code!=FOLDER&&code!=OUTPUT)intent.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code!=FILM);
+        if(code!=FOLDER&&code!=OUTPUT)intent.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code!=FILM&&code!=LINK);
         if(cloud!=null)intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,cloud.location(this,getPreferences(0)));
         startActivityForResult(intent,code);
     }
@@ -205,7 +250,7 @@ public final class SyncActivity extends MediaScreen {
                 }
                 if(code==OUTPUT)SyncService.start(this,new JSONObject(pending).put("folder",data.getData().toString()));
                 else if(code==SUB||code==REF)importSubs(uris,code==REF);
-                else importVideos(code==FOLDER?folder(data.getData()):uris);
+                else importVideos(code==FOLDER?folder(data.getData()):uris,code==LINK?pending:null);
             }catch(Exception e){runOnUiThread(()->error(e));}
             finally{runOnUiThread(()->{loading=false;if(!isDestroyed()){reload();tick();}});}
         },"sync-import").start();
@@ -230,14 +275,23 @@ public final class SyncActivity extends MediaScreen {
         return files;
     }
     private boolean videoName(String n){return n!=null&&n.matches("(?i).*\\.(mp4|mkv|avi|mov|webm|m4v|mpg|mpeg|ts|m2ts|flv|wmv|vob|3gp|ogv|mts|mxf|asf)");}
-    private void importVideos(Set<Uri> uris)throws Exception{
-        if(store.videos.size()+uris.size()>30)throw new IOException("Izberi največ 30 videov in 30 podnapisov.");
+    private void importVideos(Set<Uri> uris,String linkId)throws Exception{
+        var target=linkId==null?null:SyncStore.find(store.subs,linkId);
+        if(linkId!=null&&(target==null||uris.size()!=1))throw new IOException("Najprej poveži video in podnapise.");
         var added=new ArrayList<JSONObject>();
         for(Uri uri:uris){
+            JSONObject existing=null;
+            for(var video:store.videos)if(uri.toString().equals(video.optString("uri"))){existing=video;break;}
+            if(existing!=null){
+                if(target!=null)target.put("video",existing.getString("id"));
+                continue;
+            }
+            if(store.videos.size()+added.size()>=30)throw new IOException("Izberi največ 30 videov in 30 podnapisov.");
             var meta=MediaDocuments.info(this,uri);VideoTimeline.checkVideoSize(meta.size());
             if(!videoName(meta.name())&&!String.valueOf(getContentResolver().getType(uri)).startsWith("video/"))throw new IOException("Datoteka nima berljive video sledi.");
             added.add(SyncStore.item(meta.name()).put("uri",uri.toString()).put("bytes",meta.size()));
         }
+        if(target!=null&&!added.isEmpty())target.put("video",added.get(0).getString("id"));
         store.videos.addAll(added);store.pair();store.save();
     }
     private void importSubs(Set<Uri> uris,boolean ref)throws Exception{

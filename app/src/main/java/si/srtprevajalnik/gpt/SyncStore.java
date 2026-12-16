@@ -46,18 +46,22 @@ final class SyncStore {
     static JSONObject item(String name)throws Exception{
         return new JSONObject().put("id",UUID.randomUUID().toString()).put("name",name);
     }
-    void pair()throws Exception{
-        Set<String> used=new HashSet<>();
-        for(var sub:subs)used.add(sub.optString("video"));
+    JSONObject videoFor(JSONObject sub){return find(videos,sub.optString("video"));}
+    boolean pair()throws Exception{
+        boolean changed=false;
         for(var sub:subs){
-            if(sub.has("video"))continue;
+            // An explicitly empty ID is the user's "No video" selection.
+            if(sub.has("video")&&(sub.optString("video").isEmpty()||videoFor(sub)!=null))continue;
             int top=0;String id="";
             for(var video:videos){
                 int score=SyncEngine.match(sub.getString("name"),video.getString("name"));
                 if(score>top){top=score;id=video.getString("id");}else if(score==top)id="";
             }
-            if(!id.isEmpty()&&used.add(id))sub.put("video",id);
+            // Several languages or edits may legitimately share the same episode.
+            if(!id.isEmpty()){sub.put("video",id);changed=true;}
+            else if(sub.has("video")){sub.remove("video");changed=true;}
         }
+        return changed;
     }
     void remove(JSONObject row)throws Exception{
         String id=row.getString("id");

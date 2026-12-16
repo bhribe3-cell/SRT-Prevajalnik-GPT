@@ -9,7 +9,8 @@ import si.srtprevajalnik.gpt.CaptionText.Cue;
 final class SyncEngine {
     record Span(long a,long b){}
     record Result(List<Cue> cues, BitSet review, double scale, long shift){}
-    private static final Pattern EPISODE=Pattern.compile("(?i)(?:s(\\d{1,3})[ ._-]*e|\\b(\\d{1,3})x)(\\d{1,4})(?!\\d)");
+    private static final Pattern EPISODE=Pattern.compile(
+        "(?i)(?:s(?:eason)?[ ._-]*(\\d{1,3})[ ._-]*e(?:p(?:isode)?)?|(?<!\\d)(\\d{1,2})[ ._-]*x)[ ._-]*(\\d{1,4})(?!\\d)");
     static String stem(String name){
         return name.replaceFirst("\\.[^.]+$","").toLowerCase(Locale.ROOT)
             .replaceFirst("([ ._-](sl|slv|slo|en|eng|de|es|fr|it|hr|bs|sr|ru|uk|zh|ca|forced|sdh))+$","")
@@ -19,11 +20,20 @@ final class SyncEngine {
         var m=EPISODE.matcher(name.replace('_',' '));
         return m.find()?Integer.parseInt(m.group(1)==null?m.group(2):m.group(1))+":"+Integer.parseInt(m.group(3)):"";
     }
+    private static String series(String name){
+        var m=EPISODE.matcher(name);
+        if(!m.find())return "";
+        return name.substring(0,m.start()).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+","");
+    }
     static int match(String a,String b){
         String x=stem(a), y=stem(b), e=episode(a), f=episode(b);
-        if(!e.isEmpty()&&!f.isEmpty()&&!e.equals(f))return 0;
+        if(!e.equals(f))return 0;
         if(!x.isEmpty()&&x.equals(y))return 100;
-        if(!e.isEmpty()&&e.equals(f))return x.split(" ")[0].equals(y.split(" ")[0])?80:60;
+        if(!e.isEmpty()){
+            String first=series(a),second=series(b);
+            if(first.isEmpty()||second.isEmpty())return 60;
+            return first.equals(second)?80:0;
+        }
         return Math.min(x.length(),y.length())>=4 && (x.startsWith(y+" ")||y.startsWith(x+" "))?40:0;
     }
 

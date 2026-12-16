@@ -23,7 +23,7 @@ public class SyncDeviceTest {
         var library=new SyncStore(c);
         try{
             String folder=DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString();
-            String film="Oddaja.S01E02.mp4",name="Oddaja.1x02.sl.srt";
+            String film="ER.1x02.mp4",name="ER.S01E02.Day.One.NF.WEB-DL.en.sl.srt";
             String srt="14\n00:00:00,440 --> 00:00:01,040\nŽivjo!\n\n15\n00:00:03,540 --> 00:00:04,960\nPreizkus časa.\n\n16\n00:00:08,560 --> 00:00:09,260\nŠe se vidimo.\n";
             File movie=new File(dir,film);
             try(var in=inst.getContext().getAssets().open("sync-dialogue.mp4")){Files.copy(in,movie.toPath());}
@@ -37,8 +37,17 @@ public class SyncDeviceTest {
             String id=sub.getString("id");
             library=new SyncStore(c);sub=SyncStore.find(library.subs,id);
             assertEquals(video.getString("id"),sub.getString("video"));
-            run(c,request.put("action","fast"));
+            // The same episode already has another subtitle file attached.
+            String alternate="ER.Season 1 Episode 02.en.srt";
+            JobStore.write(new File(dir,alternate),srt);
+            var second=SyncStore.item(alternate).put("uri",url(alternate));
+            run(c,new JSONObject().put("action","import").put("items",new JSONArray().put(second)));
+            library=new SyncStore(c);
+            var secondRow=SyncStore.find(library.subs,second.getString("id"));
+            assertEquals(video.getString("id"),secondRow.getString("video"));
+            run(c,new JSONObject().put("action","fast").put("items",new JSONArray().put(sub).put(secondRow)));
             var synced=library.result(sub).getString("srt");
+            assertEquals(synced,library.result(secondRow).getString("srt"));
             assertEquals(3,CaptionText.cues(synced).size());assertTrue(synced.startsWith("14\n"));
             assertEquals(1440,CaptionText.cues(synced).get(0).start(),140);
             assertEquals("Še se vidimo.",CaptionText.cues(synced).get(2).text());
