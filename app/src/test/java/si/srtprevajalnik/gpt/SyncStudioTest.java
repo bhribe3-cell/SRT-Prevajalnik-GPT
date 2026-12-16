@@ -110,4 +110,79 @@ public class SyncStudioTest {
             assertEquals(2,requests[0]);
         }
     }
+
+    @Test public void syncClipsFractionalOverhangInSegment57AndReusesBothCacheVersions()throws Exception{
+        File pcm=new File(c.getCacheDir(),"fractional.pcm");
+        try(var file=new RandomAccessFile(pcm,"rw")){
+            file.setLength(0);file.setLength(250_000L*32);
+            // The second window splits at 118.960 s.
+            file.seek(238_960L*32);
+            for(int i=0;i<52;i++){file.write(1);file.skipBytes(639);}
+        }
+        var dir=new SyncStore(c).root;
+        var legacy=new File(dir,"odsek-0.json");
+        String checkpoint="{\"size\":3840000,\"rows\":[[0,500,\"Začetek\"]]}";
+        JobStore.write(legacy,checkpoint);
+        var segments=new JSONArray();
+        for(int i=0;i<56;i++)segments.put(new JSONObject().put("text","A").put("start",i).put("end",i+0.5));
+        segments.put(new JSONObject().put("text","Še").put("start",116.31999969482422).put("end",119.4800033569336));
+        String reply=new JSONObject().put("text","A".repeat(56)+" Še").put("segments",segments).toString();
+        int[] requests={0};
+        var api=new TimedSpeechTranscriber("test",body->{
+            if(++requests[0]==1){
+                assertEquals(44+118_960*32,body.audio().length);
+                return reply;
+            }
+            assertEquals(2,requests[0]);
+            assertEquals(44+11_040*32,body.audio().length);
+            return "{\"text\":\"Konec\",\"segments\":[{\"text\":\"Konec\",\"start\":0,\"end\":1}]}";
+        });
+        for(int pass=0;pass<2;pass++){
+            var items=SyncSpeech.scan(pcm,dir,api,()->{},n->{});
+            assertTrue(items.local().isEmpty());
+            assertEquals(59,items.speech().size());
+            assertEquals(new SyncEngine.Span(236_320,238_960),items.speech().get(57));
+            assertEquals(new SyncEngine.Span(238_960,239_960),items.speech().get(58));
+            assertEquals(checkpoint,SyncStore.text(legacy));
+            assertEquals(2,requests[0]);
+        }
+    }
+
+    @Test public void badTimingsUseRealPcmAndMarkOnlyAffectedCuesEvenOnResume()throws Exception{
+        File pcm=new File(c.getCacheDir(),"recovery.pcm");
+        try(var file=new RandomAccessFile(pcm,"rw")){
+            file.setLength(0);file.setLength(125_000L*32);
+            file.seek(2000L*32);
+            for(int i=0;i<16000;i++){file.write(0);file.write(i%80<40?45:-45);}
+        }
+        var dir=new SyncStore(c).root;
+        int[] requests={0};
+        var api=new TimedSpeechTranscriber("test",body->++requests[0]==1?
+            "{\"text\":\"A\",\"segments\":[{\"text\":\"A\",\"start\":120,\"end\":121}]}":
+            "{\"text\":\"B\",\"segments\":[{\"text\":\"B\",\"start\":1,\"end\":2}]}");
+        for(int pass=0;pass<2;pass++){
+            var analysis=SyncSpeech.scan(pcm,dir,api,()->{},n->{});
+            assertEquals(List.of(new SyncEngine.Span(0,120000)),analysis.local());
+            assertEquals(2,analysis.speech().size());
+            assertEquals(2000,analysis.speech().get(0).a());
+            // The high-pass filter can ring into the next 20 ms frame.
+            assertEquals(3000,analysis.speech().get(0).b(),20);
+            assertEquals(new SyncEngine.Span(121000,122000),analysis.speech().get(1));
+            var result=SyncEngine.manual(List.of(new CaptionText.Cue(2000,3000,"Živjo"),new CaptionText.Cue(121000,122000,"Svet")),0);
+            analysis.flagUncertain(result);
+            assertTrue(result.review().get(0));assertFalse(result.review().get(1));
+            assertEquals("Živjo",result.cues().get(0).text());
+            assertEquals(2,requests[0]);
+        }
+    }
+
+    @Test public void syncNeverTreatsApiErrorsOrCancellationAsSilence()throws Exception{
+        File pcm=new File(c.getCacheDir(),"api-errors.pcm");
+        try(var file=new RandomAccessFile(pcm,"rw")){file.setLength(160_000);}
+        var dir=new SyncStore(c).root;
+        var api=new TimedSpeechTranscriber("test",body->{throw new IOException("HTTP 403");});
+        assertThrows(IOException.class,()->SyncSpeech.scan(pcm,dir,api,()->{},n->{}));
+        assertThrows(InterruptedException.class,()->SyncSpeech.scan(pcm,dir,api,()->{throw new InterruptedException();},n->{}));
+        assertFalse(new File(dir,"sync-0.json").exists());
+    }
 }

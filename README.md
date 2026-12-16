@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.14.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.1-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.14.2 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.2-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.2-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -126,7 +126,10 @@ Model MI-GAN je distribuiran pod licenco MIT (app/src/main/assets/licenses/migan
 
 ## AI-sinhronizacija in urejanje podnapisov
 
-Različica 1.14.1 omeji zaokroženi konec zadnjega govornega odseka Whisper na dejansko dolžino posnetka. Če je bila sinhronizacija prekinjena, namesti posodobitev čez 1.14.0 in v turkiznem modulu izberi **Nadaljuj**. Aplikacija ponovno pripravi zvok ter uporabi že potrjene prepise istega posnetka. Nepotrjeni del se znova pošlje v OpenAI.
+Različica 1.14.2 pri AI-sinhronizaciji popravi do sekundo prepozen konec govora tako, da ga omeji na dejansko dolžino posnetka. Če časov ni mogoče uporabiti, telefon lokalno analizira isti del zvoka, označi pripadajoče podnapise za pregled in nadaljuje. Napake povezave, ključa ali dobroimetja še vedno ustavijo postopek. Izvirno besedilo se ohrani.
+
+Če se je postopek ustavil v različici 1.14.0 ali 1.14.1, namesti posodobitev in v turkiznem modulu izberi **Nadaljuj**. Aplikacija ponovno pripravi zvok ter uporabi že potrjene prepise istega posnetka. Nepotrjeni del se znova pošlje v OpenAI. Za nove dele se shranjujejo samo časi in podatek o lokalni analizi.
+
 
 1. Na turkiznem gumbu izberi film, serijo ali njeno mapo s podmapami. Dodaj do 30 videov (vsak do 25 GB) in do 30 datotek s podnapisi. Pri VobSub izberi IDX in SUB skupaj. Za besedilni MicroDVD brez navedene hitrosti aplikacija uporabi 25 FPS. SUP in VobSub se prebereta z lokalnim OCR. Preveri znake in prelome.
 2. Na seznamu preveri povezave po imenu ali oznakah, kot sta S02E03 in 2x03. Z gumbom **Poveži z videom** popravi povezavo. Za urejanje, ročni zamik in referenčno usklajevanje video ni potreben.

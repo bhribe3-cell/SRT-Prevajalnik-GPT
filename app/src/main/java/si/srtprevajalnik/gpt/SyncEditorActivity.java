@@ -71,6 +71,8 @@ public final class SyncEditorActivity extends MediaScreen {
             compare=option(content,"Prikaži izvirnik",false);
             text(content,Ui.t(state.optBoolean("reference")?"Referenca":"Govor")+"  /  "+Ui.t("Podnapisi")+"  /  ⚠ "+Ui.t("Preveri"),15,true);
             content.addView(new Timeline(),-1,dp(62));
+            int localWindows=state.optInt("localWindows");
+            if(localWindows>0)text(content,"⚠ "+localWindows+" · "+Ui.t("Whisper je vrnil neveljavne čase. Preveri odseke, ki jih je telefon analiziral lokalno."),16,true);
             metrics=text(content,"",16,false);
             heading=text(content,"",20,true);
             button(content,"‹ Prejšnji",()->change(Math.max(0,index-1)));

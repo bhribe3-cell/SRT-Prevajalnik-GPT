@@ -702,6 +702,7 @@
   "Vzorec zvoka je prevelik za dekoder.": "Das Schallmuster ist zu groß für einen Decoder.",
   "Vžig ustvari nov MP4 in zahteva dovolj prostora za začasni video.": "Das Einbrennen erzeugt eine neue MP4-Datei und braucht Platz für ein temporäres Video.",
   "Vžigam podnapise": "Untertitel werden eingebrannt",
+  "Whisper je vrnil neveljavne čase. Preveri odseke, ki jih je telefon analiziral lokalno.": "Whisper hat ungültige Zeiten geliefert. Prüfe die lokal analysierten Abschnitte.",
   "Whisper pošlje zvok po delih v OpenAI. Prepis se obračuna posebej. Nadaljujem?": "Whisper sendet Audio abschnittsweise an OpenAI. Die Transkription kostet extra. Fortfahren?",
   "YouTube Convert": "YouTube-Videos umwandeln",
   "YouTube ni ponudil združljive kombinacije slike in zvoka za ta videoposnetek.": "YouTube bot für dieses Video keine kompatible Kombination von Bild und Sound an.",

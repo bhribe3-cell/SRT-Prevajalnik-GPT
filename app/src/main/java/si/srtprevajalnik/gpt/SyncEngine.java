@@ -30,8 +30,13 @@ final class SyncEngine {
     // 20 ms frames, first-order high pass, adaptive noise floor and zero-crossing gate.
     // Store just one level per frame. Join gaps between syllables, reject brief impulses.
     static List<Span> voice(File pcm,OpenAiTranslator.Cancel cancel)throws Exception{
-        var levels=new ByteArrayOutputStream();
         try(var in=new BufferedInputStream(new FileInputStream(pcm),65536)){
+            return voice(in,cancel);
+        }
+    }
+    static List<Span> voice(InputStream in,OpenAiTranslator.Cancel cancel)throws Exception{
+        var levels=new ByteArrayOutputStream();
+        {
             byte[] buf=new byte[640]; int last=0;double high=0;
             while(true){
                 cancel.check();

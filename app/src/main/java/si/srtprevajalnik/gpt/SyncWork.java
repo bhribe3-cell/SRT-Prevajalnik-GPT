@@ -69,6 +69,7 @@ final class SyncWork {
         }
         var cues=CaptionText.cues(srt);
         SyncEngine.Result result;
+        SyncSpeech.Analysis analysis=null;
         List<SyncEngine.Span> speech=new ArrayList<>();
         if(plan.has("run")&&plan.getString("run").equals(state.optString("run")))return;
         if(action.equals("offset")){
@@ -100,8 +101,8 @@ final class SyncWork {
                     String hash;
                     try(var in=new FileInputStream(pcm)){hash=VideoFingerprint.read(in.getChannel());}
                     File parts=store.file(video,hash);parts.mkdirs();
-                    var items=MediaCaptions.scan(pcm,parts,a->whisper.transcribeStudio(a,check::check),check,n->progress.accept(35+n*55/100));
-                    for(var item:items)speech.add(new SyncEngine.Span(item.startMs(),item.endMs()));
+                    analysis=SyncSpeech.scan(pcm,parts,whisper,check,n->progress.accept(35+n*55/100));
+                    speech=analysis.speech();
                 }else speech=SyncEngine.voice(pcm,check);
                 progress.accept(90);
                 result=SyncEngine.align(cues,speech,check);
@@ -111,6 +112,8 @@ final class SyncWork {
         BitSet review=result.review();
         if(action.equals("offset"))review.or(flags(state));
         else{
+            if(analysis!=null)analysis.flagUncertain(result);
+            state.put("localWindows",analysis==null?0:analysis.local().size());
             var spans=new JSONArray();
             for(var s:speech)spans.put(new JSONArray().put(s.a()).put(s.b()));
             state.put("spans",spans).put("reference",action.equals("reference"));

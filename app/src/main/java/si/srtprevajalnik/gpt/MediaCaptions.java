@@ -9,11 +9,11 @@ import org.json.*;
 
 /** Every PCM sample belongs to one upload. Checkpoints use offsets in the original sample clock. */
 final class MediaCaptions {
-    private static final int BYTES_PER_MS = 32;
+    static final int BYTES_PER_MS = 32;
     private static final int CHUNK = 120_000 * BYTES_PER_MS;
     private static final int FRAME = 20 * BYTES_PER_MS;
 
-    private static int length(RandomAccessFile pcm, long start, long remaining) throws IOException {
+    static int length(RandomAccessFile pcm, long start, long remaining) throws IOException {
         if (remaining <= CHUNK) return Math.toIntExact(remaining);
         int search = 4_000 * BYTES_PER_MS;
         byte[] tail = new byte[search];
@@ -30,7 +30,7 @@ final class MediaCaptions {
         return split;
     }
 
-    private static byte[] wave(RandomAccessFile file, long start, int size) throws IOException {
+    static byte[] wave(RandomAccessFile file, long start, int size) throws IOException {
         ByteBuffer data = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);
         data.putInt(0x46464952).putInt(size + 36).putInt(0x45564157).putInt(0x20746d66);
         data.putInt(16).putShort((short)1).putShort((short)1).putInt(16000).putInt(32000);
