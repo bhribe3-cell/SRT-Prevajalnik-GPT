@@ -167,15 +167,6 @@ buttons={node.get("text") for node in ui.iter("node") if node.get("enabled")=="t
 assert {"Nadaljuj","Prekliči"} <= buttons,buttons
 assert [file_digest(path) for path in files] == before
 print("Confirmed pending sync, unchanged speech checkpoint and enabled Resume after update.",flush=True)
-adb("shell","am","force-stop",PACKAGE)
-launch()
-click("Pretvorba videa iz URL-povezave")
-click("Filmi iz naprave in oblaka")
-click("Odpri prejšnje opravilo")
-click("Shrani delne podnapise SRT")
-assert [file_digest(path) for path in files] == before
-print("The purple module opened the existing job and its partial subtitle export.", flush=True)
-
 # After verifying the pending plan, use another unlinked subtitle on this disposable emulator.
 adb("shell","am","force-stop",PACKAGE)
 adb("shell","rm",plan)
@@ -199,3 +190,13 @@ time.sleep(1)
 assert {s["id"]:s.get("video") for s in library()["subs"]}=={ITEM:movie,extra:movie}
 assert adb("exec-out","cat",sync+"/"+extra+".srt")==CAPTIONS.encode()
 print("Confirmed missing-video prompt, direct selection and two subtitles sharing a video.",flush=True)
+
+# The partial export opens the Android file picker. Leave it as the last UI test.
+adb("shell","am","force-stop",PACKAGE)
+launch()
+click("Pretvorba videa iz URL-povezave")
+click("Filmi iz naprave in oblaka")
+click("Odpri prejšnje opravilo")
+click("Shrani delne podnapise SRT")
+assert all(file_digest(p)==h for p,h in zip(files,before) if p not in {plan,sync+"/library.json"})
+print("The purple module opened the existing job and its partial subtitle export.", flush=True)
