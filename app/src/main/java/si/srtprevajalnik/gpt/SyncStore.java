@@ -15,7 +15,10 @@ final class SyncStore {
     final Context context;
     SyncStore(Context c)throws Exception {this(c,false);}
     SyncStore(Context c,boolean burn)throws Exception {
-        context=c; root=new File(c.getFilesDir(),burn?"film-burn-studio":"sync-studio");root.mkdirs();
+        this(c,burn?"film-burn-studio":"sync-studio");
+    }
+    SyncStore(Context c,String directory)throws Exception{
+        context=c;root=new File(c.getFilesDir(),directory);root.mkdirs();
         File index=new File(root,"library.json");
         if(index.exists()){
             var data=read(index);

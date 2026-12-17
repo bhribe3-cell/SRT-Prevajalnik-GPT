@@ -1,4 +1,9 @@
 {
+  "Zapeči podnapise za serijo (do 30 epizod)": "Imprimi sottotitoli in una serie (fino a 30 episodi)",
+  "Odpeči podnapise za serijo (do 30 epizod)": "Rimuovi i sottotitoli da una serie (fino a 30 episodi)",
+  "Počisti seznam": "Svuota elenco",
+  "Za vsako epizodo izberi eno datoteko podnapisov.": "Scegli un file di sottotitoli per episodio.",
+  "Samodejno odstrani ločene sledi. Če jih ni, uporabi obnovo slike z AI.": "La modalità automatica rimuove le tracce separate. Se non ce ne sono, ricostruisce l’immagine con l’IA.",
   "Zapečenje in odstranjevanje podnapisov": "Imprimere e rimuovere i sottotitoli",
   "Odpeči podnapise iz videa": "Rimuovi sottotitoli dal video",
   "Ponovi obdelavo": "Riprova l’elaborazione",

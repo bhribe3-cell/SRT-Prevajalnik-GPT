@@ -15,6 +15,54 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class SyncDeviceTest {
+    @Test public void seriesBurnAndRemoveThirtyEpisodesWithResume()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File dir=Files.createTempDirectory(app.getCacheDir().toPath(),"series-test").toFile();
+        Context c=new MediaBurnDocuments(dir).attach(app);
+        String folder=DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString();
+        String original="1\n00:00:00,440 --> 00:00:01,040\nŽivjo!\n\n2\n00:00:03,540 --> 00:00:04,960\nPreizkus časa.\n\n3\n00:00:08,560 --> 00:00:09,260\nŠe se vidimo.\n";
+        try{
+            for(boolean remove:new boolean[]{false,true}){
+                var library=SeriesWork.store(c,remove);
+                var plan=SeriesWork.plan(c,remove);
+                int count=30;
+                try{
+                    for(int i=1;i<=count;i++){
+                        String name=String.format(java.util.Locale.ROOT,"Test.S01E%02d.mkv",i);
+                        var film=new File(dir,name);
+                        if(!film.exists())try(var in=inst.getContext().getAssets().open("unburn/paired.mkv")){Files.copy(in,film.toPath());}
+                        library.videos.add(SyncStore.item(name).put("bytes",film.length()).put("uri",url(name)));
+                        if(!remove){
+                            var row=SyncStore.item(String.format(java.util.Locale.ROOT,"Test.1x%02d.sl.srt",i));
+                            library.subs.add(0,row);
+                            JobStore.write(library.file(row,"srt"),original);
+                        }
+                    }
+                    library.pair();library.save();
+                    var task=new JSONObject().put("action",remove?"auto-remove":"burn").put("folder",folder)
+                        .put("container","MKV").put("sync",true).put("run","pass").put("items",SeriesWork.episodes(library,remove));
+                    JobStore.write(plan,task.toString());
+                    boolean[] stop={false};
+                    assertThrows(InterruptedException.class,()->new SeriesWork(c,remove,()->{
+                        if(stop[0])throw new InterruptedException();
+                    },p->{if(p.phase().startsWith("2/"))stop[0]=true;}).run());
+                    assertEquals(1,SyncStore.read(plan).getInt("next"));
+                    int[] last={0};
+                    new SeriesWork(c,remove,()->{},p->{assertTrue(p.percent()>=last[0]);last[0]=p.percent();}).run();
+                    assertEquals(100,last[0]);assertFalse(plan.exists());
+                    for(var video:library.videos){
+                        String name=video.getString("name");
+                        var out=new File(dir,name.replace(".mkv",remove?".clean.mkv":".podnapisi.mkv"));
+                        assertTrue(out.getName(),out.length()>0);
+                        assertFalse(new File(dir,"kopija-"+out.getName()).exists());
+                        assertEquals(video.getLong("bytes"),new File(dir,name).length());
+                    }
+                }finally{SyncStore.delete(library.root);plan.delete();}
+            }
+        }finally{SyncStore.delete(dir);}
+    }
+
     @Test public void burnStudioSyncAndRenderKeepsEpisodeQueueIsolated()throws Exception{
         var inst=InstrumentationRegistry.getInstrumentation();
         var app=inst.getTargetContext();

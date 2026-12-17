@@ -23,6 +23,14 @@ final class SyncWork {
     SyncWork(Context c,OpenAiTranslator.Cancel check,boolean burn)throws Exception{
         this.c=c;this.check=check;store=new SyncStore(c,burn);tmp=new File(c.getCacheDir(),burn?"film-burn-work":"sync-work");
     }
+    SyncWork(Context c,OpenAiTranslator.Cancel check,SyncStore series){
+        this.c=c;this.check=check;store=series;tmp=new File(c.getCacheDir(),"series-work");
+    }
+    void seriesItem(JSONObject plan,JSONObject task,IntConsumer progress)throws Exception{
+        SyncStore.delete(tmp);
+        if(!tmp.mkdirs())throw new IOException("Začasne mape ni mogoče odpreti.");
+        try{runItem(plan,task,null,progress);}finally{SyncStore.delete(tmp);}
+    }
     void abort(){if(ff!=null)ff.cancel();if(whisper!=null)whisper.cancel();}
     private void runItem(JSONObject plan,JSONObject task,ZipOutputStream zip,IntConsumer progress)throws Exception{
         String action=plan.getString("action");

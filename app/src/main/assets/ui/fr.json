@@ -1,4 +1,9 @@
 {
+  "Zapeči podnapise za serijo (do 30 epizod)": "Incruster les sous-titres d’une série (30 épisodes max.)",
+  "Odpeči podnapise za serijo (do 30 epizod)": "Retirer les sous-titres d’une série (30 épisodes max.)",
+  "Počisti seznam": "Vider la liste",
+  "Za vsako epizodo izberi eno datoteko podnapisov.": "Choisissez un fichier de sous-titres par épisode.",
+  "Samodejno odstrani ločene sledi. Če jih ni, uporabi obnovo slike z AI.": "Le mode automatique retire les pistes séparées. S’il n’y en a pas, il utilise la restauration par IA.",
   "Zapečenje in odstranjevanje podnapisov": "Incruster et supprimer les sous-titres",
   "Odpeči podnapise iz videa": "Retirer les sous-titres de la vidéo",
   "Ponovi obdelavo": "Relancer le traitement",

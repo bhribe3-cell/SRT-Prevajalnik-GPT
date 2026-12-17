@@ -1,4 +1,9 @@
 {
+  "Zapeči podnapise za serijo (do 30 epizod)": "Ugradi titlove u seriju (do 30 epizoda)",
+  "Odpeči podnapise za serijo (do 30 epizod)": "Ukloni titlove iz serije (do 30 epizoda)",
+  "Počisti seznam": "Očisti spisak",
+  "Za vsako epizodo izberi eno datoteko podnapisov.": "Izaberi jednu datoteku titlova po epizodi.",
+  "Samodejno odstrani ločene sledi. Če jih ni, uporabi obnovo slike z AI.": "Automatski uklanja zasebne zapise. Ako ih nema, koristi AI za obnovu slike.",
   "Zapečenje in odstranjevanje podnapisov": "Ugradnja i uklanjanje titlova",
   "Odpeči podnapise iz videa": "Ukloni titlove iz videa",
   "Ponovi obdelavo": "Ponovi obradu",

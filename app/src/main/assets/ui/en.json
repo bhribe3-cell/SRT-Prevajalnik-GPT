@@ -1,4 +1,9 @@
 {
+  "Zapeči podnapise za serijo (do 30 epizod)": "Burn subtitles for a series (up to 30 episodes)",
+  "Odpeči podnapise za serijo (do 30 epizod)": "Remove subtitles from a series (up to 30 episodes)",
+  "Počisti seznam": "Clear list",
+  "Za vsako epizodo izberi eno datoteko podnapisov.": "Select one subtitle file per episode.",
+  "Samodejno odstrani ločene sledi. Če jih ni, uporabi obnovo slike z AI.": "Auto removes separate tracks. If none are present, it uses AI inpainting.",
   "Zapečenje in odstranjevanje podnapisov": "Burn and remove subtitles",
   "Odpeči podnapise iz videa": "Remove subtitles from video",
   "Ponovi obdelavo": "Retry processing",

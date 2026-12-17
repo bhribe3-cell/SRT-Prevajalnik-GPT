@@ -41,7 +41,7 @@ public final class SyncEditorActivity extends MediaScreen {
         super.onCreate(b);
         try{
             boolean burn=getIntent().getBooleanExtra("burnStudio",false);
-            store=new SyncStore(this,burn);
+            store=getIntent().getBooleanExtra("series",false)?SeriesWork.store(this,false):new SyncStore(this,burn);
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(dialog==null||(burn?saveStyle(false):apply(false)))finish();});
             row=SyncStore.find(store.subs,getIntent().getStringExtra("id"));
             state=store.result(row);flags=SyncWork.flags(state);spans=state.optJSONArray("spans");

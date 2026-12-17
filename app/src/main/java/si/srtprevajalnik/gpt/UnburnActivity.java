@@ -54,6 +54,7 @@ public final class UnburnActivity extends MediaScreen {
         }
         if(state!=null)provider=state.getString("cloud","");
         button(root,"Nazaj",this::finish);
+        button(root,"Odpeči podnapise za serijo (do 30 epizod)",()->startActivity(new Intent(this,SeriesActivity.class).putExtra("remove",true)));
         pick=button(root,"Izberi film (do 25 GB)",()->choose(null));
         cloudOpen=button(root,"Odpri iz oblaka",()->chooseCloudProvider("Odpri iz oblaka",this::choose));
         file=text(root,"",17,true);detection=text(root,"",16,false);
@@ -201,7 +202,7 @@ public final class UnburnActivity extends MediaScreen {
     }
     private void refresh(){
         if(raw==null)return;
-        boolean busy=busy(),active=VideoProcessingService.activeMode==MovieMode.UNBURN&&!VideoProcessingService.burnStudio;
+        boolean busy=busy(),active=VideoProcessingService.activeMode==MovieMode.UNBURN&&!VideoProcessingService.burnStudio&&!VideoProcessingService.series;
         String json=prefs.getString("tracks","[]");
         if(!json.equals(previousTracks)||prefs.contains("tracks")&&prefs.getBoolean("suggest",false))try{loadTracks(json);}catch(JSONException e){showText(status,Ui.t("Neveljaven shranjeni napredek filma."));return;}
         boolean has=prefs.contains("result"), picked=prefs.contains("id");

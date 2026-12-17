@@ -37,6 +37,7 @@ public final class BurnStudioActivity extends MediaScreen {
         cancel=button(root,"Prekliči obdelavo",()->startService(new Intent(this,VideoProcessingService.class).setAction("cancel")));
         retry=button(root,"Ponovi obdelavo",()->launch(prefs.getString("task","")));
         controls=column();root.addView(controls);
+        button(controls,"Zapeči podnapise za serijo (do 30 epizod)",()->startActivity(new Intent(this,SeriesActivity.class)));
         button(controls,"Izberi film (do 25 GB)",()->pick(FILM,null));
         movie=text(controls,"",16,false);
         button(controls,"Dodaj podnapise",()->pick(SUB,null));

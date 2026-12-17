@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.15.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.15.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.15.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.15.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.15.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.15.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -108,7 +108,11 @@ Izdaja nastane v `app/build/outputs/apk/release/app-release.apk`. Brez nastavitv
 
 Preizkusi vključujejo obdelavo in izvoz 30 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
 
-### Zapečenje in odstranjevanje podnapisov (1.15.0)
+### Zapečenje in odstranjevanje podnapisov (1.15.1)
+
+**Serije do 30 epizod**. V enem od obeh razdelkov izberi gumb za serijo in **Dodaj serijo**. Izberi do 30 videov, vsak do 25 GB. Za zapečenje dodaj še po eno datoteko podnapisov za vsako epizodo. Aplikacija jih poveže po imenih in številkah epizod. Pred začetkom preveri pare in jih po potrebi popravi z gumbom **Poveži z videom**. Izberi ciljno mapo in zaženi obdelavo. Aplikacija shranjuje vsako epizodo posebej. Po prekinitvi tapni **Nadaljuj**. Že zaključene epizode se preskočijo.
+
+Pri odstranjevanju v samodejnem načinu aplikacija za vsako epizodo najprej preveri ločene sledi. Če jih najde, jih odstrani brez ponovnega kodiranja. Če jih ni, uporabi obnovo slike z AI. Pri kombinaciji obeh vrst napisov izberi odstranitev zapečenih podnapisov. V seriji je območje samodejno. Za ročno izbiro območja in primerjavo pred in po obdelavi uporabi posamezen video.
 
 **Zapeči podnapise v video** odpre ločen delovni prostor za en film do 25 GB in eno datoteko podnapisov. Po uvozu lahko uporabiš **Samodejno sinhroniziraj** za lokalno analizo govora. V **Predogled in urejanje** preveri čase, popravi besedilo in izberi slog. **Zapri** shrani spremembe. Aplikacija pretvori vhodne podnapise v urejevalno besedilo. Slikovne SUP prebere z OCR. Pri ASS in SSA se lahko izvirni učinki in razporeditev izgubijo. Predvajanje v urejevalniku je odvisno od kodekov telefona.
 

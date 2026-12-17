@@ -75,4 +75,42 @@ public class FilmStudioTest {
                 assertNotEquals(lang,label,Ui.t(label));
         }
     }
+    @Test public void seriesAllowsThirtyVideosAndRejectsOversizeAndDuplicatePairs()throws Exception{
+        var store=SeriesWork.store(c,false);
+        try{
+            for(int i=1;i<=30;i++){
+                String name=String.format(java.util.Locale.ROOT,"Series.S01E%02d",i);
+                store.videos.add(SyncStore.item(name+".mkv").put("bytes",25_000_000_000L));
+                store.subs.add(0,SyncStore.item(name+".sl.srt"));
+            }
+            store.pair();store.save();
+            var items=SeriesWork.episodes(store,false);
+            assertEquals(30,items.length());
+            for(int i=0;i<30;i++)assertEquals(store.subs.get(29-i).getString("id"),items.getJSONObject(i).getString("id"));
+            assertEquals(30,SeriesWork.episodes(store,true).length());
+            store.videos.add(SyncStore.item("Series.S01E31.mp4"));
+            assertThrows(java.io.IOException.class,()->SeriesWork.episodes(store,true));
+            store.videos.remove(30);
+            store.videos.get(0).put("bytes",25_000_000_001L);
+            assertThrows(Exception.class,()->SeriesWork.episodes(store,true));
+            store.videos.get(0).put("bytes",1L);
+            store.subs.get(0).put("video",store.videos.get(0).getString("id"));
+            assertThrows(java.io.IOException.class,()->SeriesWork.episodes(store,false));
+            assertTrue(new SyncStore(c,true).videos.isEmpty());
+        }finally{SyncStore.delete(store.root);}
+    }
+    @Test public void bothSeriesPickersRequestMultipleFiles(){
+        for(boolean remove:new boolean[]{false,true}){
+            var screen=Robolectric.buildActivity(SeriesActivity.class,new Intent().putExtra("remove",remove)).setup();
+            try{
+                var root=screen.get().getWindow().getDecorView();
+                find(root,"Dodaj serijo").performClick();
+                assertTrue(shadowOf(screen.get()).getNextStartedActivityForResult().intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false));
+                if(!remove){
+                    find(root,"Dodaj podnapise").performClick();
+                    assertTrue(shadowOf(screen.get()).getNextStartedActivityForResult().intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false));
+                }
+            }finally{screen.pause().stop().destroy();}
+        }
+    }
 }

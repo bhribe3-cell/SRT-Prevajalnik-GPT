@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class VideoProcessingService extends Service {
     static final AtomicBoolean RUNNING = new AtomicBoolean(false);
     static volatile MovieMode activeMode;
-    static volatile boolean burnStudio;
+    static volatile boolean burnStudio,series,seriesRemove;
+    private volatile SeriesWork seriesWork;
     private volatile SyncWork studioWork;
     static volatile int downloadPercent = -1;
     static volatile boolean extracting;
@@ -46,6 +47,8 @@ public final class VideoProcessingService extends Service {
         MovieMode mode = MovieMode.from(intent == null ? null : intent.getExtras());
         if (RUNNING.get()) return START_NOT_STICKY;
         if (mode == MovieMode.IMAGE) { stopSelf(startId); return START_NOT_STICKY; }
+        series=mode==MovieMode.UNBURN&&intent!=null&&intent.hasExtra("series");
+        seriesRemove=series&&intent.getBooleanExtra("series",false);
         burnStudio=mode==MovieMode.UNBURN&&intent!=null&&intent.hasExtra("burnTask");
         extracting = intent != null && intent.getBooleanExtra("extract", true);
         mediaProgress = null; mediaError = "";
@@ -59,13 +62,14 @@ public final class VideoProcessingService extends Service {
             case SPEECH, YOUTUBE, STUDIO, URL, VOICE, UNBURN -> true;
             default -> false;
         };
-        if (translation && !exporting && !burnStudio) ApiUsage.begin(this, mode.directory, ApiUsage.selected(this));
+        if (translation && !exporting && !burnStudio && !series) ApiUsage.begin(this, mode.directory, ApiUsage.selected(this));
         downloadPercent = -1; urlPaused=false; activeMode = mode; cancelled = false; worker = new Thread(() -> process(mode,intent), "movie-subtitles"); worker.start();
         return START_NOT_STICKY;
     }
     private Notification notification(String message, MovieMode mode) {
         Intent activity = (mode == MovieMode.YOUTUBE_EXPORT ? MovieMode.YOUTUBE : mode).put(new Intent(this, mode == MovieMode.URL ? UrlVideoActivity.class : mode == MovieMode.UNBURN ? (burnStudio?BurnStudioActivity.class:UnburnActivity.class) : mode == MovieMode.VOICE ? VoiceActivity.class : (mode == MovieMode.BURN || mode == MovieMode.STUDIO_BURN) ? MediaBurnActivity.class : (mode == MovieMode.MEDIA || mode == MovieMode.STUDIO) ? MediaActivity.class : VideoActivity.class)).putExtra("extract", extracting);
-        if(mode==MovieMode.UNBURN)activity.putExtra("remove",true);
+        if(series)activity=new Intent(this,SeriesActivity.class).putExtra("remove",seriesRemove);
+        else if(mode==MovieMode.UNBURN)activity.putExtra("remove",true);
         PendingIntent open = PendingIntent.getActivity(this, 41 + mode.ordinal(), activity, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent cancel = PendingIntent.getService(this, 4, new Intent(this, VideoProcessingService.class).setAction("cancel"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_app).setContentTitle("SRT Prevajalnik GPT")
@@ -81,6 +85,7 @@ public final class VideoProcessingService extends Service {
         UrlWork currentUrl=urlWork;
         new Thread(() -> {
             if(studio!=null)studio.abort();
+            var batchSeries=seriesWork;if(batchSeries!=null)batchSeries.cancel();
             if (currentUrl!=null) currentUrl.cancel();
             if (activeMode == MovieMode.YOUTUBE || activeMode == MovieMode.YOUTUBE_EXPORT) {
                 var client = com.yausername.youtubedl_android.YoutubeDL.getInstance();
@@ -93,7 +98,8 @@ public final class VideoProcessingService extends Service {
             if (currentBurn != null) currentBurn.cancel(); if (currentBatch != null) currentBatch.cancel(); if (a != null) a.cancel(); if (timed != null) timed.cancel(); if (t != null) t.cancelActive(); }, "movie-cancel").start();
     }
     private void studioStatus(String message){
-        if(burnStudio)BurnStudioActivity.status(this,message);else UnburnWork.status(this,message);
+        if(series)SeriesWork.status(this,seriesRemove,message);
+        else if(burnStudio)BurnStudioActivity.status(this,message);else UnburnWork.status(this,message);
     }
     private void process(MovieMode mode, Intent intent) {
         VideoJobStore store = new VideoJobStore(this, mode); VideoJobStore.Job job = null;
@@ -123,6 +129,10 @@ public final class VideoProcessingService extends Service {
                     return;
                 }
                 if (mode == MovieMode.UNBURN) {
+                    if(series){
+                        seriesWork=new SeriesWork(this,seriesRemove,this::check,listener);
+                        seriesWork.run();return;
+                    }
                     if(burnStudio){
                         var task=new org.json.JSONObject(intent.getStringExtra("burnTask"));
                         String phase=switch(task.getString("action")){
@@ -254,7 +264,7 @@ public final class VideoProcessingService extends Service {
                 try { store.save(job); } catch (Exception ignored) {}
             }
         } finally {
-            studioWork=null;burnStudio=false;urlWork=null; mediaExport=null; unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
+            seriesWork=null;series=false;studioWork=null;burnStudio=false;urlWork=null; mediaExport=null; unburn=null; voice=null; youtubeExport = null; burn = null; batch = null; mediaProgress = null; speechApi = null; timedSpeechApi = null; translator = null;
             if (wake.isHeld()) wake.release(); activeMode = null; RUNNING.set(false); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
         }
     }

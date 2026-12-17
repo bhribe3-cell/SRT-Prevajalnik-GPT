@@ -1,4 +1,9 @@
 {
+  "Zapeči podnapise za serijo (do 30 epizod)": "Untertitel für eine Serie einbrennen (bis zu 30 Folgen)",
+  "Odpeči podnapise za serijo (do 30 epizod)": "Untertitel aus einer Serie entfernen (bis zu 30 Folgen)",
+  "Počisti seznam": "Liste leeren",
+  "Za vsako epizodo izberi eno datoteko podnapisov.": "Wähle eine Untertiteldatei pro Folge.",
+  "Samodejno odstrani ločene sledi. Če jih ni, uporabi obnovo slike z AI.": "Automatisch werden separate Spuren entfernt. Fehlen sie, wird das Bild mit KI rekonstruiert.",
   "Zapečenje in odstranjevanje podnapisov": "Untertitel einbrennen und entfernen",
   "Odpeči podnapise iz videa": "Untertitel aus Video entfernen",
   "Ponovi obdelavo": "Erneut verarbeiten",
