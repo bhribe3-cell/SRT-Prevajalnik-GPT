@@ -199,6 +199,7 @@ for action in ["Zapeči podnapise v video","Odpeči podnapise iz videa"]:
     time.sleep(1)
     click(action)
     time.sleep(1)
+    adb("shell","rm","-f","/data/local/tmp/action.xml","/data/local/tmp/cloud.xml")
     adb("shell","uiautomator","dump","/data/local/tmp/action.xml")
     nodes=ET.fromstring(adb("exec-out","cat","/data/local/tmp/action.xml"))
     visible=[(n.get("text"),n.get("bounds")) for n in nodes.iter("node") if n.get("text")]

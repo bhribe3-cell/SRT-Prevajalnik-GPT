@@ -23,7 +23,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.3-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.3-preizkus-arm64.apk -o old.apk
           zstd -qd -M256MB --patch-from=old.apk downloads/update-1150.zst -o new.apk
           echo "b56ad0cf9d64446915ab013d0d882bb6175278fa84968b0d40df70ce6159dcb7  old.apk" | sha256sum -c
-          echo "ba59d4482b1ec031e480614065c107ab0168dfab5e49ef207482743968535a50  new.apk" | sha256sum -c
+          echo "7797fc05a99906ec371def7e99c8b3d10e36b392360f22f287bc13157b86624b  new.apk" | sha256sum -c
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -44,8 +44,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run watch 50142119495 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
-          gh run watch 50142119532 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh run watch 50144451250 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh run watch 50144451219 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
   publish:
     needs: [verify-update, source-tests]
     runs-on: ubuntu-latest
@@ -63,9 +63,9 @@ jobs:
           curl -fsSL --retry 3 https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.3-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.3-preizkus-arm64.apk -o old.apk
           zstd -qd -M256MB --patch-from=old.apk update-1150.zst -o "$asset"
           tag=v1.15.0-preizkus-arm64
-          echo "ba59d4482b1ec031e480614065c107ab0168dfab5e49ef207482743968535a50  $asset" | sha256sum -c
+          echo "7797fc05a99906ec371def7e99c8b3d10e36b392360f22f287bc13157b86624b  $asset" | sha256sum -c
           if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target d1c537e06acada89d81f8e4ee4a7cee3ec018daf --prerelease --title "SRT Prevajalnik GPT 1.15.0 – Zapečenje in odstranjevanje podnapisov (ARM64)" --notes-file release-1150.md
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target 131296e52ca9fbb9326cb2e6e0be814343233237 --prerelease --title "SRT Prevajalnik GPT 1.15.0 – Zapečenje in odstranjevanje podnapisov (ARM64)" --notes-file release-1150.md
           fi
           assets=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           if ! grep -Fxq "$asset" <<< "$assets"; then
