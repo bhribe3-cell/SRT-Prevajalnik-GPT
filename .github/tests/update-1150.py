@@ -57,6 +57,7 @@ def click(label):
             width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1])
             adb("shell", "input", "swipe", str(width//2), str(height*3//4), str(width//2), str(height//3), "420")
         time.sleep(0.5)
+    print(adb("logcat","-d","-t","120","ActivityTaskManager:I","AndroidRuntime:E","*:S").decode(errors="replace"),flush=True)
     raise AssertionError(f"Missing {label!r}. Visible labels: {labels}")
 
 
@@ -195,7 +196,16 @@ for action in ["Zapeči podnapise v video","Odpeči podnapise iz videa"]:
     adb("shell","am","force-stop",PACKAGE)
     launch()
     click("Zapečenje in odstranjevanje podnapisov")
+    time.sleep(1)
     click(action)
+    time.sleep(1)
+    adb("shell","uiautomator","dump","/data/local/tmp/action.xml")
+    nodes=ET.fromstring(adb("exec-out","cat","/data/local/tmp/action.xml"))
+    visible=[(n.get("text"),n.get("bounds")) for n in nodes.iter("node") if n.get("text")]
+    print("After opening",action,visible,flush=True)
+    if any(t=="Odpeči podnapise iz videa" for t,b in visible):
+        click(action)
+        time.sleep(1)
     click("Odpri iz oblaka")
     adb("shell","uiautomator","dump","/data/local/tmp/cloud.xml")
     labels={n.get("text") for n in ET.fromstring(adb("exec-out","cat","/data/local/tmp/cloud.xml")).iter("node")}
