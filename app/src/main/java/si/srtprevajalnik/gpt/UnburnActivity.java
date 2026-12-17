@@ -196,36 +196,40 @@ public final class UnburnActivity extends MediaScreen {
     }
     private boolean busy(){return starting||VideoProcessingService.RUNNING.get()||TranslationService.RUNNING.get()||MainActivity.FILE_IO.get();}
     private void error(Exception e){UnburnWork.status(this,"Napaka · "+MediaBatch.message(e));refresh();}
+    private static void showText(TextView view,String value){
+        if(!value.contentEquals(view.getText()))view.setText(value);
+    }
     private void refresh(){
         if(raw==null)return;
         boolean busy=busy(),active=VideoProcessingService.activeMode==MovieMode.UNBURN&&!VideoProcessingService.burnStudio;
         String json=prefs.getString("tracks","[]");
-        if(!json.equals(previousTracks)||prefs.contains("tracks")&&prefs.getBoolean("suggest",false))try{loadTracks(json);}catch(JSONException e){status.setText(Ui.t("Neveljaven shranjeni napredek filma."));return;}
+        if(!json.equals(previousTracks)||prefs.contains("tracks")&&prefs.getBoolean("suggest",false))try{loadTracks(json);}catch(JSONException e){showText(status,Ui.t("Neveljaven shranjeni napredek filma."));return;}
         boolean has=prefs.contains("result"), picked=prefs.contains("id");
         boolean clean=!mode.equals("scan"),captions=mode.equals("scan")||mode.equals("both");
         boolean strip=mode.equals("strip");
         maskControls.setVisibility(strip?View.GONE:View.VISIBLE);
         cloudOpen.setEnabled(!busy);cloudSave.setEnabled(!busy);
-        folderLabel.setText(prefs.contains("folder")?DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("folder",""))):"");
-        detection.setText(!picked||!prefs.contains("tracks")?"":Ui.t("Ločene podnapisne sledi")+" · "+(indices.size()-2)
+        showText(folderLabel,prefs.contains("folder")?DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("folder",""))):"");
+        showText(detection,!picked||!prefs.contains("tracks")?"":Ui.t("Ločene podnapisne sledi")+" · "+(indices.size()-2)
             +(prefs.contains("pixels")?"\n"+Ui.t(prefs.getBoolean("pixels",false)?"V vzorcu je zaznano besedilo v sliki.":"V vzorcu ni zaznanega besedila. Preveri predogled."):""));
-        start.setText(Ui.t(mode.equals("scan")?"Začni / nadaljuj":"Odstrani podnapise"));
+        String actionLabel=Ui.t(mode.equals("scan")?"Začni / nadaljuj":"Odstrani podnapise");
 
         extraction.setVisibility(clean?View.GONE:View.VISIBLE);cleanup.setVisibility(clean?View.VISIBLE:View.GONE);
         subtitleControls.setVisibility(captions?View.VISIBLE:View.GONE);raw.setVisibility(clean?View.GONE:View.VISIBLE);
         estimate.single(prefs.getString("uri",""),captions && translate.isChecked() && !language.source().equals(language.target()));
         translate.setVisibility(captions?View.VISIBLE:View.GONE);
-        for(int i=0;i<modes.getChildCount();i++)modes.getChildAt(i).setEnabled(!busy);
-        modes.getChildAt(3).setEnabled(!busy&&indices.size()>2);
+        for(int i=0;i<modes.getChildCount();i++)
+            modes.getChildAt(i).setEnabled(!busy&&(i!=3||indices.size()>2));
         manual.setEnabled(!busy);maskButton.setEnabled(!busy && picked);folderButton.setEnabled(!busy);
         container.setEnabled(!busy);videoPreview.setEnabled(!busy && picked);
         pick.setEnabled(!busy);start.setEnabled(!busy && picked && (!strip||indices.size()>2));cancel.setEnabled(active);
-        file.setText(prefs.getString("name",""));tracks.setEnabled(!busy);region.setEnabled(!busy);language.source.setEnabled(!busy);
+        showText(file,prefs.getString("name",""));tracks.setEnabled(!busy);region.setEnabled(!busy);language.source.setEnabled(!busy);
         language.target.setEnabled(!busy && captions && translate.isChecked());translate.setEnabled(!busy);
         preview.setEnabled(!busy && has);save.setEnabled(!busy && has);format.setEnabled(!busy && has);
         raw.setEnabled(!busy && indices.size()>2 && tracks.getSelectedItemPosition()!=1);
         String msg=prefs.getString("status","");
-        if(!busy&&(msg.startsWith("Napaka")||msg.equals("Ustavljeno")))start.setText(Ui.t("Ponovi obdelavo")+" · "+start.getText());
+        if(!busy&&(msg.startsWith("Napaka")||msg.equals("Ustavljeno")))actionLabel=Ui.t("Ponovi obdelavo")+" · "+actionLabel;
+        showText(start,actionLabel);
         if(!busy && msg.equals("V obdelavi"))msg="Prekinjeno – nadaljuj";
         var progress=active?VideoProcessingService.mediaProgress:null;
         int pct=progress==null?(msg.equals("Končano")?100:0):progress.percent();
@@ -234,7 +238,7 @@ public final class UnburnActivity extends MediaScreen {
             String lang=prefs.getString("resultLanguage","auto");
             details+="\n"+Ui.t("Jezik podnapisov")+" · "+(lang.equals("auto")?Ui.t("Samodejno"):TargetLanguage.fromCode(lang));
         }
-        status.setText(details.strip());
+        showText(status,details.strip());
     }
     @Override protected void onResume(){super.onResume();if(!menu)handler.post(tick);}
     @Override protected void onPause(){handler.removeCallbacks(tick);super.onPause();}

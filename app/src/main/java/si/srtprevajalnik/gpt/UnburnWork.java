@@ -17,7 +17,7 @@ final class UnburnWork {
     private final OpenAiTranslator.Cancel check;
     private final MediaBatch.Listener listener;
     private volatile MediaAudio tools;
-    private int progressBase=0,progressSpan=100;
+    private int progressBase=0,progressSpan=100,lastPercent;
     private volatile OpenAiTranslator translator;
     UnburnWork(Context c, OpenAiTranslator.Cancel check,MediaBatch.Listener listener) {this.c=c;this.check=check;this.listener=listener;}
     static SharedPreferences settings(Context c){return c.getSharedPreferences("unburn-selection",0);}
@@ -31,8 +31,12 @@ final class UnburnWork {
         return f;
     }
     void cancel(){var ff=tools;if(ff!=null)ff.cancel();var t=translator;if(t!=null)t.cancelActive();}
-    private void update(String phase,int n){listener.update(new MediaBatch.Progress("unburn",phase,Math.max(0,Math.min(progressBase+n*progressSpan/100,100))));}
+    private void update(String phase,int n){
+        lastPercent=Math.max(lastPercent,Math.min(progressBase+n*progressSpan/100,100));
+        listener.update(new MediaBatch.Progress("unburn",phase,lastPercent));
+    }
     void run(Intent spec) throws Exception {
+        lastPercent=0;
         var p=settings(c);
         String id=spec.getStringExtra("id");
         if(!Objects.equals(id,p.getString("id","")))throw new IOException("Izbrani rezultat ni več na voljo.");

@@ -212,7 +212,8 @@ final class MediaBurn {
                 if (line.startsWith("out_time_us=") && duration > 0) {
                     try {
                         int percent = (int)Math.max(0,Math.min(99,Long.parseLong(line.substring(12))/(duration*10000)));
-                        if (percent != previous) { progress.accept(percent); previous=percent; }
+                        // Interleaved audio and video packets can report an earlier output timestamp.
+                        if (percent > previous) { progress.accept(percent); previous=percent; }
                     } catch (NumberFormatException ignored) {}
                 } else if (!line.contains("=") && !line.isBlank()) diagnostic = line;
             }
