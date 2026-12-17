@@ -28,18 +28,32 @@ final class TimedSpeechTranscriber {
     List<VideoTimeline.Interval> transcribeStudio(SpeechTranscriptionEngine.Audio audio, OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
         return transcribe(audio,cancel,3,"auto".equals(source));
     }
-    private List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio,
-            OpenAiSpeechTranscriber.Cancel cancel, int retries, boolean detectLanguage) throws Exception {
+    private enum Mode { DIARIZED, WHISPER, SYNC }
+
+    // Sync uses the user's subtitle text. An invalid reply can be recovered
+    // from the same local waveform without paying for another transcription.
+    List<VideoTimeline.Interval> transcribeSync(SpeechTranscriptionEngine.Audio audio,
+            OpenAiSpeechTranscriber.Cancel cancel) throws Exception {
+        validateAudio(audio);
+        return requestSegments(audio, cancel, Mode.SYNC, new OpenAiSpeechTranscriber.UploadBudget(3));
+    }
+
+    private static void validateAudio(SpeechTranscriptionEngine.Audio audio) throws IOException {
         if (audio == null || audio.wave() == null || audio.wave().length <= 44 || audio.wave().length > VideoTimeline.MAX_AUDIO_UPLOAD_BYTES || audio.endMs() <= audio.startMs())
             throw new IOException("Neveljaven zvočni odsek.");
         byte[] wave = audio.wave();
         if (wave[0] != 'R' || wave[1] != 'I' || wave[2] != 'F' || wave[3] != 'F' || wave[8] != 'W' || wave[9] != 'A' || wave[10] != 'V' || wave[11] != 'E') throw new IOException("Zvočni odsek ni WAV.");
+    }
+
+    private List<VideoTimeline.Interval> transcribe(SpeechTranscriptionEngine.Audio audio,
+            OpenAiSpeechTranscriber.Cancel cancel, int retries, boolean detectLanguage) throws Exception {
+        validateAudio(audio);
         var budget = new OpenAiSpeechTranscriber.UploadBudget(4);
         InvalidResponse speechProblem = null;
         for (int attempt = 0; ; attempt++) {
             cancel.check();
             try {
-                var parts = requestSegments(audio, cancel, detectLanguage || attempt > 0, budget);
+                var parts = requestSegments(audio, cancel, detectLanguage || attempt > 0 ? Mode.WHISPER : Mode.DIARIZED, budget);
                 if (speechProblem != null && parts.isEmpty())
                     throw new InvalidResponse("Ponovni prepis ni potrdil govora. " + speechProblem.getMessage());
                 return parts;
@@ -53,7 +67,8 @@ final class TimedSpeechTranscriber {
     }
 
     private List<VideoTimeline.Interval> requestSegments(SpeechTranscriptionEngine.Audio audio,
-            OpenAiSpeechTranscriber.Cancel cancel, boolean useWhisper, OpenAiSpeechTranscriber.UploadBudget budget) throws Exception {
+            OpenAiSpeechTranscriber.Cancel cancel, Mode mode, OpenAiSpeechTranscriber.UploadBudget budget) throws Exception {
+        boolean useWhisper = mode != Mode.DIARIZED;
         String boundary = "srt-" + UUID.randomUUID();
         String fields = field(boundary, "model", useWhisper ? "whisper-1" : "gpt-4o-transcribe-diarize")
             + field(boundary, "response_format", useWhisper ? "verbose_json" : "diarized_json");
@@ -67,7 +82,7 @@ final class TimedSpeechTranscriber {
         JSONObject response = null;
         try {
             response = new JSONObject(raw);
-            var result = parse(response, audio);
+            var result = parse(response, audio, mode);
             String language=response.optString("language","");
             for (var candidate:TargetLanguage.values())
                 if (candidate.code.equalsIgnoreCase(language) || candidate.prompt.equalsIgnoreCase(language))
@@ -94,7 +109,7 @@ final class TimedSpeechTranscriber {
         return false;
     }
 
-    private static List<VideoTimeline.Interval> parse(JSONObject response, SpeechTranscriptionEngine.Audio audio) throws Exception {
+    private static List<VideoTimeline.Interval> parse(JSONObject response, SpeechTranscriptionEngine.Audio audio, Mode mode) throws Exception {
         Object full = response.opt("text"); Object rawSegments = response.opt("segments");
         if (!(full instanceof String transcript)) throw new InvalidResponse("V odgovoru OpenAI manjka časovno označen prepis.");
         if (!(rawSegments instanceof JSONArray segments)) {
@@ -102,6 +117,11 @@ final class TimedSpeechTranscriber {
             throw new InvalidResponse("V odgovoru OpenAI manjka časovno označen prepis.");
         }
         List<VideoTimeline.Interval> result = new ArrayList<>(); StringBuilder combined = new StringBuilder(); long length = audio.endMs() - audio.startMs();
+        // Whisper may round the last spoken segment up to the next whole second.
+        // Ignore trailing whitespace labels, but still validate every response entry below.
+        int lastSpeech = segments.length() - 1;
+        while (lastSpeech >= 0 && segments.getJSONObject(lastSpeech).opt("text") instanceof String label && blank(label))
+            lastSpeech--;
         for (int i = 0; i < segments.length(); i++) {
             JSONObject part = segments.getJSONObject(i); Object text = part.opt("text"), start = part.opt("start"), end = part.opt("end");
             if (!(text instanceof String words)) throw new InvalidResponse("Pri govornem odseku " + (i + 1) + " manjka besedilo.");
@@ -113,9 +133,16 @@ final class TimedSpeechTranscriber {
             if (fromMs > toMs && fromMs - toMs <= 100) {
                 double swap = fromMs; fromMs = toMs; toMs = swap;
             }
-            // Keep a small overhang at either edge only when the interval intersects this upload.
+            // For synchronization we need only the portion of a speech interval
+            // inside this upload. Do not extrapolate into the following window.
+            // Text transcription retains its stricter completeness safeguards.
+            double endLimit = length + MAX_EDGE_DRIFT_MS;
+            if (mode == Mode.SYNC)
+                endLimit = length + 1000; // Beyond one second use local activity detection instead.
+            else if (mode == Mode.WHISPER && i == lastSpeech && fromMs >= 0 && length >= 1000)
+                endLimit = Math.max(endLimit, Math.ceil(length / 1000.0) * 1000);
             if (!Double.isFinite(fromMs) || !Double.isFinite(toMs) || toMs <= fromMs || fromMs >= length ||
-                toMs <= 0 || fromMs < -MAX_EDGE_DRIFT_MS || toMs > length + MAX_EDGE_DRIFT_MS) throw new InvalidResponse(String.format(Locale.ROOT,
+                toMs <= 0 || fromMs < -MAX_EDGE_DRIFT_MS || toMs > endLimit) throw new InvalidResponse(String.format(Locale.ROOT,
                     "Govorni odsek %d ima začetek %s s in konec %s s pri dolžini posnetka %.3f s.", i + 1, start, end, length / 1000.0));
             fromMs = Math.max(0, fromMs);
             toMs = Math.min(length, toMs);

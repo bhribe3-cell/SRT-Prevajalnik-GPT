@@ -2,10 +2,11 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.13.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.13.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.13.0-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.15.1 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.15.1-preizkus-arm64/SRT-Prevajalnik-GPT-1.15.1-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
+- **AI-sinhronizacija in urejanje podnapisov** uskladi obstoječe podnapise z govorom ali drugo datoteko. Omogoča tudi ročne popravke, predogled, skupne sloge, izvoz in vžig v nov MP4.
 - **Prevajanje in pretvorba podnapisov** ima dve čakalni vrsti. **Prevod podnapisov** shrani izvorni in ciljni jezik ob dodajanju vsake datoteke. **Pretvorba podnapisov** dela na telefonu brez ključa API. Izberi obliko vsake datoteke posebej ali uporabi isto obliko in velikost za celotno vrsto. Vsaka vrsta sprejme do 30 datotek, par IDX in SUB šteje kot ena. Rezultate lahko shraniš posamično, v mapo ali v skupni ZIP.
 - **AI API ključ (AI API Key)** odpre nastavitve za ključ in model. Po shranjevanju ključa in ob ponovnem odprtju nastavitev aplikacija osveži seznam modelov za račun. **Preveri ključ in povezavo** to naredi ročno. **Preizkusi prevod z izbranim modelom** pošlje en kratek plačljiv primer v Responses API. Preveri tudi, ali model vrne veljaven strukturiran prevod. Če račun prikazuje več navedenih modelov GPT-6, lahko z gumbom **Preizkusi dostopne modele GPT-6** pošlješ en plačljiv primer vsakemu od njih in pregledaš rezultate.
 - Modri gumb **Pretvorba videa v zvok ter zvoka v datoteko s podnapisi** odpre **Video v zvok** in **Zvok v podnapise**. Prvi sklop pretvori prvo zvočno sled videa do 25 GB v MP3, M4A, zvočni MP4, AAC, WAV, FLAC, OGG Vorbis, WMA, Opus ali AC3. Izločanje govora uporabi nevronsko zmanjšanje šuma in filter ponavljajoče se glasbene spremljave. Drugi sklop sprejme do 30 zvočnih datotek, po odsekih prepozna govor in uporabi izbrana jezika. Rezultate lahko urediš ter večkrat izvoziš posamično, v mapo ali ZIP. Za slikovni SUP in DVD SUB/IDX izberi tudi velikost pisave.
@@ -107,7 +108,21 @@ Izdaja nastane v `app/build/outputs/apk/release/app-release.apk`. Brez nastavitv
 
 Preizkusi vključujejo obdelavo in izvoz 30 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
 
-### Unburn Subtitles – Odpeči podnapise iz videa (1.7.0)
+### Zapečenje in odstranjevanje podnapisov (1.15.1)
+
+**Serije do 30 epizod**. V enem od obeh razdelkov izberi gumb za serijo in **Dodaj serijo**. Izberi do 30 videov, vsak do 25 GB. Za zapečenje dodaj še po eno datoteko podnapisov za vsako epizodo. Aplikacija jih poveže po imenih in številkah epizod. Pred začetkom preveri pare in jih po potrebi popravi z gumbom **Poveži z videom**. Izberi ciljno mapo in zaženi obdelavo. Aplikacija shranjuje vsako epizodo posebej. Po prekinitvi tapni **Nadaljuj**. Že zaključene epizode se preskočijo.
+
+Pri odstranjevanju v samodejnem načinu aplikacija za vsako epizodo najprej preveri ločene sledi. Če jih najde, jih odstrani brez ponovnega kodiranja. Če jih ni, uporabi obnovo slike z AI. Pri kombinaciji obeh vrst napisov izberi odstranitev zapečenih podnapisov. V seriji je območje samodejno. Za ročno izbiro območja in primerjavo pred in po obdelavi uporabi posamezen video.
+
+**Zapeči podnapise v video** odpre ločen delovni prostor za en film do 25 GB in eno datoteko podnapisov. Po uvozu lahko uporabiš **Samodejno sinhroniziraj** za lokalno analizo govora. V **Predogled in urejanje** preveri čase, popravi besedilo in izberi slog. **Zapri** shrani spremembe. Aplikacija pretvori vhodne podnapise v urejevalno besedilo. Slikovne SUP prebere z OCR. Pri ASS in SSA se lahko izvirni učinki in razporeditev izgubijo. Predvajanje v urejevalniku je odvisno od kodekov telefona.
+
+Izberi MP4 ali MKV in kakovost H.264. CRF 17 daje višjo kakovost in praviloma večjo datoteko kot CRF 20 ali 25. V MKV se zvok kopira, v MP4 se zvok razen AAC pretvori v AAC. **Zapeči podnapise** ustvari nov video. Ponovni zagon prekinjenega kodiranja začne pri prvi sličici.
+
+**Odpeči podnapise iz videa** prikaže število ločenih sledi. Če jih najde, predlaga **Odstrani ločene sledi brez izgube kakovosti** in MKV. FFmpeg kopira slikovne in zvočne tokove brez ponovnega kodiranja. Če vsebnik kodeka ne sprejme, izberi drugo obliko. Ločeni podnapisi se odstranijo vsi hkrati. Napisi, vrisani v sliko, pri tem ostanejo. Hiter pregled do petih sličic z OCR lahko spregleda podnapise ali zazna besedilo v prizoru. Za zapečene podnapise uporabi obnovo slike in preveri rezultat.
+
+V obeh razdelkih **Odpri iz oblaka** in **Shrani v oblak** uporabita Androidov izbirnik datotek. Račun Google Drive, OneDrive ali pCloud mora biti povezan prek ponudnika dokumentov s podporo za izbrano opravilo. Če ponudnik ne podpira pisanja v mape, uporabi RSAF. Napredek shranjevanja meri prenos ponudniku na napravi. Ta lahko sinhronizacijo s strežnikom dokonča pozneje. Za neiskalne vire in za izhodni video je potreben prostor na telefonu.
+
+### Pridobivanje podnapisov
 
 Izberi film. **Samodejno** poišče ločeno podnapisno sled in pri izbiri upošteva izvorni jezik. Posamezno sled lahko izbereš po številki, jeziku in kodeku. Za besedilo, ki je del slike, izberi **Vrisani podnapisi (OCR)**. Območje lahko omejiš na spodnjo ali zgornjo polovico, če so v sliki tudi napisi ali logotipi.
 
@@ -115,10 +130,28 @@ Telefon z lokalnim Tesseractom prebere podnapise brez računa OpenAI. Preveri š
 
 ### Pridobivanje in odstranjevanje zapečenih podnapisov
 
-V modulu **Unburn Subtitles** izberi pridobivanje podnapisov, odstranitev iz slike ali oboje. Pri združeni obdelavi aplikacija najprej shrani SRT v izbrano mapo, nato vanjo izvozi nov MP4 ali MKV. Za primerjavo odpri **Predogled videoposnetka** in predvajaj isti odsek izvirnika in očiščenega filma. Za majhne ali nenavadno postavljene napise lahko območje označiš na sličici ali vneseš njegove meje v odstotkih. Ročna maska deluje na celotnem trajanju videa.
+V razdelku **Odpeči podnapise iz videa** izberi pridobivanje podnapisov, odstranitev iz slike ali oboje. Pri združeni obdelavi aplikacija najprej shrani SRT v izbrano mapo, nato vanjo izvozi nov MP4 ali MKV. Za primerjavo odpri **Predogled videoposnetka** in predvajaj isti odsek izvirnika in očiščenega filma. Za majhne ali nenavadno postavljene napise lahko območje označiš na sličici ali vneseš njegove meje v odstotkih. Ročna maska deluje na celotnem trajanju videa.
 
 Za zaznavo aplikacija uporabi lokalni OCR štirikrat na sekundo. Za rekonstrukcijo uporabi [MI-GAN za LiteRT](https://huggingface.co/litert-community/MI-GAN-512-Places2-LiteRT/tree/179a35d8e8a518f6253f9c42fc9b412c6438cf7c) ter prenos obnovljenih delov med sosednjimi sličicami. Model je priložen aplikaciji. Odstranjevanje deluje brez strežnika, prijave in plačila na minuto. Izbirni prevod besedila uporablja uporabnikov OpenAI API. Model oceni zakrito ozadje. Pri premikih, velikih maskah ali bliskih so možni vidni artefakti. Zelo kratki napisi lahko padejo med dva vzorca OCR.
 
 Za obdelavo celovečernega filma je potreben prostor za delno obnovljene sličice, novo kodirano datoteko in njeno kopijo v izbrani mapi. Potreben čas je odvisen od ločljivosti, gibanja in hitrosti telefona. Aplikacija ohrani potrjene 30-sekundne bloke in omogoča preklic. Pri združljivem vsebniku kopira zvočne sledi, pri zvoku, ki ga MP4 ne more vsebovati, uporabi AAC. Za ohranitev takšne zvočne sledi izberi MKV. Nov video se kodira v H.264.
 
 Model MI-GAN je distribuiran pod licenco MIT (app/src/main/assets/licenses/migan.txt). SHA-256 datoteke migan.tflite je ef53f8dca69e5ce29629441128322c4d9a0a527b2a043703e0ab497f2463c25f.
+
+## AI-sinhronizacija in urejanje podnapisov
+
+Različica 1.14.3 poveže več podnapisov z isto epizodo. Prepozna tudi zapisa 1x02 in Season 1 Episode 2. Ko za podnapise manjka video, tapni ime podnapisov v opozorilu in izberi video s seznama ali **Dodaj film**. Nato znova tapni **Sinhroniziraj izbrane** ali **Sinhroniziraj vse**. Pri obdelavi več datotek lahko izbereš **Sinhroniziraj samo povezane**. Nepovezane datoteke ostanejo na seznamu.
+
+Različica 1.14.2 pri AI-sinhronizaciji popravi do sekundo prepozen konec govora tako, da ga omeji na dejansko dolžino posnetka. Če časov ni mogoče uporabiti, telefon lokalno analizira isti del zvoka, označi pripadajoče podnapise za pregled in nadaljuje. Napake povezave, ključa ali dobroimetja še vedno ustavijo postopek. Izvirno besedilo se ohrani.
+
+Če se je postopek ustavil v različici 1.14.0 ali 1.14.1, namesti posodobitev in v turkiznem modulu izberi **Nadaljuj**. Aplikacija ponovno pripravi zvok ter uporabi že potrjene prepise istega posnetka. Nepotrjeni del se znova pošlje v OpenAI. Za nove dele se shranjujejo samo časi in podatek o lokalni analizi.
+
+
+1. Na turkiznem gumbu izberi film, serijo ali njeno mapo s podmapami. Dodaj do 30 videov (vsak do 25 GB) in do 30 datotek s podnapisi. Pri VobSub izberi IDX in SUB skupaj. Za besedilni MicroDVD brez navedene hitrosti aplikacija uporabi 25 FPS. SUP in VobSub se prebereta z lokalnim OCR. Preveri znake in prelome.
+2. Na seznamu preveri povezave po imenu ali oznakah, kot sta S02E03 in 2x03. Z gumbom **Poveži z videom** popravi povezavo. Za urejanje, ročni zamik in referenčno usklajevanje video ni potreben.
+3. Način **Hitra** uporablja FFmpeg in lokalno analizo aktivnosti zvoka v 20-ms oknih. **Napredna** po potrditvi pošlje samo odseke prve zvočne sledi v plačljivi OpenAI Whisper. Aplikacija ponovno uporabi že potrjene prepise istega zvoka. Oba načina primerjata časovne vzorce, zato se jezik besedila in govora lahko razlikujeta. Ne prevajata besedila. Pri referenčni datoteki z enakim številom vrstic se prenesejo časi po vrsti, sicer se primerja aktivnost obeh datotek.
+4. Iskanje preveri do dve minuti zamika ter razmerja 23,976 / 24 / 25 / 29,97 / 30 FPS in postopno odstopanje do ±5 %. Za večji zamik najprej uporabi ročni popravek v ms. Ocenjeni faktor hitrosti ni meritev FPS iz datoteke SRT. Različni rezi, glasba in prekrivanje govora zmanjšajo zanesljivost. Oranžne oznake in gumb **⚠ Naslednji za pregled** pomagajo preveriti rezultat.
+5. V urejevalniku spreminjaj besedilo in čase ter potrdi popravek. Oblikovanje shrani za izbrano epizodo ali za vse. Velikosti in razmiki so v enotah platna ASS 512 × 288, barve v zapisu #RRGGBB, položaj pa v odstotkih. Za manjkajoče pisave se uporabi nadomestna, uvoziš lahko svoje TTF/OTF. Predvajalnik podpira kodeke naprave. Videz je približek izrisa libass.
+6. Izberi mapo ali oblačno lokacijo. Ponudnik mora prek sistemskega izbirnika omogočiti dostop do mape. Za Google Drive, OneDrive, pCloud, Dropbox ali skupno mapo računalnika uporabi združljivo aplikacijo oziroma povezavo prek RSAF. Za celotni slog izberi ASS ali trajni vžig. Pri vžigu FFmpeg na novo kodira sliko H.264 (CRF 17), kopira AAC, ostali zvok pretvori v AAC. Izvirniki ostanejo ločeni.
+
+Obdelava je zaporedna. Za zvok računaj približno 115 MB začasnega prostora na uro, za neiskalne vire še kopijo vhodnega videa, za vžig pa prostor za nov MP4. **Premor** shrani mesto v vrsti. **Nadaljuj** začne nedokončano epizodo znova in pri Whisperju uporabi shranjene odseke. Nedokončana zahteva API se lahko ponovi. ZIP se ob prekinitvi sestavi znova. **Prekliči** opusti preostanek vrste in ohrani potrjene rezultate. Izbris s seznama odstrani tudi lokalne kopije in pripadajoče popravke.

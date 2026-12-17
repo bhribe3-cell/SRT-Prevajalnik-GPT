@@ -141,7 +141,7 @@ final class MediaBurn {
             if (!DocumentsContract.deleteDocument(context.getContentResolver(),uri)) throw new IOException("Nedokončanega filma ni mogoče odstraniti.");
         } catch (FileNotFoundException alreadyGone) { /* Already removed. */ }
     }
-    private static boolean sameDocument(Uri a, Uri b) {
+    static boolean sameDocument(Uri a, Uri b) {
         if (a.equals(b)) return true;
         if (!Objects.equals(a.getAuthority(),b.getAuthority())) return false;
         try { return DocumentsContract.getDocumentId(a).equals(DocumentsContract.getDocumentId(b)); }
@@ -197,7 +197,7 @@ final class MediaBurn {
             "-sn","-dn","-vf",filter,"-c:v","libx264","-preset","veryfast","-crf",String.valueOf(crf),"-threads:v","4",
             "-pix_fmt",(width%2==0 && height%2==0) ? "yuv420p" : "yuv444p","-fps_mode:v","passthrough"));
         for (int i=0;i<audioCodecs.size();i++) {
-            boolean copy = audioCodecs.get(i).equals("aac");
+            boolean copy = output.getName().endsWith(".mkv") || audioCodecs.get(i).equals("aac");
             args.addAll(List.of("-c:a:"+i,copy ? "copy" : "aac"));
             if (!copy) args.addAll(List.of("-b:a:"+i,"192k"));
         }
@@ -212,7 +212,8 @@ final class MediaBurn {
                 if (line.startsWith("out_time_us=") && duration > 0) {
                     try {
                         int percent = (int)Math.max(0,Math.min(99,Long.parseLong(line.substring(12))/(duration*10000)));
-                        if (percent != previous) { progress.accept(percent); previous=percent; }
+                        // Interleaved audio and video packets can report an earlier output timestamp.
+                        if (percent > previous) { progress.accept(percent); previous=percent; }
                     } catch (NumberFormatException ignored) {}
                 } else if (!line.contains("=") && !line.isBlank()) diagnostic = line;
             }

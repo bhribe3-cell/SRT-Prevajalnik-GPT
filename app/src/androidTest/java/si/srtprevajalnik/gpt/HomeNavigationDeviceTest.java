@@ -54,6 +54,11 @@ public class HomeNavigationDeviceTest {
                         assertNull(find(root,"Zapeči podnapise v film"));
                     }
                     if (title.equals(HomeActivity.YOUTUBE)) assertNotNull(find(root,"Zapeči podnapise v film"));
+                    if (title.equals(HomeActivity.UNBURN)) {
+                        assertNotNull(find(root,"Zapeči podnapise v video"));
+                        assertNotNull(find(root,"Odpeči podnapise iz videa"));
+                        child.finish();return;
+                    }
                     if (title.equals(HomeActivity.MEDIA)) find(root, "Zvok v podnapise").performClick();
                     for (String label : child instanceof MainActivity ? new String[]{"Prevod iz","Prevod v"} : new String[]{"Izvorni jezik", "Ciljni jezik"}) {
                         Spinner selector = root.findViewById(find(root, label).getLabelFor());

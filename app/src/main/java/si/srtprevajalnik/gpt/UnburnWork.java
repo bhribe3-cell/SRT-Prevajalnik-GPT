@@ -17,9 +17,13 @@ final class UnburnWork {
     private final OpenAiTranslator.Cancel check;
     private final MediaBatch.Listener listener;
     private volatile MediaAudio tools;
-    private int progressBase=0,progressSpan=100;
+    private int progressBase=0,progressSpan=100,lastPercent;
     private volatile OpenAiTranslator translator;
-    UnburnWork(Context c, OpenAiTranslator.Cancel check,MediaBatch.Listener listener) {this.c=c;this.check=check;this.listener=listener;}
+    private final SharedPreferences selection;
+    UnburnWork(Context c, OpenAiTranslator.Cancel check,MediaBatch.Listener listener){this(c,check,listener,settings(c));}
+    UnburnWork(Context c,OpenAiTranslator.Cancel check,MediaBatch.Listener listener,SharedPreferences selection){
+        this.c=c;this.check=check;this.listener=listener;this.selection=selection;
+    }
     static SharedPreferences settings(Context c){return c.getSharedPreferences("unburn-selection",0);}
     static void status(Context c,String status){settings(c).edit().putString("status",status).apply();}
     static File job(Context c,String id){return new File(new File(c.getFilesDir(),"unburn-jobs"),UUID.fromString(id).toString());}
@@ -31,14 +35,18 @@ final class UnburnWork {
         return f;
     }
     void cancel(){var ff=tools;if(ff!=null)ff.cancel();var t=translator;if(t!=null)t.cancelActive();}
-    private void update(String phase,int n){listener.update(new MediaBatch.Progress("unburn",phase,Math.max(0,Math.min(progressBase+n*progressSpan/100,100))));}
+    private void update(String phase,int n){
+        lastPercent=Math.max(lastPercent,Math.min(progressBase+n*progressSpan/100,100));
+        listener.update(new MediaBatch.Progress("unburn",phase,lastPercent));
+    }
     void run(Intent spec) throws Exception {
-        var p=settings(c);
+        lastPercent=0;
+        var p=selection;
         String id=spec.getStringExtra("id");
         if(!Objects.equals(id,p.getString("id","")))throw new IOException("Izbrani rezultat ni več na voljo.");
         File root=job(c,id);Files.createDirectories(root.toPath());
         String action=spec.getAction();
-        status(c,"V obdelavi");
+        p.edit().putString("status","V obdelavi").apply();
         if("export".equals(action)) {
             String format=spec.getStringExtra("format");
             String srt=JobStore.read(new FileInputStream(result(c)));
@@ -52,9 +60,29 @@ final class UnburnWork {
                 JSONArray tracks=new JSONArray();
                 for(var t:video.tracks)tracks.put(t.json());
                 p.edit().putString("tracks",tracks.toString()).apply();
-                if(!"probe".equals(action)) {
-                    String source=TargetLanguage.sourceCode(spec.getStringExtra("source"));
-                    var track=video.choose(spec.getIntExtra("track",AUTO),source);
+                String source=TargetLanguage.sourceCode(spec.getStringExtra("source"));
+                if("auto-remove".equals(action))action=video.tracks.isEmpty()?"remove":"strip";
+                if("probe".equals(action)){
+                    boolean detected=video.sampleText(c,source,n->update("Iščem položaj podnapisov",10+n*89/100));
+                    p.edit().putBoolean("pixels",detected).apply();
+                }else if("strip".equals(action)){
+                    String container=spec.getStringExtra("container");
+                    if(!List.of("MP4","MKV").contains(container))throw new IOException("Neznana oblika videa.");
+                    boolean mkv=container.equals("MKV");
+                    String suffix=mkv?".mkv":".mp4";
+                    File dest=new File(root,video.fingerprint+"-no-subs"+suffix);
+                    File temp=new File(root,"remux-part"+suffix);
+                    try{
+                        if(!dest.isFile()){
+                            video.strip(temp,n->update("Kopiram video in zvok",10+n*70/100));
+                            check.check();
+                            Files.move(temp.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                        }
+                        p.edit().putString("cleanResult",dest.getName()).commit();
+                        publish(dest,spec.getStringExtra("folder"),".clean"+suffix,mkv?"video/x-matroska":"video/mp4",80,19);
+                    }finally{temp.delete();}
+                }else{
+                    var track="scan".equals(action)||"track-export".equals(action)?video.choose(spec.getIntExtra("track",AUTO),source):null;
                     if("remove".equals(action) || "both".equals(action)) {
                         clean(root,video,source,spec);
                     } else if("track-export".equals(action)) {
@@ -68,7 +96,7 @@ final class UnburnWork {
                 }
             }
         }
-        check.check();status(c,"probe".equals(action)?"Pripravljeno":"Končano");update("Končano",100);
+        check.check();p.edit().putString("status","probe".equals(action)?"Pripravljeno":"Končano").apply();update("Končano",100);
     }
     private void save(InputStream in,long size,Intent spec) throws Exception {
         Uri out=Uri.parse(spec.getStringExtra("destination"));
@@ -117,7 +145,7 @@ final class UnburnWork {
                 actual=SubtitleOcr.identify(sample.toString());
             }
         }
-        var prefs=settings(c);
+        var prefs=selection;
         String originalPath=root.toPath().relativize(original.toPath()).toString();
         prefs.edit().putString("detected",actual).putString("resultLanguage",actual).putString("result",originalPath).apply();
         if(spec.getBooleanExtra("translate",false) && !spec.getStringExtra("target").equals(source)) {
@@ -161,11 +189,11 @@ final class UnburnWork {
         File patches=painter.patches(n->update("Obnavljam sliko",start+n*(76-start)/100));
         File film=painter.render(patches,format,n->update("Kodiram očiščeni video",76+n*18/100));
         check.check();
-        settings(c).edit().putString("cleanResult",root.toPath().relativize(film.toPath()).toString()).commit();
+        selection.edit().putString("cleanResult",root.toPath().relativize(film.toPath()).toString()).commit();
         publish(film,folder,".clean."+format.toLowerCase(Locale.ROOT),format.equals("MP4")?"video/mp4":"video/x-matroska",94,5);
     }
     private void publish(File file,String folder,String suffix,String mime,int base,int span)throws Exception{
-        var prefs=settings(c);
+        var prefs=selection;
         String name=SubtitleFiles.safeName(prefs.getString("name","Film")).replaceFirst("[.][^.]+$","")+suffix;
         // A retry after video cancellation reuses a complete SRT already delivered to this folder.
         String identity=file.getPath()+"|"+file.length()+"|"+file.lastModified()+"|"+folder+"|"+suffix;
