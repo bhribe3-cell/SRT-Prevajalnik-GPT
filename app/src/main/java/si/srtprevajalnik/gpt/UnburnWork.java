@@ -52,9 +52,28 @@ final class UnburnWork {
                 JSONArray tracks=new JSONArray();
                 for(var t:video.tracks)tracks.put(t.json());
                 p.edit().putString("tracks",tracks.toString()).apply();
-                if(!"probe".equals(action)) {
-                    String source=TargetLanguage.sourceCode(spec.getStringExtra("source"));
-                    var track=video.choose(spec.getIntExtra("track",AUTO),source);
+                String source=TargetLanguage.sourceCode(spec.getStringExtra("source"));
+                if("probe".equals(action)){
+                    boolean detected=video.sampleText(c,source,n->update("Iščem položaj podnapisov",10+n*89/100));
+                    p.edit().putBoolean("pixels",detected).apply();
+                }else if("strip".equals(action)){
+                    String container=spec.getStringExtra("container");
+                    if(!List.of("MP4","MKV").contains(container))throw new IOException("Neznana oblika videa.");
+                    boolean mkv=container.equals("MKV");
+                    String suffix=mkv?".mkv":".mp4";
+                    File dest=new File(root,video.fingerprint+"-no-subs"+suffix);
+                    File temp=new File(root,"remux-part"+suffix);
+                    try{
+                        if(!dest.isFile()){
+                            video.strip(temp,n->update("Kopiram video in zvok",10+n*70/100));
+                            check.check();
+                            Files.move(temp.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                        }
+                        p.edit().putString("cleanResult",dest.getName()).commit();
+                        publish(dest,spec.getStringExtra("folder"),".clean"+suffix,mkv?"video/x-matroska":"video/mp4",80,19);
+                    }finally{temp.delete();}
+                }else{
+                    var track="scan".equals(action)||"track-export".equals(action)?video.choose(spec.getIntExtra("track",AUTO),source):null;
                     if("remove".equals(action) || "both".equals(action)) {
                         clean(root,video,source,spec);
                     } else if("track-export".equals(action)) {

@@ -18,7 +18,10 @@ final class SyncWork {
     private volatile TimedSpeechTranscriber whisper;
     private final File tmp;
     SyncWork(Context c,OpenAiTranslator.Cancel check)throws Exception{
-        this.c=c;this.check=check;store=new SyncStore(c);tmp=new File(c.getCacheDir(),"sync-work");
+        this(c,check,false);
+    }
+    SyncWork(Context c,OpenAiTranslator.Cancel check,boolean burn)throws Exception{
+        this.c=c;this.check=check;store=new SyncStore(c,burn);tmp=new File(c.getCacheDir(),burn?"film-burn-work":"sync-work");
     }
     void abort(){if(ff!=null)ff.cancel();if(whisper!=null)whisper.cancel();}
     private void runItem(JSONObject plan,JSONObject task,ZipOutputStream zip,IntConsumer progress)throws Exception{
@@ -86,9 +89,12 @@ final class SyncWork {
                 if(action.equals("burn")){
                     UrlStyle.install(c,tmp);
                     JobStore.write(new File(tmp,"captions.ass"),style.ass(srt));
-                    File output=new File(tmp,"result.mp4");
-                    MediaBurn.render(ff,tmp,source.stdin==null?source.file:null,source.stdin,output,17,check,n->progress.accept(10+n*7/10));
-                    publish(plan,output,task.getString("output"),"video/mp4",n->progress.accept(80+n/5));return;
+                    boolean mkv="MKV".equals(plan.optString("container"));
+                    File output=new File(tmp,mkv?"result.mkv":"result.mp4");
+                    int crf=plan.optInt("crf",17);
+                    if(!List.of(17,20,25).contains(crf))throw new IOException("Neznana oblika videa.");
+                    MediaBurn.render(ff,tmp,source.stdin==null?source.file:null,source.stdin,output,crf,check,n->progress.accept(10+n*7/10));
+                    publish(plan,output,task.getString("output"),mkv?"video/x-matroska":"video/mp4",n->progress.accept(80+n*19/100));return;
                 }
                 long duration=ff.duration(source.argument,source.stdin,check);
                 File pcm=new File(tmp,"audio.pcm");
@@ -130,6 +136,8 @@ final class SyncWork {
     private void publish(JSONObject plan,File file,String name,String mime,IntConsumer progress)throws Exception{
         check.check();
         Uri dest=MediaDocuments.create(c,plan.getString("folder"),mime,name);
+        for(var video:store.videos)if(MediaBurn.sameDocument(Uri.parse(video.optString("uri")),dest))
+            throw new IOException("Ponudnik ni ustvaril nove datoteke. Izberi drugo mapo.");
         try(var in=new FileInputStream(file)){
             MediaDocuments.copy(in,c.getContentResolver().openOutputStream(dest,"w"),file.length(),check,progress);
         }catch(Exception e){
@@ -137,6 +145,38 @@ final class SyncWork {
             throw e;
         }
     }
+    // Module six has its own files. Never read or overwrite the episode queue.
+    void studio(JSONObject plan,IntConsumer progress)throws Exception{
+        String action=plan.getString("action");
+        SyncStore.delete(tmp);
+        if(!tmp.mkdirs())throw new IOException("Začasne mape ni mogoče odpreti.");
+        try{
+            check.check();
+            if(action.equals("import")){
+                var choice=new StudioFiles.Selection(plan.getString("name"),Uri.parse(plan.getString("uri")),null);
+                var row=SyncStore.item(choice.name());
+                String srt=store.decode(choice,tmp,n->{try{check.check();}catch(InterruptedException e){throw new java.util.concurrent.CancellationException();}
+                    progress.accept(Math.min(99,n));});
+                SrtDocument.parse(srt);check.check();
+                if(!store.videos.isEmpty())row.put("video",store.videos.get(0).getString("id"));
+                var old=new ArrayList<>(store.subs);
+                JobStore.write(store.file(row,"srt"),srt);
+                store.subs.clear();store.subs.add(row);store.save();
+                for(var prior:old){store.file(prior,"srt").delete();store.file(prior,"edit").delete();}
+            }else{
+                if(!action.equals("burn")&&!action.equals("fast"))throw new IOException("Neveljaven podnapis.");
+                var row=store.subs.get(0);
+                var video=store.videoFor(row);
+                if(video==null||!video.getString("id").equals(plan.getString("video"))||!row.getString("id").equals(plan.getString("id")))
+                    throw new IOException("Izbrani rezultat ni več na voljo.");
+                String ext="MKV".equals(plan.optString("container"))?".mkv":".mp4";
+                String output=SubtitleFiles.safeName(video.getString("name")).replaceFirst("[.][^.]+$","")+".podnapisi"+ext;
+                runItem(plan,new JSONObject().put("id",row.getString("id")).put("output",output),null,progress);
+            }
+            progress.accept(100);
+        }finally{SyncStore.delete(tmp);}
+    }
+
     void run(JSONObject plan,Progress status)throws Exception{
         JSONArray items=plan.getJSONArray("items");int count=items.length();
         String action=plan.getString("action");

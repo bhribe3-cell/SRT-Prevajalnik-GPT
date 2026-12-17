@@ -78,6 +78,30 @@ public final class CleanPreviewActivity extends MediaScreen {
                     if(playback)ms=Math.min(ms,Math.max(0,v.duration-1000));
                     File output=new File(temp,"view-"+seq+(playback?".mp4":".jpg"));
                     var args=new ArrayList<>(playback?List.of("-t","6","-map","0:V:0","-map","0:a:0?","-vf","scale=640:-2","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac"):List.of("-map","0:V:0","-frames:v","1","-vf","scale=800:-2","-c:v","mjpeg","-threads:v","1"));
+                    // The preview MP4 has no subtitle stream. Composite the chosen source
+                    // track for comparison only, keeping the remuxed output untouched.
+                    if(playback&&!clean&&!v.tracks.isEmpty()&&UnburnWork.settings(this).getString("operation","").equals("strip")){
+                        var track=v.choose(UnburnWork.AUTO,"auto");
+                        if(track.bitmap()){
+                            args.subList(args.indexOf("-vf"),args.indexOf("-vf")+2).clear();
+                            args.set(args.indexOf("0:V:0"),"[view]");
+                            args.addAll(List.of("-filter_complex","[0:"+v.video+"][0:"+track.index()+"]overlay=eof_action=pass,scale=640:-2[view]"));
+                        }else{
+                            File captions=new File(temp,"view.srt");
+                            if(!captions.isFile()){
+                                File part=new File(temp,"view-part.srt");
+                                v.extract(track,part,false,n->{});
+                                check.check();
+                                java.nio.file.Files.move(part.toPath(),captions.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            }
+                            if(captions.length()>0){
+                                MediaBurn.installFont(this,temp);
+                                String offset=String.format(Locale.ROOT,"%.3f/TB",ms/1000.);
+                                args.set(args.indexOf("scale=640:-2"),"scale=640:-2,setpts=PTS+"+offset+
+                                    ",subtitles=filename=view.srt:fontsdir=fonts,setpts=PTS-"+offset);
+                            }
+                        }
+                    }
                     args.add(output.getPath());var proc=v.movieCommand(List.of("-nostdin","-loglevel","error","-y","-protocol_whitelist","fd,file","-ss",String.format(Locale.ROOT,"%.3f",ms/1000.0)),args,null,true);
                     try{String err=JobStore.read(proc.getInputStream());check.check();if(proc.waitFor()!=0 || output.length()==0)throw new IOException("Predvajanje ni uspelo. "+err);}
                     finally{proc.destroy();}

@@ -14,6 +14,55 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class UnburnDeviceTest {
+    @Test public void stripKeepsCompressedVideoAndAudioPackets()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File docs=Files.createTempDirectory(app.getCacheDir().toPath(),"strip-test").toFile();
+        Context c=new MediaBurnDocuments(docs).attach(app);
+        String id=UUID.randomUUID().toString();
+        var prefs=UnburnWork.settings(c);
+        try{
+            var input=new File(docs,"paired.mkv");
+            try(var in=inst.getContext().getAssets().open("unburn/paired.mkv")){Files.copy(in,input.toPath());}
+            var uri=DocumentsContract.buildDocumentUri(MediaBurnDocuments.AUTHORITY,"paired.mkv");
+            String folder=DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString();
+            prefs.edit().putString("name",input.getName()).putString("uri",uri.toString()).putString("id",id).commit();
+            var spec=new Intent().setAction("probe").putExtra("id",id).putExtra("source","sl").putExtra("folder",folder);
+            var events=new ArrayList<Integer>();
+            var worker=new UnburnWork(c,()->{},p->events.add(p.percent()));
+            var original=Files.readAllBytes(input.toPath());
+            worker.run(spec);
+            assertEquals(1,new org.json.JSONArray(prefs.getString("tracks","")).length());
+            assertTrue(prefs.contains("pixels"));
+            var ff=new MediaAudio(c);
+            for(String container:List.of("MKV","MP4")){
+                events.clear();worker.run(spec.setAction("strip").putExtra("container",container));
+                assertEquals(100,(int)events.get(events.size()-1));
+                var output=new File(docs,"paired.clean."+container.toLowerCase(Locale.ROOT));
+                assertTrue(output.length()>0);
+                assertArrayEquals(original,Files.readAllBytes(input.toPath()));
+                for(String track:List.of("v:0","a:0")){
+                    String before=packetHashes(ff,input,track);
+                    assertTrue(before.contains("SHA256:"));
+                    assertEquals(before,packetHashes(ff,output,track));
+                }
+                assertTrue(packetHashes(ff,output,"s").isEmpty());
+                assertEquals(output.length(),UnburnWork.cleanResult(c).length());
+            }
+        }finally{prefs.edit().clear().commit();MediaQueue.remove(UnburnWork.job(c,id));MediaQueue.remove(docs);}
+    }
+    private static String packetHashes(MediaAudio ff,File file,String track)throws Exception{
+        var p=ff.start("libffprobe.so",List.of("-v","error","-select_streams",track,
+            "-show_packets","-show_data_hash","sha256","-show_entries","packet=data_hash","-of","csv=p=0",file.getPath()),
+            file.getParentFile(),null,()->{});
+        try{
+            String hashes=new String(p.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(hashes,0,p.waitFor());
+            return hashes.lines().filter(line->line.contains("SHA256:")).map(line->line.substring(line.indexOf("SHA256:")))
+                .collect(java.util.stream.Collectors.joining("\n"));
+        }finally{p.destroy();}
+    }
+
     @Test public void decodesActualBurnedFramesAndSeparateTracksAndExportsEdits() throws Exception {
         var inst=InstrumentationRegistry.getInstrumentation();
         var app=inst.getTargetContext();

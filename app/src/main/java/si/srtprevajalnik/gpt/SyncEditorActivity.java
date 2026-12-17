@@ -40,8 +40,9 @@ public final class SyncEditorActivity extends MediaScreen {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         try{
-            store=new SyncStore(this);
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(dialog==null||apply(false))finish();});
+            boolean burn=getIntent().getBooleanExtra("burnStudio",false);
+            store=new SyncStore(this,burn);
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{if(dialog==null||(burn?saveStyle(false):apply(false)))finish();});
             row=SyncStore.find(store.subs,getIntent().getStringExtra("id"));
             state=store.result(row);flags=SyncWork.flags(state);spans=state.optJSONArray("spans");
             original=CaptionText.cues(store.original(row));cues=CaptionText.cues(state.getString("srt"));
@@ -91,9 +92,9 @@ public final class SyncEditorActivity extends MediaScreen {
             button(content,"Shrani slog med priljubljene",this::favorite);
             button(content,"Priljubljeni slogi",this::chooseFavorite);
             button(content,"Ponastavi slog",()->buildStyle(null));
-            button(content,"Shrani za to epizodo",()->saveStyle(false));
-            button(content,"Uporabi slog za vse",()->saveStyle(true));
-            button(content,"Zapri",()->{if(apply(false))finish();});
+            button(content,burn?"Shrani":"Shrani za to epizodo",()->saveStyle(false));
+            if(!burn)button(content,"Uporabi slog za vse",()->saveStyle(true));
+            button(content,"Zapri",()->{if(burn?saveStyle(false):apply(false))finish();});
             select(b==null?0:Math.min(b.getInt("index"),cues.size()-1));
             timer.post(new Runnable(){public void run(){
                 if(ready&&video.isPlaying())seek.setProgress(video.getCurrentPosition());
@@ -142,13 +143,13 @@ public final class SyncEditorActivity extends MediaScreen {
         }catch(Exception e){error(e);return false;}
     }
     private void saved(){Toast.makeText(this,Ui.t("Shranjeno"),Toast.LENGTH_SHORT).show();}
-    private void saveStyle(boolean batch){
+    private boolean saveStyle(boolean batch){
         try{
-            if(!apply(false))return;
+            if(!apply(false))return false;
             var style=settings();SyncStyle.from(style);
             for(var sub:store.subs)if(sub==row||batch)sub.put("style",style);
-            store.save();saved();
-        }catch(Exception e){error(e);}
+            store.save();saved();return true;
+        }catch(Exception e){error(e);return false;}
     }
     private SharedPreferences favorites(){return getSharedPreferences("sync-styles",0);}
     private void favorite(){

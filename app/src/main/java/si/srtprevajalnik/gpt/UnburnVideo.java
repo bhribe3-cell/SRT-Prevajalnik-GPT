@@ -91,6 +91,52 @@ final class UnburnVideo implements AutoCloseable {
         return tools.spawn("libffmpeg.so",a,dir,input.stdin,log,merge,check);
     }
     private List<String> args() {return new ArrayList<>(List.of("-hide_banner","-nostdin","-loglevel","error","-xerror","-y","-protocol_whitelist","fd,file,pipe"));}
+    // Sampling is a hint, never a reason to run a destructive filter automatically.
+    boolean sampleText(Context context,String language,IntConsumer progress)throws Exception{
+        byte[] gray=new byte[width*height];
+        try(var ocr=new SubtitleOcr(context,language)){
+            int[] positions={15,36,55,72,88};
+            for(int i=0;i<positions.length;i++){
+                check.check();
+                long ms=duration*positions[i]/100;
+                var args=args();
+                args.addAll(List.of("-ss",String.format(Locale.ROOT,"%.3f",ms/1000.0),"-i",input.argument,
+                    "-map","0:"+video,"-an","-sn","-frames:v","1","-vf","scale="+width+":"+height+",format=gray",
+                    "-threads:v","1","-f","rawvideo","pipe:1"));
+                var proc=tools.start("libffmpeg.so",args,dir,input.stdin,new File(dir,"sample.log"),check);
+                try(var in=proc.getInputStream()){
+                    int bytes=in.readNBytes(gray,0,gray.length);
+                    int exit=proc.waitFor();check.check();
+                    if(exit==0&&bytes==gray.length&&!ocr.read(gray,width,height,"auto").isBlank())return true;
+                }finally{proc.destroy();}
+                progress.accept((i+1)*100/positions.length);
+            }
+        }
+        return false;
+    }
+
+    // Remux compressed streams. Never silently transcode if a container rejects a codec.
+    void strip(File dest,IntConsumer progress)throws Exception{
+        if(tracks.isEmpty())throw new IOException("Ni ločenih podnapisnih sledi.");
+        boolean mkv=dest.getName().endsWith(".mkv");
+        var a=args();
+        a.addAll(List.of("-i",input.argument,"-map","0:V","-map","0:a?","-sn","-c","copy",
+            "-progress","pipe:1","-nostats","-f",mkv?"matroska":"mp4",dest.getPath()));
+        var proc=tools.start("libffmpeg.so",a,dir,input.stdin,check);
+        boolean done=false;
+        try(var reader=new BufferedReader(new InputStreamReader(proc.getInputStream(),StandardCharsets.UTF_8))){
+            for(String line;(line=reader.readLine())!=null;){
+                check.check();
+                if(line.startsWith("out_time_us="))try{
+                    progress.accept((int)Math.max(0,Math.min(99,Long.parseLong(line.substring(12))/10/duration)));
+                }catch(NumberFormatException ignored){}
+            }
+            int exit=proc.waitFor();check.check();
+            if(exit!=0||dest.length()==0)throw new IOException("Kopiranje sledi ni uspelo. Preveri prostor ali izberi drugo obliko videa.");
+            done=true;
+        }finally{proc.destroy();if(!done)dest.delete();}
+    }
+
     void extract(Track track,File dest,boolean raw,IntConsumer progress) throws Exception {
         var a=args(); a.addAll(List.of("-i",input.argument,"-map","0:"+track.index,"-c:s",raw && !track.codec.equals("mov_text")?"copy":"srt","-progress","pipe:1","-nostats","-f",raw?"matroska":"srt",dest.getPath()));
         Process p=tools.start("libffmpeg.so",a,dir,input.stdin,check);

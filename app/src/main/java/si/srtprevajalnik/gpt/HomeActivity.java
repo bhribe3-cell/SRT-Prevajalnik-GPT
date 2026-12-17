@@ -15,7 +15,7 @@ public final class HomeActivity extends MediaScreen {
     static final String MEDIA = "Pretvorba videa v zvok ter zvoka v datoteko s podnapisi";
     static final String MOVIE = "Pretvorba videa iz URL-povezave";
     static final String VOICE = "Video v zvok (samo govor)";
-    static final String UNBURN = "Unburn Subtitles – Odpeči podnapise iz videa";
+    static final String UNBURN = "Zapečenje in odstranjevanje podnapisov";
     static final String SYNC = "AI-sinhronizacija in urejanje podnapisov";
     static final String YOUTUBE = "Pretvorba videa YouTube";
 

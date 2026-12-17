@@ -15,6 +15,54 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class SyncDeviceTest {
+    @Test public void burnStudioSyncAndRenderKeepsEpisodeQueueIsolated()throws Exception{
+        var inst=InstrumentationRegistry.getInstrumentation();
+        var app=inst.getTargetContext();
+        File dir=Files.createTempDirectory(app.getCacheDir().toPath(),"studio-test").toFile();
+        Context c=new MediaBurnDocuments(dir).attach(app);
+        var library=new SyncStore(c,true);
+        try{
+            JobStore.write(SyncService.plan(c),"preserve-queue");
+            var film=new File(dir,"sample.mp4");
+            try(var in=inst.getContext().getAssets().open("sync-dialogue.mp4")){Files.copy(in,film.toPath());}
+            var video=SyncStore.item("sample.mp4").put("bytes",film.length()).put("uri",url("sample.mp4"));
+            library.videos.add(video);library.save();
+            var sub=new File(dir,"sample.srt");
+            String original="1\n00:00:00,440 --> 00:00:01,040\nŽivjo!\n\n2\n00:00:03,540 --> 00:00:04,960\nPreizkus časa.\n\n3\n00:00:08,560 --> 00:00:09,260\nŠe se vidimo.\n";
+            JobStore.write(sub,original);
+            var task=new JSONObject().put("action","import").put("uri",url(sub.getName())).put("name",sub.getName());
+            new SyncWork(c,()->{},true).studio(task,n->{});
+            library=new SyncStore(c,true);
+            var row=library.subs.get(0);
+            row.put("style",new JSONObject().put("bold",true).put("points",22).put("outline",2));
+            library.save();
+            task.put("video",video.getString("id")).put("id",row.getString("id")).put("action","fast");
+            new SyncWork(c,()->{},true).studio(task,n->{});
+            assertEquals(1440,CaptionText.cues(library.result(row).getString("srt")).get(0).start(),140);
+            task.put("action","burn").put("crf",20).put("folder",DocumentsContract.buildTreeDocumentUri(MediaBurnDocuments.AUTHORITY,"root").toString());
+            assertThrows(InterruptedException.class,()->new SyncWork(c,()->{throw new InterruptedException();},true).studio(task,n->{}));
+            for(String format:java.util.List.of("MP4","MKV")){
+                int[] last={0};
+                new SyncWork(c,()->{},true).studio(task.put("container",format),n->{assertTrue(n>=last[0]);last[0]=n;});
+                assertEquals(100,last[0]);
+                var result=new File(dir,format.equals("MKV")?"sample.podnapisi.mkv":"sample.podnapisi.mp4");
+                assertTrue(result.length()>0);
+                if(format.equals("MP4"))try(var reader=new MediaMetadataRetriever()){
+                    reader.setDataSource(result.getPath());
+                    assertEquals("yes",reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO));
+                    for(long time:new long[]{700000,1700000}){
+                        var frame=reader.getFrameAtTime(time,MediaMetadataRetriever.OPTION_CLOSEST);
+                        int lit=0;
+                        for(int y=0;y<frame.getHeight();y++)for(int x=0;x<frame.getWidth();x++)if(android.graphics.Color.red(frame.getPixel(x,y))>170)lit++;
+                        assertEquals(time==1700000,lit>15);frame.recycle();
+                    }
+                }
+            }
+            assertEquals(original,SyncStore.text(sub));
+            assertEquals("preserve-queue",SyncStore.text(SyncService.plan(c)));
+        }finally{SyncStore.delete(dir);SyncStore.delete(library.root);SyncService.plan(c).delete();}
+    }
+
     @Test public void actualSpeechPairOcrTimelineExportZipAndBurn()throws Exception{
         var inst=InstrumentationRegistry.getInstrumentation();
         var app=inst.getTargetContext();

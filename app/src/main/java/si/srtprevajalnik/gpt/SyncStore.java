@@ -13,8 +13,9 @@ final class SyncStore {
     final File root;
     final List<JSONObject> videos=new ArrayList<>(),subs=new ArrayList<>();
     final Context context;
-    SyncStore(Context c)throws Exception {
-        context=c; root=new File(c.getFilesDir(),"sync-studio");root.mkdirs();
+    SyncStore(Context c)throws Exception {this(c,false);}
+    SyncStore(Context c,boolean burn)throws Exception {
+        context=c; root=new File(c.getFilesDir(),burn?"film-burn-studio":"sync-studio");root.mkdirs();
         File index=new File(root,"library.json");
         if(index.exists()){
             var data=read(index);

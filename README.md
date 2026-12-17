@@ -2,7 +2,7 @@
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 
-**[Prenesi podpisani APK 1.14.3 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.14.3-preizkus-arm64/SRT-Prevajalnik-GPT-1.14.3-preizkus-arm64.apk)**
+**[Prenesi podpisani APK 1.15.0 za ARM64 (preizkus)](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases/download/v1.15.0-preizkus-arm64/SRT-Prevajalnik-GPT-1.15.0-preizkus-arm64.apk)**
 
 Na začetnem zaslonu izberi opravilo. Stikalo **Temni način** spremeni videz vseh zaslonov. Med obdelavo se lahko vrneš na začetni zaslon.
 
@@ -108,7 +108,17 @@ Izdaja nastane v `app/build/outputs/apk/release/app-release.apk`. Brez nastavitv
 
 Preizkusi vključujejo obdelavo in izvoz 30 SRT, filmska postopka z nadomestnimi odgovori API-ja, Androidov vmesnik na Robolectric/Android 15 ter dekodiranje kratkega preskusnega filma na Android emulatorju. To ne nadomesti preverjanja dejanskega prevoda z uporabnikovim API-ključem in fizičnega preizkusa na Samsungu. Podrobnosti so v [TESTING.md](TESTING.md).
 
-### Unburn Subtitles – Odpeči podnapise iz videa (1.7.0)
+### Zapečenje in odstranjevanje podnapisov (1.15.0)
+
+**Zapeči podnapise v video** odpre ločen delovni prostor za en film do 25 GB in eno datoteko podnapisov. Po uvozu lahko uporabiš **Samodejno sinhroniziraj** za lokalno analizo govora. V **Predogled in urejanje** preveri čase, popravi besedilo in izberi slog. **Zapri** shrani spremembe. Aplikacija pretvori vhodne podnapise v urejevalno besedilo. Slikovne SUP prebere z OCR. Pri ASS in SSA se lahko izvirni učinki in razporeditev izgubijo. Predvajanje v urejevalniku je odvisno od kodekov telefona.
+
+Izberi MP4 ali MKV in kakovost H.264. CRF 17 daje višjo kakovost in praviloma večjo datoteko kot CRF 20 ali 25. V MKV se zvok kopira, v MP4 se zvok razen AAC pretvori v AAC. **Zapeči podnapise** ustvari nov video. Ponovni zagon prekinjenega kodiranja začne pri prvi sličici.
+
+**Odpeči podnapise iz videa** prikaže število ločenih sledi. Če jih najde, predlaga **Odstrani ločene sledi brez izgube kakovosti** in MKV. FFmpeg kopira slikovne in zvočne tokove brez ponovnega kodiranja. Če vsebnik kodeka ne sprejme, izberi drugo obliko. Ločeni podnapisi se odstranijo vsi hkrati. Napisi, vrisani v sliko, pri tem ostanejo. Hiter pregled do petih sličic z OCR lahko spregleda podnapise ali zazna besedilo v prizoru. Za zapečene podnapise uporabi obnovo slike in preveri rezultat.
+
+V obeh razdelkih **Odpri iz oblaka** in **Shrani v oblak** uporabita Androidov izbirnik datotek. Račun Google Drive, OneDrive ali pCloud mora biti povezan prek ponudnika dokumentov s podporo za izbrano opravilo. Če ponudnik ne podpira pisanja v mape, uporabi RSAF. Napredek shranjevanja meri prenos ponudniku na napravi. Ta lahko sinhronizacijo s strežnikom dokonča pozneje. Za neiskalne vire in za izhodni video je potreben prostor na telefonu.
+
+### Pridobivanje podnapisov
 
 Izberi film. **Samodejno** poišče ločeno podnapisno sled in pri izbiri upošteva izvorni jezik. Posamezno sled lahko izbereš po številki, jeziku in kodeku. Za besedilo, ki je del slike, izberi **Vrisani podnapisi (OCR)**. Območje lahko omejiš na spodnjo ali zgornjo polovico, če so v sliki tudi napisi ali logotipi.
 
@@ -116,7 +126,7 @@ Telefon z lokalnim Tesseractom prebere podnapise brez računa OpenAI. Preveri š
 
 ### Pridobivanje in odstranjevanje zapečenih podnapisov
 
-V modulu **Unburn Subtitles** izberi pridobivanje podnapisov, odstranitev iz slike ali oboje. Pri združeni obdelavi aplikacija najprej shrani SRT v izbrano mapo, nato vanjo izvozi nov MP4 ali MKV. Za primerjavo odpri **Predogled videoposnetka** in predvajaj isti odsek izvirnika in očiščenega filma. Za majhne ali nenavadno postavljene napise lahko območje označiš na sličici ali vneseš njegove meje v odstotkih. Ročna maska deluje na celotnem trajanju videa.
+V razdelku **Odpeči podnapise iz videa** izberi pridobivanje podnapisov, odstranitev iz slike ali oboje. Pri združeni obdelavi aplikacija najprej shrani SRT v izbrano mapo, nato vanjo izvozi nov MP4 ali MKV. Za primerjavo odpri **Predogled videoposnetka** in predvajaj isti odsek izvirnika in očiščenega filma. Za majhne ali nenavadno postavljene napise lahko območje označiš na sličici ali vneseš njegove meje v odstotkih. Ročna maska deluje na celotnem trajanju videa.
 
 Za zaznavo aplikacija uporabi lokalni OCR štirikrat na sekundo. Za rekonstrukcijo uporabi [MI-GAN za LiteRT](https://huggingface.co/litert-community/MI-GAN-512-Places2-LiteRT/tree/179a35d8e8a518f6253f9c42fc9b412c6438cf7c) ter prenos obnovljenih delov med sosednjimi sličicami. Model je priložen aplikaciji. Odstranjevanje deluje brez strežnika, prijave in plačila na minuto. Izbirni prevod besedila uporablja uporabnikov OpenAI API. Model oceni zakrito ozadje. Pri premikih, velikih maskah ali bliskih so možni vidni artefakti. Zelo kratki napisi lahko padejo med dva vzorca OCR.
 
