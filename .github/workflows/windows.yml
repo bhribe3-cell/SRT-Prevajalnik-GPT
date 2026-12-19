@@ -30,3 +30,14 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: ./desktop/kit.ps1
       - run: ./desktop/check.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-ui
+          path: desktop/build/*.png
+      - run: ./desktop/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: desktop/build/SRT-Prevajalnik-*.exe*
+          compression-level: 0

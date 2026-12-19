@@ -9,7 +9,7 @@ import org.json.*;
 
 class Tools {
     static final boolean WINDOWS=File.separatorChar=='\\';
-    static final Path HOME=Path.of(System.getProperty("srt.home",".")).toAbsolutePath().normalize();
+    static final Path HOME=Path.of(System.getProperty("srt.home",System.getProperty("jpackage.app-path")==null?".":Path.of(System.getProperty("jpackage.app-path")).getParent().resolve("app").toString())).toAbsolutePath().normalize();
     static final Path ASSETS=HOME.resolve("assets");
     static final Path DATA=Path.of(System.getProperty("srt.data",System.getenv().getOrDefault("LOCALAPPDATA",System.getProperty("user.home"))),"SRT-Prevajalnik").toAbsolutePath().normalize();
     static String exe(String name){return WINDOWS?HOME.resolve(name+".exe").toString():name;}
