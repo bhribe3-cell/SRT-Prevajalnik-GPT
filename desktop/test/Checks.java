@@ -34,8 +34,12 @@ public class Checks {
             var example=run(Task.TRANSLATE,sub,null);
             yes(Files.readString(example).contains("Živjo"));
             for(var fmt:Engine.TEXT){
+                if(fmt.equals("SCC")){
+                    var english=Files.writeString(folder.resolve("n.srt"),"1\n00:00:05,100 --> 00:00:07,100\nTest\n\n");
+                    run(Task.CONVERT,english,null,fmt,"MP3");continue;
+                }
                 var out=run(Task.CONVERT,sub,null,fmt,"MP3");
-                if(!List.of("TXT","SUP").contains(fmt))yes(CaptionText.cues(Files.readString(run(Task.CONVERT,out,null))).size()==3);
+                if(!List.of("TXT","SUP","SAMI","SUB/IDX").contains(fmt))yes(CaptionText.cues(Files.readString(run(Task.CONVERT,out,null))).size()==3);
             }
             yes(Files.readString(run(Task.CONVERT,assets.resolve("studio.sup"),null)).contains("Separate image"));
             yes(Math.abs(1440-CaptionText.cues(Files.readString(run(Task.SYNC,film,sub))).getFirst().start())<160);

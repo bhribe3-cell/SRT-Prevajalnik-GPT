@@ -10,7 +10,7 @@ import org.json.*;
 
 final class Engine extends Tools {
     static final List<String> AUDIO=List.of("MP3","M4A","AAC","WAV","FLAC","OGG","WMA","OPUS","AC3");
-    static final List<String> TEXT=List.of("SRT","ASS","SSA","VTT","SBV","TTML","TXT","STL","SUP");
+    static final List<String> TEXT=MovieCaptions.FORMATS;
     final Options opt;
     final ApiUsage usage;
     volatile OpenAiTranslator translator;
@@ -112,7 +112,15 @@ final class Engine extends Tools {
         if(src==null)throw new IOException("Najprej poveži video in podnapise.");
         String ext=ext(src);
         if(List.of("sup","sub","idx").contains(ext)){
-            if(ext.equals("sub")&&Files.exists(src.resolveSibling(base(src)+".idx")))src=src.resolveSibling(base(src)+".idx");
+            if(ext.equals("sub")){
+                Path index=src.resolveSibling(base(src)+".idx");
+                if(Files.exists(index))src=index;
+                else{
+                    if(Files.size(src)>32_000_000)throw new IOException("DVD SUB + IDX");
+                    String text=SrtDocument.decode(Files.readAllBytes(src)).replace("[br]","\\n");
+                    return new Doc(CaptionText.decode("SBV",text));
+                }
+            }
             return vision(src,"bitmap");
         }
         if(Files.size(src)>32_000_000)throw new IOException("Največ 32 MB za besedilne podnapise.");
@@ -155,11 +163,34 @@ final class Engine extends Tools {
         if(opt.task().translate())doc=translate(doc);
         String type=opt.format(),suffix=type.toLowerCase(Locale.ROOT);
         Path dest=dir.resolve("output."+suffix);
-        if(type.equals("SUP"))PgsWriter.write(dest.toFile(),doc.srt,opt.size(),false,p->status.accept("SUP",p));
+        if(type.equals("SUB/IDX")){dvd(doc.srt);return;}
+        if(MovieCaptions.EXTRA.contains(type))Files.writeString(dest,MovieCaptions.render(type,doc.srt,opt.translate()?opt.target().code:opt.source()));
+        else if(type.equals("SUP"))PgsWriter.write(dest.toFile(),doc.srt,opt.size(),false,p->status.accept("SUP",p));
         else if(type.equals("STL"))Files.write(dest,EbuStl.write(doc.srt,null));
         else Files.writeString(dest,type.equals("ASS")&&!doc.type.equals("ASS")?style(doc.srt):
             CaptionText.render(type,doc.srt,doc.raw,doc.type,opt.size()));
         save(dest,(opt.task().translate()&&opt.translate()?opt.target().code:"out")+"."+suffix);
+    }
+    void dvd(String text)throws Exception{
+        PgsWriter.write(dir.resolve("track.sup").toFile(),text,opt.size(),true,p->status.accept("DVD",p));
+        String palette=("000000,ffffff,aaaaaa,555555,").repeat(4).substring(0,111);
+        ff("DVD","-copyts","-fix_sub_duration","-i","track.sup","-map","0:s:0","-c:s","dvdsub","-palette",palette,
+            "-muxpreload","0","-muxdelay","0","-f","vob","track.sub");
+        String packets=command("IDX",List.of(exe("ffprobe"),"-v","error","-select_streams","s:0",
+            "-show_entries","packet=pts_time,pos","-of","csv=p=0","track.sub"));
+        String lang=opt.translate()?opt.target().code:opt.source();
+        var out=new StringBuilder("# VobSub index file, v7 (do not modify this line!)\nsize: 720x576\npalette: "+palette+"\nid: "+(lang.equals("auto")?"xx":lang)+", index: 0\n");
+        if(packets.isBlank())throw new IOException("Dekodiranje slikovnih podnapisov ni uspelo.");
+        for(String row:packets.trim().split("\\R")){
+            String[] fields=row.split(",");
+            long ms=Math.round(Double.parseDouble(fields[0])*1000),pos=Long.parseLong(fields[1]);
+            out.append("timestamp: ").append(VideoTimeline.timestamp(ms).replace(',',':')).append(", filepos: ").append(String.format(Locale.ROOT,"%09x",pos/2048*2048)).append('\n');
+        }
+        Files.writeString(dir.resolve("track.idx"),out);
+        String name=stem+".dvd";
+        int n=1;
+        while(Files.exists(opt.folder().resolve(name+".idx"))||Files.exists(opt.folder().resolve(name+".sub")))name=stem+"-"+(++n)+".dvd";
+        for(String ext:List.of(".sub",".idx"))outputs.add(publish(dir.resolve("track"+ext),opt.folder(),name+ext));
     }
     String style(String text){
         String font=opt.font().replaceAll("[,\\r\\n]","");
@@ -259,7 +290,7 @@ final class Engine extends Tools {
         if(opt.task().module==3&&!host.equals("youtu.be")&&!host.equals("youtube.com")&&!host.endsWith(".youtube.com"))throw new IOException("YouTube URL");
         var cmd=new ArrayList<>(List.of(python(),"-m","yt_dlp","--ignore-config","--no-playlist","--no-cache-dir","--newline",
             "--no-part","--max-filesize","25000000000","--output","%(title).90s [%(id)s].%(ext)s","--windows-filenames"));
-        if(WINDOWS)cmd.addAll(List.of("--ffmpeg-location",HOME.toString()));
+        if(WINDOWS)cmd.addAll(List.of("--ffmpeg-location",HOME.toString(),"--js-runtimes","deno:"+exe("deno")));
         if(opt.task()==Task.URL_SUB||opt.task()==Task.YT_SUB){
             String lang=opt.source().equals("auto")?"en.*|orig":opt.source()+".*";
             cmd.addAll(List.of("--skip-download","--write-subs","--write-auto-subs","--sub-langs",lang,"--sub-format","vtt/srt"));

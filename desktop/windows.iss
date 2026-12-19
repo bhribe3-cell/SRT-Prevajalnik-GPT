@@ -13,16 +13,16 @@ OutputBaseFilename=SRT-Prevajalnik-GPT-1.0.0-x64
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\runtime\bin\javaw.exe
+UninstallDisplayIcon={app}\SRTStudio.exe
 SetupLogging=yes
 [Files]
 Source: "build\image\SRTStudio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{autoprograms}\SRT Prevajalnik GPT"; Filename: "{app}\runtime\bin\javaw.exe"; WorkingDir: "{app}\app"; Parameters: "-Xmx1024m -cp ""*"" si.srtprevajalnik.gpt.Studio"
-Name: "{autodesktop}\SRT Prevajalnik GPT"; Filename: "{app}\runtime\bin\javaw.exe"; WorkingDir: "{app}\app"; Parameters: "-Xmx1024m -cp ""*"" si.srtprevajalnik.gpt.Studio"
+Name: "{autoprograms}\SRT Prevajalnik GPT"; Filename: "{app}\SRTStudio.exe"; WorkingDir: "{app}\app"
+Name: "{autodesktop}\SRT Prevajalnik GPT"; Filename: "{app}\SRTStudio.exe"; WorkingDir: "{app}\app"
 [Run]
-Filename: "{app}\runtime\bin\javaw.exe"; WorkingDir: "{app}\app"; Parameters: "-Xmx1024m -cp ""*"" si.srtprevajalnik.gpt.Studio"; Description: "SRT Prevajalnik GPT"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\runtime\bin\javaw.exe"; WorkingDir: "{app}\app"; Parameters: "-Xmx1024m -cp ""*"" si.srtprevajalnik.gpt.Studio"; Flags: nowait; Check: RestartRequested
+Filename: "{app}\SRTStudio.exe"; WorkingDir: "{app}\app"; Description: "SRT Prevajalnik GPT"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SRTStudio.exe"; WorkingDir: "{app}\app"; Flags: nowait; Check: RestartRequested
 [Code]
 function RestartRequested(): Boolean;
 begin

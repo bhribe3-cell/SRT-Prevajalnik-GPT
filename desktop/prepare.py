@@ -21,6 +21,8 @@ for cls in """CaptionText CaptionXml EbuStl SrtDocument SpeechTimeline SpeechTra
 # Replace the storage and presentation adapters. Keep Android's formats and network behaviour.
 save('MediaCaptions',source('MediaCaptions').replace('import android.util.AtomicFile;','')
     .replace('new AtomicFile(checkpoint).openRead()', 'new FileInputStream(checkpoint)'))
+save('MovieCaptions',source('MovieCaptions').replace('import android.text.TextUtils;','')
+    .replace('TextUtils.htmlEncode(plain)', 'plain.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")'))
 save('SyncSpeech', source('SyncSpeech').replace('SyncStore.read(', 'JobStore.readJson('))
 save('SubtitleStyle',cut(cut(source('SubtitleStyle'),'import android','import java'),
     '    static SubtitleStyle selected','    static long millis'))

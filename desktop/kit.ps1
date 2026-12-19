@@ -18,3 +18,5 @@ Copy-Item build/ff/*/bin/*.exe build/kit/
 Copy-Item build/ff/*/LICENSE* build/kit/
 & build/kit/ffmpeg.exe -hide_banner -filters | Select-String 'ass |arnndn|dialoguenhance'
 if ($LASTEXITCODE) { throw 'FFmpeg' }
+Get-Archive https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip build/deno.zip efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade
+Expand-Archive build/deno.zip build/kit -Force
