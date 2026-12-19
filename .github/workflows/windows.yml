@@ -29,3 +29,4 @@ jobs:
           key: windows-x64-${{ hashFiles('desktop/requirements.txt', 'desktop/kit.ps1') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: ./desktop/kit.ps1
+      - run: ./desktop/check.ps1
