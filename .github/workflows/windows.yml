@@ -41,3 +41,5 @@ jobs:
           name: Windows-x64
           path: desktop/build/SRT-Prevajalnik-*.exe*
           compression-level: 0
+      - if: failure()
+        run: Get-ChildItem desktop, $env:RUNNER_TEMP -Filter "hs_err*.log" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ -First 45 }

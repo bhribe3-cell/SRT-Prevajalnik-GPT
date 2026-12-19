@@ -8,6 +8,7 @@ import static si.srtprevajalnik.gpt.Tools.*;
 
 public class WindowChecks {
     static Studio window;
+    static final Path ROOT=Path.of(System.getenv().getOrDefault("SRT_TEST_ROOT","."));
     public static void main(String[] args)throws Exception{
         Files.createDirectories(DATA);
         for(String lang:Studio.LANG)Ui.load(ASSETS,lang);Ui.load(ASSETS,"sl");
@@ -32,7 +33,7 @@ public class WindowChecks {
                         try{
                             var b=new BufferedImage(window.getContentPane().getWidth(),window.getContentPane().getHeight(),BufferedImage.TYPE_INT_RGB);
                             var g=b.createGraphics();window.getContentPane().printAll(g);g.dispose();
-                            ImageIO.write(b,"png",Path.of("build",task.name()+".png").toFile());
+                            ImageIO.write(b,"png",ROOT.resolve("build/"+task.name()+".png").toFile());
                         }catch(Exception e){throw new AssertionError(e);}
                     }
                 });
@@ -40,7 +41,7 @@ public class WindowChecks {
             SwingUtilities.invokeAndWait(()->{
                 window.select(0);window.actions.setSelectedItem(Task.CONVERT);
                 window.folder=DATA;
-                window.addFiles(java.util.List.of(Path.of("../app/src/androidTest/assets/studio.sup").toAbsolutePath()),false);
+                window.addFiles(java.util.List.of(ROOT.resolve("../app/src/androidTest/assets/studio.sup").toAbsolutePath()),false);
                 window.go.doClick();
             });
             for(int i=0;i<120&&window.active!=null;i++)Thread.sleep(500);

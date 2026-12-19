@@ -49,3 +49,4 @@ Zvočni format|Audio format|Audioformat|Format audio|Formato de audio|Formato au
 Številka sledi|Track number|Spurnummer|Numéro de piste|Número de pista|Numero traccia|Broj zapisa
 Zvok ali besedilo bo poslano OpenAI.|Audio or text will be sent to OpenAI.|Audio oder Text wird an OpenAI gesendet.|Le son ou le texte sera envoyé à OpenAI.|Se enviará audio o texto a OpenAI.|Audio o testo verranno inviati a OpenAI.|Zvuk ili tekst bit će poslan OpenAI-ju.
 žetonov|tokens|Token|jetons|tokens|token|tokena
+Ocena|Estimate|Schätzung|Estimation|Estimación|Stima|Procjena

@@ -7,3 +7,5 @@ java -ea "-Dsrt.home=build/kit" "-Dsrt.data=build" -cp "build/*" si.srtprevajaln
 if ($LASTEXITCODE) {throw 'Desktop tests'}
 java -ea "-Dsrt.home=build/kit" "-Dsrt.data=build" -cp "build/*" si.srtprevajalnik.gpt.WindowChecks
 if ($LASTEXITCODE) {throw 'Window checks'}
+java -ea "-Dsrt.home=build/kit" "-Dsrt.data=build" -cp "build/*" si.srtprevajalnik.gpt.NetworkChecks
+if ($LASTEXITCODE) {throw 'Network checks'}

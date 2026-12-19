@@ -50,6 +50,18 @@ public class Studio extends JFrame {
     int module=-1;
     volatile Engine active;
     boolean switching;
+    record Queue(List<Path> inputs,List<Path> subs,Map<Path,Path> pairs){}
+    final Map<Integer,Queue> queues=new HashMap<>();
+    int queueKey=-1;
+    void switchQueue(Task a){
+        int id=a.module==0&&a.pair()&&a!=Task.REFERENCE?6:a.module;
+        if(id==queueKey)return;
+        if(queueKey>=0)queues.put(queueKey,new Queue(Collections.list(files.elements()),List.copyOf(subs),Map.copyOf(pairs)));
+        queueKey=id;
+        files.clear();subs.clear();pairs.clear();
+        var q=queues.get(id);
+        if(q!=null){files.addAll(q.inputs());subs.addAll(q.subs());pairs.putAll(q.pairs());}
+    }
     String pending="";
     int next;
     final List<Path> completed=new ArrayList<>();
@@ -126,7 +138,7 @@ public class Studio extends JFrame {
     }
     static void addRow(JPanel panel,JComponent child){
         child.setAlignmentX(0);
-        int height=Math.max(child instanceof JLabel?25:47,child.getPreferredSize().height);
+        int height=child instanceof JProgressBar?25:Math.max(child instanceof JLabel?25:47,child.getPreferredSize().height);
         child.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));child.setPreferredSize(new Dimension(100,height));
         panel.add(child);panel.add(Box.createVerticalStrut(9));
     }
@@ -152,9 +164,9 @@ public class Studio extends JFrame {
         switching=false;layoutTask();
     }
     void layoutTask(){
-        Task a=task();if(a==null)return;
+        Task a=task();if(a==null)return;switchQueue(a);
         var top=column();
-        heading.setText("<html>"+t(MODULES[module])+"</html>");heading.setForeground(prefs.getBoolean("dark",false)?Color.WHITE:new Color(TINT[module]));
+        heading.setText("<html><div width='"+Math.max(300,(int)((getWidth()-345)*.70))+"'>"+t(MODULES[module])+"</div></html>");heading.setForeground(prefs.getBoolean("dark",false)?Color.WHITE:new Color(TINT[module]));
         addRow(top,heading);field(top,"Opravilo",actions);
         var containerTop=((BorderLayout)body.getLayout()).getLayoutComponent(BorderLayout.NORTH);
         if(containerTop!=null)body.remove(containerTop);
@@ -359,7 +371,13 @@ public class Studio extends JFrame {
             var o=empty.billable()?options(Services.key()):empty;
             if(o.billable()){
                 if(o.key().isBlank()){preferences();return;}
-                if(JOptionPane.showConfirmDialog(this,t("OpenAI API se obračuna posebej.")+"\n"+o.model()+"  ·  "+inputs.size()+"\n"+t("Zvok ali besedilo bo poslano OpenAI."),
+                String estimate="";
+                if(a==Task.TRANSLATE&&inputs.stream().noneMatch(f->f.toLowerCase(Locale.ROOT).matches(".*[.](idx|sup|sub)"))){
+                    long bytes=0;
+                    for(var p:inputs)bytes+=Files.size(Path.of(p));
+                    estimate="\n"+t("Ocena")+" · "+ApiUsage.forecast(o.model(),bytes,inputs.size());
+                }
+                if(JOptionPane.showConfirmDialog(this,t("OpenAI API se obračuna posebej.")+estimate+"\n"+o.model()+"  ·  "+inputs.size()+"\n"+t("Zvok ali besedilo bo poslano OpenAI."),
                     "OpenAI",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
             }
             if(a.web()&&inputs.getFirst().isBlank())throw new IOException("HTTPS URL");
@@ -368,11 +386,13 @@ public class Studio extends JFrame {
             String id=hash(inputs.toString()+sides+empty.hashCode()+archive);
             if(!pending.equals(id)){next=0;pending=id;completed.clear();}
             int[] index={next};
+            progress.setValue(0);
             var worker=new Engine(o,(phase,n)->{
                 int i=index[0];
                 SwingUtilities.invokeLater(()->{
-                    progress.setValue(Math.min(99,(i*100+n)/inputs.size()));
-                    message.setText(Math.min(i+1,inputs.size())+" / "+inputs.size()+"    ·    "+t(phase)+"    "+n+" %");
+                    progress.setValue(n);
+                    progress.setString(t(phase)+" · "+n+" %     /     "+t("Skupaj")+" · "+i+" / "+inputs.size());
+                    message.setText(a.web()?t(a.label):Path.of(inputs.get(Math.min(i,inputs.size()-1))).getFileName().toString());
                 });
             });
             active=worker;
@@ -392,7 +412,7 @@ public class Studio extends JFrame {
                 SwingUtilities.invokeLater(()->{
                     saved.clear();saved.addAll(worker.outputs);
                     active=null;setIdle(true);
-                    if(issue==null){pending="";next=0;completed.clear();progress.setValue(100);message.setText(t("Končano")+" · "+saved.size()+worker.usage.summary());}
+                    if(issue==null){pending="";next=0;completed.clear();progress.setString(null);progress.setValue(100);message.setText(t("Končano")+" · "+saved.size()+worker.usage.summary());}
                     else{
                         message.setText(t(worker.stopped?"Ustavljeno":"Napaka")+" · "+next+"/"+inputs.size()+worker.usage.summary());
                         if(!worker.stopped)error(issue);
@@ -404,6 +424,7 @@ public class Studio extends JFrame {
     }
     void setIdle(boolean on){
         setEnabledTree(body,on);setEnabledTree(rail,on);stop.setEnabled(!on);go.setEnabled(on);
+        message.setEnabled(true);progress.setEnabled(true);
     }
     static void setEnabledTree(Component c,boolean on){
         c.setEnabled(on);if(c instanceof Container box)for(var child:box.getComponents())setEnabledTree(child,on);

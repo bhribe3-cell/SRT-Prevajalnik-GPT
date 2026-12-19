@@ -18,8 +18,11 @@ $dir="$env:RUNNER_TEMP\SRT Č Test"
 $proc=Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /NORESTART /DIR=`"$dir`"" -Wait -PassThru
 if ($proc.ExitCode -ne 0) {throw 'Install failed'}
 Get-Item "$dir\runtime\bin\java.dll","$dir\runtime\bin\server\jvm.dll","$dir\app\desktop.jar" | Select-Object Name,Length
-& "$env:JAVA_HOME\bin\java.exe" -ea "-Dsrt.home=$dir\app" "-Dsrt.data=build" -cp "$dir\app\*" si.srtprevajalnik.gpt.WindowChecks
-if ($LASTEXITCODE) {throw 'Installed app test'}
+$env:SRT_TEST_ROOT = $PWD.Path
+Push-Location "$dir\app"
+& "$env:JAVA_HOME\bin\java.exe" -ea "-Dsrt.data=$env:RUNNER_TEMP" -cp "desktop.jar;flatlaf.jar;json.jar" si.srtprevajalnik.gpt.WindowChecks
+$checks=$LASTEXITCODE
+Pop-Location
 $lnk=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'SRT Prevajalnik GPT.lnk'))
 Write-Output "$($lnk.TargetPath) $($lnk.Arguments) $($lnk.WorkingDirectory)"
 $app=Start-Process -FilePath $lnk.TargetPath -WorkingDirectory $lnk.WorkingDirectory -PassThru -RedirectStandardError "$env:RUNNER_TEMP\app.log"
@@ -32,6 +35,7 @@ try {
     }
     if ($app.MainWindowTitle -notlike 'SRT Prevajalnik GPT*') {throw "Window not found. $($app.MainWindowTitle)"}
     Write-Output "Installed app running: $($app.MainWindowTitle)"
+    if ($checks) {throw 'Installed app test'}
 } finally {
     if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
 }

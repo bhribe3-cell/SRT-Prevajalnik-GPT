@@ -1,3 +1,7 @@
+    static String forecast(String model,long bytes,int files){
+        long lines=Math.max(files,bytes/68);
+        return usd(estimateCost(model,lines,lines*36,files+lines/30));
+    }
     final String model;
     long input,output;
     double amount,estimated;

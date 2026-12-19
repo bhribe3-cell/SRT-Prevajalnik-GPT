@@ -26,6 +26,15 @@ public class Checks {
             Path assets=Path.of("../app/src/androidTest/assets").toAbsolutePath().normalize();
             var sub=Files.writeString(folder.resolve("Test.1x01.sl.srt"),text);
             var film=assets.resolve("sync-dialogue.mp4");
+            var translator=new OpenAiTranslator("unused",ApiUsage.DEFAULT,body->{
+                yes(!body.getBoolean("store"));
+                var line=new JSONArray(body.getString("input")).getJSONObject(0);
+                return new JSONObject().put("translations",new JSONObject().put(line.getString("id"),
+                    line.getString("text").replace("Hello","Živjo"))).toString();
+            });
+            String raw="004\n00:00:00,500 --> 00:00:01,900\n<i>Hello</i>\n\n";
+            String translated=TranslationEngine.translate(SrtDocument.parse(raw),Map.of(),translator,()->{},ignored->{});
+            yes(translated.equals(raw.replace("Hello","Živjo")));
             Engine.count(30);
             try{Engine.count(31);throw new AssertionError();}catch(IllegalArgumentException expected){}
             VideoTimeline.checkVideoSize(25000000000L);
