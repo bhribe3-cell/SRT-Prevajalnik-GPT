@@ -10,6 +10,7 @@ public class WindowChecks {
     static Studio window;
     public static void main(String[] args)throws Exception{
         Files.createDirectories(DATA);
+        for(String lang:Studio.LANG)Ui.load(ASSETS,lang);Ui.load(ASSETS,"sl");
         if(WINDOWS){
             String sample=java.util.UUID.randomUUID().toString();
             Services.set(sample);

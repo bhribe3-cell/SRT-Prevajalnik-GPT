@@ -1,0 +1,51 @@
+sl|en|de|fr|es|it|bs
+Datoteke|Files|Dateien|Fichiers|Archivos|File|Datoteke
+Nastavitve|Settings|Einstellungen|Paramètres|Ajustes|Impostazioni|Postavke
+Oblak|Cloud|Cloud|Cloud|Nube|Cloud|Oblak
+Obroba|Outline|Kontur|Contour|Contorno|Contorno|Obrub
+Opravilo|Task|Aufgabe|Tâche|Tarea|Operazione|Zadatak
+Ozadje|Background|Hintergrund|Arrière-plan|Fondo|Sfondo|Pozadina
+Predogled|Preview|Vorschau|Aperçu|Vista previa|Anteprima|Pregled
+Prevajanje|Translating|Übersetzung|Traduction|Traducción|Traduzione|Prevođenje
+Shranjevanje|Save|Speichern|Enregistrer|Guardar|Salvataggio|Spremanje
+Aplikacija je posodobljena.|Up to date.|Die App ist aktuell.|Application à jour.|Aplicación actualizada.|App aggiornata.|Aplikacija je ažurirana.
+Dodaj mapo|Add folder|Ordner hinzufügen|Ajouter un dossier|Añadir carpeta|Aggiungi cartella|Dodaj mapu
+Glas umetne inteligence|AI voice|KI-Stimme|Voix IA|Voz de IA|Voce IA|AI glas
+Govor iz filma|Speech from video|Sprache aus Video|Parole de la vidéo|Voz del vídeo|Voce dal video|Govor iz filma
+Izberi povezano mapo ali pogon.|Select a connected folder or drive.|Verknüpften Ordner oder Laufwerk wählen.|Sélectionnez un dossier ou lecteur connecté.|Selecciona una carpeta o unidad conectada.|Seleziona una cartella o unità connessa.|Odaberi povezanu mapu ili disk.
+Izbriši ključ|Delete key|Schlüssel löschen|Supprimer la clé|Eliminar clave|Elimina chiave|Izbriši ključ
+Klik z zadržanjem kazalca (1,5 s)|Dwell click (1.5 s)|Verweilklick (1,5 s)|Clic par survol (1,5 s)|Clic por permanencia (1,5 s)|Clic al passaggio (1,5 s)|Klik zadržavanjem pokazivača (1,5 s)
+Na sredini|Center|Mitte|Centre|Centro|Centro|U sredini
+Največ 32 MB za besedilne podnapise.|Text subtitles up to 32 MB.|Textuntertitel bis 32 MB.|Sous-titres texte de 32 Mo maximum.|Subtítulos de texto hasta 32 MB.|Sottotitoli di testo fino a 32 MB.|Tekstualni titlovi do 32 MB.
+Namesti posodobitev?|Install update?|Update installieren?|Installer la mise à jour ?|¿Instalar actualización?|Installare l’aggiornamento?|Instalirati ažuriranje?
+Ni ločene podnapisne sledi.|No separate subtitle track.|Keine separate Untertitelspur.|Pas de piste de sous-titres distincte.|No hay pista independiente de subtítulos.|Nessuna traccia sottotitoli separata.|Nema zasebnih titlova.
+Območje · auto / x1,y1,x2,y2 %|Area · auto / x1,y1,x2,y2 %|Bereich · auto / x1,y1,x2,y2 %|Zone · auto / x1,y1,x2,y2 %|Área · auto / x1,y1,x2,y2 %|Area · auto / x1,y1,x2,y2 %|Područje · auto / x1,y1,x2,y2 %
+Odpri mapo|Open folder|Ordner öffnen|Ouvrir le dossier|Abrir carpeta|Apri cartella|Otvori mapu
+Odpri rezultat|Open result|Ergebnis öffnen|Ouvrir le résultat|Abrir resultado|Apri risultato|Otvori rezultat
+Odstrani zapečene podnapise|Remove burned-in subtitles|Eingebrannte Untertitel entfernen|Effacer les sous-titres incrustés|Eliminar subtítulos incrustados|Rimuovi sottotitoli impressi|Ukloni utisnute titlove
+OpenAI API se obračuna posebej.|OpenAI API usage is billed separately.|Die OpenAI API wird separat abgerechnet.|L’API OpenAI est facturée séparément.|La API de OpenAI se cobra aparte.|L’API OpenAI si paga a parte.|OpenAI API se naplaćuje zasebno.
+Poveži ročno|Pair manually|Manuell zuordnen|Associer manuellement|Vincular manualmente|Associa manualmente|Poveži ručno
+Počisti predpomnilnik|Clear cache|Cache löschen|Vider le cache|Borrar caché|Svuota cache|Očisti predmemoriju
+Prazna datoteka.|Empty file.|Leere Datei.|Fichier vide.|Archivo vacío.|File vuoto.|Prazna datoteka.
+Prepoznaj besedilo v sliki|Read text from video frames|Text im Bild erkennen|Lire le texte dans l’image|Leer el texto de la imagen|Leggi testo nel fotogramma|Prepoznaj tekst na slici
+Preveri posodobitve|Check for updates|Nach Updates suchen|Rechercher des mises à jour|Buscar actualizaciones|Cerca aggiornamenti|Provjeri ažuriranja
+Pridobi in odstrani podnapise|Extract and remove subtitles|Untertitel extrahieren und entfernen|Extraire et effacer les sous-titres|Extraer y eliminar subtítulos|Estrai e rimuovi sottotitoli|Izdvoji i ukloni titlove
+Pridobi podnapise|Extract subtitles|Untertitel extrahieren|Extraire les sous-titres|Extraer subtítulos|Estrai sottotitoli|Izdvoji titlove
+Prikaži ključ|Show key|Schlüssel anzeigen|Afficher la clé|Mostrar clave|Mostra chiave|Prikaži ključ
+Pripravljam zvok|Preparing audio|Audio vorbereiten|Préparation du son|Preparando audio|Preparazione audio|Pripremam zvuk
+Referenčni podnapisi|Reference subtitles|Referenzuntertitel|Sous-titres de référence|Subtítulos de referencia|Sottotitoli di riferimento|Referentni titlovi
+Samo dovoljeni prenosi brez DRM.|Only permitted downloads without DRM.|Nur erlaubte Downloads ohne DRM.|Téléchargements autorisés sans DRM uniquement.|Solo descargas permitidas sin DRM.|Solo download consentiti senza DRM.|Samo dozvoljena preuzimanja bez DRM-a.
+Samo govor|Speech only|Nur Sprache|Voix seule|Solo voz|Solo voce|Samo govor
+Samo izvirni govor brez glasbe|Isolate original speech|Originalsprache isolieren|Isoler la voix originale|Aislar la voz original|Isola voce originale|Izdvoji izvorni govor
+Samodejne posodobitve|Automatic updates|Automatische Updates|Mises à jour automatiques|Actualizaciones automáticas|Aggiornamenti automatici|Automatska ažuriranja
+Samodejno odstrani podnapise|Remove subtitles automatically|Untertitel automatisch entfernen|Supprimer automatiquement les sous-titres|Eliminar subtítulos automáticamente|Rimuovi sottotitoli automaticamente|Automatski ukloni titlove
+Sinhronizacija z drugimi podnapisi|Sync with other subtitles|Mit anderen Untertiteln synchronisieren|Synchroniser avec d’autres sous-titres|Sincronizar con otros subtítulos|Sincronizza con altri sottotitoli|Uskladi s drugim titlovima
+Sinhroniziran video|Dubbed video|Synchronisiertes Video|Vidéo doublée|Vídeo doblado|Video doppiato|Sinhronizovani video
+Videoposnetek ali podnapisi niso na voljo.|Video or subtitles unavailable.|Video oder Untertitel nicht verfügbar.|Vidéo ou sous-titres indisponibles.|Vídeo o subtítulos no disponibles.|Video o sottotitoli non disponibili.|Video ili titlovi nisu dostupni.
+Znova zaženi aplikacijo.|Restart the app.|App neu starten.|Relancez l’application.|Reinicia la aplicación.|Riavvia l’app.|Ponovo pokreni aplikaciju.
+Zvočni format|Audio format|Audioformat|Format audio|Formato de audio|Formato audio|Audio format
+Časovni zamik (ms)|Time shift (ms)|Zeitversatz (ms)|Décalage (ms)|Desfase (ms)|Ritardo (ms)|Pomak (ms)
+Časovno usklajen govor|Timed speech|Zeitlich angepasste Sprache|Voix synchronisée|Voz sincronizada|Voce sincronizzata|Vremenski usklađen govor
+Številka sledi|Track number|Spurnummer|Numéro de piste|Número de pista|Numero traccia|Broj zapisa
+Zvok ali besedilo bo poslano OpenAI.|Audio or text will be sent to OpenAI.|Audio oder Text wird an OpenAI gesendet.|Le son ou le texte sera envoyé à OpenAI.|Se enviará audio o texto a OpenAI.|Audio o testo verranno inviati a OpenAI.|Zvuk ili tekst bit će poslan OpenAI-ju.
+žetonov|tokens|Token|jetons|tokens|token|tokena

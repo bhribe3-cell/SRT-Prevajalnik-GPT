@@ -2,8 +2,11 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 Copy-Item build/*.jar build/kit/
 Copy-Item *.md build/kit/
-jpackage --type app-image --name SRTStudio --app-version 1.0.0 --input build/kit --main-jar desktop.jar --main-class si.srtprevajalnik.gpt.Studio --dest build/image --add-modules java.desktop,java.net.http,java.prefs,java.logging,java.naming,jdk.crypto.ec,jdk.charsets,jdk.localedata --java-options "-Xmx1024m"
-if ($LASTEXITCODE) { throw 'Java image' }
+$dir="build/image/SRTStudio"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Copy-Item build/kit "$dir/app" -Recurse
+jlink --add-modules "java.desktop,java.net.http,java.prefs,java.logging,java.naming,jdk.crypto.ec,jdk.charsets,jdk.localedata,jdk.unsupported,jdk.accessibility" --strip-debug --no-header-files --no-man-pages --output "$dir/runtime"
+if ($LASTEXITCODE) {throw 'Java image'}
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (!(Test-Path $iscc)) { $iscc=(Get-Command iscc).Source }
 & $iscc /Qp windows.iss
@@ -12,12 +15,16 @@ $exe=(Resolve-Path build/SRT-Prevajalnik-GPT-1.0.0-x64.exe).Path
 $dir="$env:RUNNER_TEMP\SRT Č Test"
 $proc=Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /NORESTART /DIR=`"$dir`"" -Wait -PassThru
 if ($proc.ExitCode -ne 0) {throw 'Install failed'}
-$app=Start-Process -FilePath "$dir\SRTStudio.exe" -PassThru
+& "$dir\runtime\bin\java.exe" -ea "-Dsrt.home=$dir\app" "-Dsrt.data=build" -cp "$dir\app\*" si.srtprevajalnik.gpt.WindowChecks
+if ($LASTEXITCODE) {throw 'Installed app test'}
+$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'SRT Prevajalnik GPT.lnk'))
+Write-Output "$($lnk.TargetPath) $($lnk.Arguments) $($lnk.WorkingDirectory)"
+$app=Start-Process -FilePath $lnk.TargetPath -WorkingDirectory $lnk.WorkingDirectory -ArgumentList $lnk.Arguments -PassThru -RedirectStandardError "$env:RUNNER_TEMP\app.log"
 try {
     for ($i=0; $i -lt 50; $i++) {
         Start-Sleep 1
         $app.Refresh()
-        if ($app.HasExited) {throw 'App terminated'}
+        if ($app.HasExited) {Get-Content "$env:RUNNER_TEMP\app.log"; throw 'App terminated'}
         if ($app.MainWindowTitle -like 'SRT Prevajalnik GPT*') {break}
     }
     if ($app.MainWindowTitle -notlike 'SRT Prevajalnik GPT*') {throw "Window not found. $($app.MainWindowTitle)"}
@@ -26,5 +33,5 @@ try {
     if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
 }
 $proc=Start-Process -FilePath "$dir\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
-if ($proc.ExitCode -ne 0 -or (Test-Path "$dir\SRTStudio.exe")) { throw 'Uninstall failed' }
+if ($proc.ExitCode -ne 0 -or (Test-Path "$dir\runtime\bin\javaw.exe")) { throw 'Uninstall failed' }
 (Get-FileHash $exe).Hash.ToLowerInvariant() | Set-Content -Encoding ascii "$exe.sha256"
