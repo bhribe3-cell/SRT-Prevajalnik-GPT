@@ -10,6 +10,7 @@ public class WindowChecks {
     static Studio window;
     static final Path ROOT=Path.of(System.getenv().getOrDefault("SRT_TEST_ROOT","."));
     public static void main(String[] args)throws Exception{
+        System.setProperty("srt.data",Files.createTempDirectory("srt-check-").toString());
         Files.createDirectories(DATA);
         for(String lang:Studio.LANG)Ui.load(ASSETS,lang);Ui.load(ASSETS,"sl");
         if(WINDOWS){
@@ -20,7 +21,9 @@ public class WindowChecks {
         }
         if(!Services.newer("1.0.1")||Services.newer(Services.VERSION)||Services.newer("bad"))throw new AssertionError();
         SwingUtilities.invokeAndWait(()->{
-            Studio.theme();window=new Studio();window.setSize(1280,850);window.setVisible(true);
+            Studio.theme();window=new Studio(){
+                @Override void error(Exception e){e.printStackTrace();message.setText(e.toString());}
+            };window.setSize(1280,850);window.setVisible(true);
         });
         try{
             for(Task task:Task.values()){

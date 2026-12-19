@@ -19,18 +19,22 @@ $proc=Start-Process -FilePath $exe -ArgumentList "/VERYSILENT /NORESTART /DIR=`"
 if ($proc.ExitCode -ne 0) {throw 'Install failed'}
 Get-Item "$dir\runtime\bin\java.dll","$dir\runtime\bin\server\jvm.dll","$dir\app\desktop.jar" | Select-Object Name,Length
 $env:SRT_TEST_ROOT = $PWD.Path
-Push-Location "$dir\app"
-& "$env:JAVA_HOME\bin\java.exe" -ea "-Dsrt.data=$env:RUNNER_TEMP" -cp "desktop.jar;flatlaf.jar;json.jar" si.srtprevajalnik.gpt.WindowChecks
-$checks=$LASTEXITCODE
-Pop-Location
-$lnk=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'SRT Prevajalnik GPT.lnk'))
-Write-Output "$($lnk.TargetPath) $($lnk.Arguments) $($lnk.WorkingDirectory)"
-$app=Start-Process -FilePath $lnk.TargetPath -WorkingDirectory $lnk.WorkingDirectory -PassThru -RedirectStandardError "$env:RUNNER_TEMP\app.log"
+$test=Start-Process -FilePath "$dir\SRTStudio.exe" -ArgumentList '--check' -PassThru -RedirectStandardError "$env:RUNNER_TEMP\checks.log"
+if (!$test.WaitForExit(90000)) { Stop-Process -Id $test.Id -Force; throw 'Check timed out' }
+Get-Content "$env:RUNNER_TEMP\checks.log"
+$checks=$test.ExitCode
+Write-Output "Installed test result $checks"
+$link=[IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'SRT Prevajalnik GPT.lnk')
+if (!(Test-Path $link)) { throw 'No Start menu shortcut' }
+Start-Process -FilePath $link
+Start-Sleep 3
+$app=Get-Process SRTStudio -ErrorAction SilentlyContinue | Select-Object -First 1
+if (!$app) { throw 'Start menu shortcut failed' }
 try {
     for ($i=0; $i -lt 50; $i++) {
         Start-Sleep 1
         $app.Refresh()
-        if ($app.HasExited) {Get-Content "$env:RUNNER_TEMP\app.log"; throw "App terminated $($app.ExitCode)"}
+        if ($app.HasExited) {throw "App terminated $($app.ExitCode)"}
         if ($app.MainWindowTitle -like 'SRT Prevajalnik GPT*') {break}
     }
     if ($app.MainWindowTitle -notlike 'SRT Prevajalnik GPT*') {throw "Window not found. $($app.MainWindowTitle)"}

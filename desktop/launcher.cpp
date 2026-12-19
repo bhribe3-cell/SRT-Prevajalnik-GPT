@@ -6,12 +6,13 @@
 #include <string>
 #include <filesystem>
 
-int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
+int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR argsText,int) {
     wchar_t self[32768];
     if(!GetModuleFileNameW(nullptr,self,32768)) return 1;
     auto root=std::filesystem::path(self).parent_path();
     auto bin=root/L"runtime"/L"bin";
     if(!SetCurrentDirectoryW((root/L"app").c_str())) return 2;
+    SetEnvironmentVariableW(L"SRT_WIN_HOME",(root/L"app").c_str());
     SetDllDirectoryW(bin.c_str());
     HMODULE library=LoadLibraryExW((bin/L"server"/L"jvm.dll").c_str(),nullptr,0);
     if(!library)return 3;
@@ -24,7 +25,8 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
     JavaVM* vm=nullptr;
     JNIEnv* env=nullptr;
     if(create(&vm,reinterpret_cast<void**>(&env),&args)!=JNI_OK)return 5;
-    jclass studio=env->FindClass("si/srtprevajalnik/gpt/Studio");
+    const bool test=wcscmp(argsText,L"--check")==0 && GetEnvironmentVariableW(L"SRT_TEST_ROOT",nullptr,0)>0;
+    jclass studio=env->FindClass(test?"si/srtprevajalnik/gpt/WindowChecks":"si/srtprevajalnik/gpt/Studio");
     auto mainMethod=studio?env->GetStaticMethodID(studio,"main","([Ljava/lang/String;)V"):nullptr;
     if(mainMethod)env->CallStaticVoidMethod(studio,mainMethod,env->NewObjectArray(0,env->FindClass("java/lang/String"),nullptr));
     bool failed=env->ExceptionCheck()||!mainMethod;

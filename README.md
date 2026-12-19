@@ -1,4 +1,8 @@
-# SRT Prevajalnik GPT – Android
+# SRT Prevajalnik GPT – Android in Windows x64
+
+**[Namestitev za Windows 10 in 11](desktop/README.md)** · [Izdaje](https://github.com/bhribe3-cell/SRT-Prevajalnik-GPT/releases)
+
+## Android
 
 Android aplikacija za prevajanje podnapisov in ustvarjanje podnapisov iz filmov. Podpira Android 13 ali novejši, vključno s Samsung Galaxy A57. Lasten strežnik ni potreben: uporabljaš svoj ključ OpenAI API.
 

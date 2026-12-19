@@ -1,4 +1,5 @@
 """Streaming local subtitle OCR and masked MI-GAN repair for Windows."""
+import os
 import sys
 import json
 from pathlib import Path
@@ -163,9 +164,10 @@ def render(path, rows, model, outfile):
 if __name__ == '__main__':
     mode,film,assets,lang,bounds,output=sys.argv[1:]
     assets=Path(assets)
+    os.chdir(assets)
     with av.open(film, options={'protocol_whitelist':'file'}) as src, PyTessBaseAPI(
-            path=str(assets/'ocr'),lang=LANG[lang],psm=PSM.SINGLE_BLOCK if mode=='bitmap' else PSM.SPARSE_TEXT) as api:
+            path='./ocr',lang=LANG[lang],psm=PSM.SINGLE_BLOCK if mode=='bitmap' else PSM.SPARSE_TEXT) as api:
         rows=bitmap(src,api) if mode=='bitmap' else scan(src,api,bounds,mode=='clean' and bounds!='auto')
     if not rows: raise ValueError('Ni zaznanih podnapisov. Preveri jezik in območje.')
-    if mode=='clean': render(film,rows,assets/'inpainting/migan.tflite',output)
+    if mode=='clean': render(film,rows,Path('inpainting/migan.tflite'),output)
     else: Path(output).write_text(json.dumps([r[:3] for r in rows]),encoding='utf-8')

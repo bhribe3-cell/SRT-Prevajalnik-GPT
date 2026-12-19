@@ -155,7 +155,13 @@ public class Studio extends JFrame {
         area.setEditable(false);area.setLineWrap(true);area.setWrapStyleWord(true);area.setCaretPosition(0);
         JOptionPane.showMessageDialog(this,new JScrollPane(area),title,JOptionPane.INFORMATION_MESSAGE);
     }
-    void open(Path p){try{Desktop.getDesktop().open(p.toFile());}catch(Exception e){error(e);}}
+    void open(Path p){
+        try{
+            if(!Files.isDirectory(p)&&!Engine.ext(p).matches("srt|vtt|sup|ass|ssa|txt|idx|sub|sbv|sami|scc|stl|ttml|zip|mp4|mov|wmv|avi|mkv|webm|mpg|mpeg|m4v|ogg|mp3|wav|flac|aac|m4a|wma|ac3|opus"))
+                throw new IOException("Neznana oblika videa.");
+            Desktop.getDesktop().open(p.toFile());
+        }catch(Exception e){error(e);}
+    }
     Task task(){return (Task)actions.getSelectedItem();}
     void select(int idx){
         if(active!=null||idx==module)return;

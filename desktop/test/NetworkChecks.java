@@ -27,7 +27,7 @@ public class NetworkChecks {
                 var argsYt=new ArrayList<>(List.of(python(),"-m","yt_dlp","--ignore-config","--simulate","--no-playlist",
                     "--socket-timeout","10","--retries","1","--print","duration"));
                 if(WINDOWS)argsYt.addAll(List.of("--js-runtimes","deno:"+exe("deno")));
-                argsYt.add("https://www.youtube.com/watch?v=BaW_jenozKc");
+                argsYt.add("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
                 System.out.println("YouTube info "+youtube.command("YouTube",argsYt));
             }catch(java.io.IOException e){System.out.println("YouTube unavailable "+e.getMessage());}
         }finally{clear(Checks.folder);}

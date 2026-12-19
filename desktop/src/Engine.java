@@ -48,7 +48,14 @@ final class Engine extends Tools {
             if(side!=null)validate(side);
             stem=base(src);
             identity=src.toRealPath()+":"+Files.size(src)+":"+Files.getLastModifiedTime(src)+":"+opt.source();
-            if(task==Task.YT||task==Task.GET){save(src,"video."+ext(src));return;}
+            if(task==Task.YT||task==Task.GET){
+                if(!opt.container().equals(ext(src)))throw new IOException("Neznana oblika videa.");
+                boolean video=false;
+                for(Object track:probe(src).getJSONArray("streams"))
+                    video|="video".equals(((JSONObject)track).optString("codec_type"));
+                if(!video)throw new IOException("Datoteka nima berljive video sledi.");
+                save(src,"video."+ext(src));return;
+            }
             if(task==Task.TRANSLATE||task==Task.CONVERT||task==Task.OFFSET||task==Task.REFERENCE||
                 task==Task.YT_SUB||task==Task.URL_SUB){
                 var doc=read(src);

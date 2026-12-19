@@ -43,3 +43,40 @@ jobs:
           compression-level: 0
       - if: failure()
         run: Get-ChildItem desktop, $env:RUNNER_TEMP -Filter "hs_err*.log" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ -First 45 }
+  install:
+    needs: desktop
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+      - run: ./desktop/verify.ps1
+  publish:
+    needs: install
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Windows 1.0.0 ·')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+      - name: Verify and publish the tested Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          exe=SRT-Prevajalnik-GPT-1.0.0-x64.exe
+          test "$(sha256sum "$exe" | cut -d' ' -f1)" = "$(tr -d '[:space:]' < "$exe.sha256")"
+          file "$exe" | grep 'PE32'
+          gh release create windows-v1.0.0 "$exe" "$exe.sha256" --target "$GITHUB_SHA" --prerelease --title "SRT Prevajalnik GPT za Windows x64 · 1.0.0 (preizkus)" --notes-file desktop/release.md
+          gh release download windows-v1.0.0 -p "$exe" -D verify
+          cmp "verify/$exe" "$exe"
