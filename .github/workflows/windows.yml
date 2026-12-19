@@ -1,0 +1,31 @@
+name: Windows x64
+on:
+  push:
+    branches: [codex/windows-desktop]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python desktop/prepare.py
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: desktop/build/kit
+          key: windows-x64-${{ hashFiles('desktop/requirements.txt', 'desktop/kit.ps1') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: ./desktop/kit.ps1

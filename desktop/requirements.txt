@@ -1,0 +1,6 @@
+ai-edge-litert==2.5.0
+numpy==2.3.5
+av==19.1.0
+tesserocr==2.13.0
+pillow==11.3.0
+yt-dlp==2026.12.12
